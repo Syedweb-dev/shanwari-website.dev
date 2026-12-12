@@ -132,7 +132,7 @@ export default function HomePage() {
     setKitchenDispatch({ id, image: product.image_url, name: product.name });
     setTimeout(() => {
       setKitchenDispatch((curr) => (curr?.id === id ? null : curr));
-    }, 3300);
+    }, 4550);
   };
 
   const handleAddToCart = (
