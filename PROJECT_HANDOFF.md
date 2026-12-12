@@ -37,3 +37,9 @@ Use this file together with the GitHub repository (`https://github.com/Syedweb-d
 ## 5. User Preferences & Next Work
 - **Communication Language**: Always reply in **Roman Urdu** or **English** (never Urdu/Devanagari script).
 - **Next Planned Work**: Once the user finishes testing the v5 Hero + Menu + Reception + Rider flow with the client, continue UI polishing for the rest of the sections below the Hero (Deals, Specialties, Menu cards, Footer) in the same bright Apple Liquid Glass + Formal Obsidian style.
+
+## Latest Update (v7 Polish)
+- **Horizontal Marquee Sections**: `Today's Live Deals`, `Chef's Signature Cuts`, and `Full Menu` (homepage default) now render in continuous smooth horizontal marquees (`src/components/MarqueeRow.tsx`) with pause-on-hover.
+- **Full Menu View All + Dedicated `/menu` Page + PDF/Card Download**: Homepage `Full Menu` has a `View All` stacked-grid toggle, a dedicated `/menu` route (`src/app/menu/page.tsx`), and a `Download Menu` / `Save / Print PDF` button (supporting Admin-uploaded menu card/PDF URL via `sections.menu_download_url` in `/admin` CMS).
+- **Animated 3-Slide Delivery Guarantee Section**: `src/components/DeliveryGuaranteeShowcase.tsx` sits between `Chef's Signature Cuts` and `Full Menu` with 3 editorial photos (`step-order.jpg`, `step-delivery.jpg`, `step-free.jpg`), alternating zoom-in/zoom-out transitions, and synced live `sla.promised_minutes` copy.
+- **MANTO-Style 3D Takeaway Bag Drop-In Animation**: `src/components/BagDropAnimation.tsx` drops the ordered dish card into a 3D branded Shinwari kitchen bag and flies it to the Navbar `Order` button.

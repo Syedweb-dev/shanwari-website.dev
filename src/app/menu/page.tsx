@@ -1,0 +1,401 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { motion } from "framer-motion";
+import {
+  ArrowLeft,
+  Download,
+  Flame,
+  Plus,
+  Printer,
+  Search,
+  UtensilsCrossed,
+} from "lucide-react";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import {
+  CartItem,
+  Category,
+  Product,
+  ProductOption,
+  SiteSettings,
+  SlaSettings,
+} from "@/lib/types";
+import {
+  DEFAULT_SITE_SETTINGS,
+  DEFAULT_SLA_SETTINGS,
+  formatRs,
+} from "@/lib/utils";
+import Navbar from "@/components/Navbar";
+import ProductModal from "@/components/ProductModal";
+import CartCheckoutDrawer from "@/components/CartCheckoutDrawer";
+import Footer from "@/components/Footer";
+import BagDropAnimation, { BagDropPayload } from "@/components/BagDropAnimation";
+
+export default function FullMenuPage() {
+  const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
+  const [sla, setSla] = useState<SlaSettings>(DEFAULT_SLA_SETTINGS);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [activeCategory, setActiveCategory] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [bagDrop, setBagDrop] = useState<BagDropPayload | null>(null);
+  const cartBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("shinwari_cart");
+    if (saved) {
+      try {
+        setCart(JSON.parse(saved));
+      } catch {
+        // ignore
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem("shinwari_cart", JSON.stringify(cart));
+  }, [cart]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+
+    const loadData = async () => {
+      const [settingsRes, slaRes, catRes, prodRes] = await Promise.all([
+        supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
+        supabase.from("sla_settings").select("*").eq("id", 1).maybeSingle(),
+        supabase
+          .from("categories")
+          .select("*")
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true }),
+        supabase
+          .from("products")
+          .select("*")
+          .eq("is_available", true)
+          .order("sort_order", { ascending: true }),
+      ]);
+
+      if (settingsRes.data) setSettings(settingsRes.data as SiteSettings);
+      if (slaRes.data) setSla(slaRes.data as SlaSettings);
+      if (catRes.data) setCategories(catRes.data as Category[]);
+      if (prodRes.data) setProducts(prodRes.data as Product[]);
+    };
+
+    loadData();
+  }, []);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.location.search.includes("print=1")) {
+      const t = setTimeout(() => window.print(), 650);
+      return () => clearTimeout(t);
+    }
+  }, [products]);
+
+  const triggerBagDrop = (product: Product) => {
+    const id = Date.now();
+    setBagDrop({ id, image: product.image_url, name: product.name });
+    setTimeout(() => {
+      setBagDrop((curr) => (curr?.id === id ? null : curr));
+    }, 1300);
+  };
+
+  const handleAddToCart = (
+    product: Product,
+    variationLabel: string,
+    unitBasePrice: number,
+    selectedAddons: ProductOption[],
+    quantity: number
+  ) => {
+    const cartId = `${product.id}-${variationLabel}-${selectedAddons
+      .map((a) => a.label)
+      .sort()
+      .join("|")}`;
+
+    setCart((prev) => {
+      const existing = prev.find((i) => i.cartId === cartId);
+      if (existing) {
+        return prev.map((i) =>
+          i.cartId === cartId ? { ...i, quantity: i.quantity + quantity } : i
+        );
+      }
+      return [
+        ...prev,
+        {
+          cartId,
+          product,
+          variationLabel,
+          unitBasePrice,
+          selectedAddons,
+          quantity,
+        },
+      ];
+    });
+    triggerBagDrop(product);
+  };
+
+  const filteredMenu = products.filter((p) => {
+    const matchesCategory =
+      activeCategory === "all" || p.category_id === activeCategory;
+    const matchesSearch =
+      !searchQuery.trim() ||
+      p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.description?.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesCategory && matchesSearch;
+  });
+
+  const totalCartItems = cart.reduce((sum, i) => sum + i.quantity, 0);
+  const cartRect = cartBtnRef.current?.getBoundingClientRect();
+  const menuDownloadUrl = settings.sections.menu_download_url?.trim();
+
+  return (
+    <div className="min-h-screen bg-[#F8F9FB] text-zinc-900">
+      <Navbar
+        settings={settings}
+        cartCount={totalCartItems}
+        onOpenCart={() => setCartOpen(true)}
+        cartIconRef={cartBtnRef}
+      />
+
+      <BagDropAnimation
+        activeDrop={bagDrop}
+        targetRect={cartRect}
+        hotelName={settings.hotel_name}
+      />
+
+      <main className="pt-28 pb-20 px-4 sm:px-6 mx-auto max-w-7xl">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+          <div>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-zinc-950 mb-3"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Home
+            </Link>
+            <h1 className="font-display text-4xl sm:text-5xl font-bold text-zinc-950">
+              Complete Kitchen Menu
+            </h1>
+            <p className="mt-2 text-sm text-zinc-600">
+              {settings.hotel_name} • {settings.location_label}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative w-full sm:w-64">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+              <input
+                type="text"
+                placeholder="Search dishes..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full rounded-xl bg-white border border-zinc-200 pl-10 pr-4 py-2.5 text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-950 shadow-sm"
+              />
+            </div>
+
+            {menuDownloadUrl && (
+              <a
+                href={menuDownloadUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                download
+                className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-950 hover:bg-black px-4 py-2.5 text-xs font-semibold text-white shadow-sm"
+              >
+                <Download className="h-3.5 w-3.5 text-goldSoft" />
+                <span>Download Menu Card</span>
+              </a>
+            )}
+
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-zinc-300 hover:bg-zinc-950 hover:text-white px-4 py-2.5 text-xs font-semibold text-zinc-900 shadow-sm transition-colors"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              <span>Save / Print PDF</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Category Filter Pills */}
+        {categories.length > 0 && (
+          <div className="flex items-center gap-2.5 overflow-x-auto pb-4 mb-8">
+            <button
+              onClick={() => setActiveCategory("all")}
+              className={`shrink-0 rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
+                activeCategory === "all"
+                  ? "bg-zinc-950 text-white shadow-md"
+                  : "bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-950 hover:text-white"
+              }`}
+            >
+              All Dishes
+            </button>
+            {categories.map((cat) => (
+              <button
+                key={cat.id}
+                onClick={() => setActiveCategory(cat.id)}
+                className={`shrink-0 rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
+                  activeCategory === cat.id
+                    ? "bg-zinc-950 text-white shadow-md"
+                    : "bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-950 hover:text-white"
+                }`}
+              >
+                {cat.name}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {filteredMenu.length === 0 ? (
+          <div className="bg-white rounded-3xl p-14 text-center border border-dashed border-zinc-300 shadow-sm">
+            <UtensilsCrossed className="h-10 w-10 text-ember mx-auto mb-4 opacity-80" />
+            <h3 className="font-display text-2xl font-bold text-zinc-950">
+              No Dishes Found
+            </h3>
+            <p className="mt-2 text-sm text-zinc-600 max-w-md mx-auto">
+              Try clearing your search filter or add dishes from the Admin Panel.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredMenu.map((item) => (
+              <motion.div
+                key={item.id}
+                whileHover={{ y: -3 }}
+                onClick={() => setSelectedProduct(item)}
+                className="glass-light rounded-3xl overflow-hidden group cursor-pointer flex flex-col hover:shadow-xl transition-shadow"
+              >
+                <div className="relative h-48 bg-zinc-100 overflow-hidden">
+                  {item.image_url ? (
+                    <img
+                      src={item.image_url}
+                      alt={item.name}
+                      className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                  ) : (
+                    <div className="h-full w-full flex items-center justify-center">
+                      <Flame className="h-10 w-10 text-ember/35" />
+                    </div>
+                  )}
+                </div>
+                <div className="p-5 flex-1 flex flex-col justify-between">
+                  <div>
+                    <h3 className="font-display text-xl font-bold text-zinc-950">
+                      {item.name}
+                    </h3>
+                    {item.description && (
+                      <p className="mt-1.5 text-xs sm:text-sm text-zinc-600 line-clamp-2">
+                        {item.description}
+                      </p>
+                    )}
+                  </div>
+                  <div className="mt-5 pt-3 border-t border-zinc-100 flex items-center justify-between">
+                    <div>
+                      <span className="text-[11px] text-zinc-500 block">
+                        Starting from
+                      </span>
+                      <span className="text-base font-bold text-zinc-950">
+                        {formatRs(item.base_price)}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedProduct(item);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-950 hover:bg-black border border-gold/40 px-4 py-2 text-xs font-semibold text-white transition-all active:scale-95"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Order
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        )}
+      </main>
+
+      {/* Clean Printable Menu PDF Area (Hidden on screen, formatted for A4/PDF on print) */}
+      <div id="printable-menu-area" className="hidden print:block">
+        <div className="border-b-2 border-zinc-900 pb-4 mb-6 flex items-end justify-between">
+          <div>
+            <h1 className="text-3xl font-bold uppercase tracking-wide text-zinc-950">
+              {settings.hotel_name}
+            </h1>
+            <p className="text-sm text-zinc-600">
+              {settings.location_label} • {settings.phone_number}
+            </p>
+          </div>
+          <div className="text-right text-xs text-zinc-600">
+            <div>Official Menu & Rate List</div>
+            <div>{sla.promised_minutes}-Min On-Time Delivery</div>
+          </div>
+        </div>
+
+        <div className="space-y-6">
+          {(categories.length > 0 ? categories : [{ id: "all", name: "Signature Menu" }]).map(
+            (cat) => {
+              const catProducts =
+                cat.id === "all"
+                  ? products
+                  : products.filter((p) => p.category_id === cat.id);
+              if (catProducts.length === 0) return null;
+              return (
+                <div key={cat.id} className="break-inside-avoid">
+                  <h2 className="text-lg font-bold uppercase tracking-wider border-b border-zinc-300 pb-1 mb-3 text-zinc-950">
+                    {cat.name}
+                  </h2>
+                  <div className="grid grid-cols-1 gap-2">
+                    {catProducts.map((p) => (
+                      <div
+                        key={p.id}
+                        className="flex items-baseline justify-between border-b border-dotted border-zinc-200 pb-1.5 text-sm"
+                      >
+                        <div>
+                          <span className="font-semibold text-zinc-950">{p.name}</span>
+                          {p.variations && p.variations.length > 0 && (
+                            <span className="ml-2 text-xs text-zinc-500">
+                              ({p.variations.map((v) => `${v.label}: ${formatRs(v.price)}`).join(" | ")})
+                            </span>
+                          )}
+                        </div>
+                        <span className="font-bold text-zinc-950 shrink-0 ml-4">
+                          {formatRs(p.base_price)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            }
+          )}
+        </div>
+      </div>
+
+      <Footer settings={settings} />
+
+      <ProductModal
+        product={selectedProduct}
+        onClose={() => setSelectedProduct(null)}
+        onAddToCart={handleAddToCart}
+      />
+
+      <CartCheckoutDrawer
+        isOpen={cartOpen}
+        onClose={() => setCartOpen(false)}
+        cart={cart}
+        onRemoveItem={(id) =>
+          setCart((prev) => prev.filter((item) => item.cartId !== id))
+        }
+        onClearCart={() => setCart([])}
+        settings={settings}
+        sla={sla}
+      />
+    </div>
+  );
+}

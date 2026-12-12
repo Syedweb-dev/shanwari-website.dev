@@ -25,29 +25,29 @@ export default function PrivacyPolicyPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-obsidian text-zinc-100">
+    <div className="min-h-screen bg-[#F8F9FB] text-zinc-900">
       <Navbar settings={settings} cartCount={0} onOpenCart={() => {}} />
 
       <main className="pt-32 pb-20 px-4 sm:px-6 mx-auto max-w-4xl space-y-8">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-goldSoft hover:text-white"
+          className="inline-flex items-center gap-2 text-xs font-semibold text-goldSoft hover:text-zinc-950"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Menu
         </Link>
 
-        <div className="glass-panel rounded-3xl p-8 sm:p-12 space-y-6">
+        <div className="glass-light rounded-3xl p-8 sm:p-12 space-y-6">
           <div className="flex items-center gap-3">
             <Shield className="h-6 w-6 text-goldSoft" />
-            <h1 className="font-display text-3xl sm:text-4xl font-bold text-white">
+            <h1 className="font-display text-3xl sm:text-4xl font-bold text-zinc-950">
               Privacy Policy
             </h1>
           </div>
 
-          <div className="space-y-5 text-sm text-zinc-300 leading-relaxed">
+          <div className="space-y-5 text-sm text-zinc-700 leading-relaxed">
             <section>
-              <h2 className="text-base font-bold text-white mb-1.5">
+              <h2 className="text-base font-bold text-zinc-950 mb-1.5">
                 1. Information We Collect
               </h2>
               <p>
@@ -56,7 +56,7 @@ export default function PrivacyPolicyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-bold text-white mb-1.5">
+              <h2 className="text-base font-bold text-zinc-950 mb-1.5">
                 2. GPS Location Permission
               </h2>
               <p>
@@ -65,7 +65,7 @@ export default function PrivacyPolicyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-bold text-white mb-1.5">
+              <h2 className="text-base font-bold text-zinc-950 mb-1.5">
                 3. 5-Digit Delivery OTP & Invoice Records
               </h2>
               <p>
@@ -74,7 +74,7 @@ export default function PrivacyPolicyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-bold text-white mb-1.5">
+              <h2 className="text-base font-bold text-zinc-950 mb-1.5">
                 4. Contact Us
               </h2>
               <p>

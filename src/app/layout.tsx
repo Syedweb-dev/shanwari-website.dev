@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#090B0E",
+  themeColor: "#F8F9FB",
   width: "device-width",
   initialScale: 1,
 };
@@ -30,7 +30,7 @@ export default function RootLayout({
         />
         <style>{`:root{--font-display:'Playfair Display',Georgia,serif;--font-sans:'Plus Jakarta Sans',system-ui,sans-serif;}`}</style>
       </head>
-      <body className="font-sans antialiased bg-obsidian text-zinc-100 selection:bg-ember selection:text-white">
+      <body className="font-sans antialiased bg-[#F8F9FB] text-zinc-900 selection:bg-zinc-900 selection:text-white">
         {children}
       </body>
     </html>

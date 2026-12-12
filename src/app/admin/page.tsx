@@ -754,6 +754,52 @@ export default function AdminPage() {
               </div>
             </div>
 
+            <div className="border-t border-white/10 pt-5 space-y-2 text-sm">
+              <div className="font-semibold text-goldSoft">
+                Full Menu Card Image / PDF URL (Optional)
+              </div>
+              <p className="text-xs text-zinc-400">
+                Upload your designed menu card image or paste a PDF link so customers can download it directly. If left empty, customers can still save a clean printable PDF of your live menu.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  value={settings.sections.menu_download_url || ""}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      sections: {
+                        ...settings.sections,
+                        menu_download_url: e.target.value,
+                      },
+                    })
+                  }
+                  placeholder="Menu Card Image / PDF URL (or Upload)"
+                  className="flex-1 min-w-[200px] rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-white"
+                />
+                <label className="cursor-pointer rounded-xl glass-pill px-4 py-2.5 flex items-center gap-1.5 text-xs">
+                  <Upload className="h-3.5 w-3.5" /> Upload Menu Card
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f)
+                        handleImageUpload(f, (url) =>
+                          setSettings((prev) => ({
+                            ...prev,
+                            sections: {
+                              ...prev.sections,
+                              menu_download_url: url,
+                            },
+                          }))
+                        );
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+
             <button
               onClick={saveCmsSettings}
               className="inline-flex items-center gap-2 rounded-xl bg-ember hover:bg-emberHover px-6 py-3 text-sm font-semibold text-white"

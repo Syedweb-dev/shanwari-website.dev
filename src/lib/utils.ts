@@ -36,7 +36,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
       title: "Today's Live Deals",
       subtitle: "Limited-time charcoal platters & family karahi combos.",
       cta_label: "Explore Full Menu",
-      cta_url: "#menu",
+      cta_url: "/menu",
     },
     specialties: {
       title: "Chef's Signature Cuts",
@@ -52,6 +52,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
       address: "Murree Road, Rawalpindi",
       tagline: "Live Charcoal Kitchen • Delivery • Takeaway • Pre-Order Dine-In",
     },
+    menu_download_url: "",
   },
 };
 

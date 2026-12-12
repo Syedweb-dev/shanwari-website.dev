@@ -31,6 +31,7 @@ export interface SiteSections {
     address: string;
     tagline: string;
   };
+  menu_download_url?: string;
 }
 
 export interface SiteSettings {

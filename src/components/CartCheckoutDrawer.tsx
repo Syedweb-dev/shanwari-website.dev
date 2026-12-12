@@ -205,21 +205,21 @@ export default function CartCheckoutDrawer({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-sm">
           <motion.div
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", damping: 28, stiffness: 260 }}
-            className="glass-panel w-full max-w-xl h-full flex flex-col border-l border-white/15"
+            className="bg-white text-zinc-900 w-full max-w-xl h-full flex flex-col border-l border-zinc-200 shadow-2xl"
           >
             {/* Header */}
-            <div className="px-6 py-5 border-b border-white/10 flex items-center justify-between">
+            <div className="px-6 py-5 border-b border-zinc-200 flex items-center justify-between">
               <div>
-                <h3 className="font-display text-xl font-bold text-white">
+                <h3 className="font-display text-xl font-bold text-zinc-950">
                   Your Kitchen Order
                 </h3>
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-zinc-500">
                   {sla.guarantee_enabled
                     ? `${sla.promised_minutes}-Min On-Time Guarantee`
                     : "Standard Live Kitchen Prep"}
@@ -227,7 +227,7 @@ export default function CartCheckoutDrawer({
               </div>
               <button
                 onClick={onClose}
-                className="h-9 w-9 rounded-full glass-pill flex items-center justify-center text-zinc-300 hover:text-white"
+                className="h-9 w-9 rounded-full bg-zinc-100 hover:bg-zinc-950 hover:text-white flex items-center justify-center text-zinc-700 transition-colors"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -236,7 +236,7 @@ export default function CartCheckoutDrawer({
             {/* Body */}
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
               {cart.length === 0 ? (
-                <div className="py-20 text-center text-zinc-400 text-sm">
+                <div className="py-20 text-center text-zinc-500 text-sm">
                   Your order tray is empty. Select a sizzling dish from the menu!
                 </div>
               ) : (
@@ -253,20 +253,20 @@ export default function CartCheckoutDrawer({
                       return (
                         <div
                           key={item.cartId}
-                          className="rounded-2xl bg-white/5 border border-white/10 p-3.5 flex items-start justify-between gap-3"
+                          className="rounded-2xl bg-zinc-50 border border-zinc-200 p-3.5 flex items-start justify-between gap-3"
                         >
                           <div>
-                            <div className="font-semibold text-sm text-white">
+                            <div className="font-semibold text-sm text-zinc-950">
                               {item.quantity}x {item.product.name}
                             </div>
-                            <div className="text-xs text-zinc-400">
+                            <div className="text-xs text-zinc-500">
                               {item.variationLabel}
                               {item.selectedAddons.length > 0 &&
                                 ` • + ${item.selectedAddons
                                   .map((a) => a.label)
                                   .join(", ")}`}
                             </div>
-                            <div className="mt-1 text-xs font-semibold text-goldSoft">
+                            <div className="mt-1 text-xs font-bold text-amber-700">
                               {formatRs(lineTotal)}
                             </div>
                           </div>
@@ -283,7 +283,7 @@ export default function CartCheckoutDrawer({
 
                   {/* Order Mode Selector */}
                   <div>
-                    <div className="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+                    <div className="text-xs font-bold uppercase tracking-wider text-zinc-500 mb-2">
                       Order Mode
                     </div>
                     <div className="grid grid-cols-3 gap-2">
@@ -305,8 +305,8 @@ export default function CartCheckoutDrawer({
                             }
                             className={`rounded-xl py-2.5 px-2 flex flex-col items-center gap-1 border text-xs font-semibold transition-all ${
                               active
-                                ? "border-ember bg-ember/20 text-white"
-                                : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"
+                                ? "border-zinc-950 bg-zinc-950 text-white shadow-md"
+                                : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-400"
                             }`}
                           >
                             <Icon className="h-4 w-4" />
@@ -321,7 +321,7 @@ export default function CartCheckoutDrawer({
                   <form id="checkout-form" onSubmit={handleCheckout} className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div>
-                        <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                        <label className="block text-xs font-bold text-zinc-700 mb-1.5">
                           Full Name *
                         </label>
                         <input
@@ -330,11 +330,11 @@ export default function CartCheckoutDrawer({
                           placeholder="e.g. Ahmed Khan"
                           value={name}
                           onChange={(e) => setName(e.target.value)}
-                          className="w-full rounded-2xl bg-white/5 border border-white/15 px-4 py-3.5 text-base text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
+                          className="w-full rounded-2xl bg-zinc-50 border border-zinc-300 px-4 py-3.5 text-base text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-950"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                        <label className="block text-xs font-bold text-zinc-700 mb-1.5">
                           Mobile Number *
                         </label>
                         <input
@@ -343,7 +343,7 @@ export default function CartCheckoutDrawer({
                           placeholder="03001234567"
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
-                          className="w-full rounded-2xl bg-white/5 border border-white/15 px-4 py-3.5 text-base text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
+                          className="w-full rounded-2xl bg-zinc-50 border border-zinc-300 px-4 py-3.5 text-base text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-950"
                         />
                       </div>
                     </div>
@@ -351,7 +351,7 @@ export default function CartCheckoutDrawer({
                     {orderType === "delivery" && (
                       <div className="space-y-3">
                         <div>
-                          <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                          <label className="block text-xs font-bold text-zinc-700 mb-1.5">
                             Complete Delivery Address *
                           </label>
                           <textarea
@@ -360,7 +360,7 @@ export default function CartCheckoutDrawer({
                             placeholder="House #, Street #, Sector / Mohalla, Rawalpindi"
                             value={address}
                             onChange={(e) => setAddress(e.target.value)}
-                            className="w-full rounded-2xl bg-white/5 border border-white/15 px-4 py-3.5 text-base text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
+                            className="w-full rounded-2xl bg-zinc-50 border border-zinc-300 px-4 py-3.5 text-base text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-950"
                           />
                         </div>
 
@@ -368,19 +368,19 @@ export default function CartCheckoutDrawer({
                         <div
                           className={`rounded-2xl p-4 border space-y-3 transition-all ${
                             lat && lng && (gpsAccuracy ?? 9999) <= 200
-                              ? "border-emerald-500/40 bg-emerald-500/10"
+                              ? "border-emerald-300 bg-emerald-50"
                               : lat && lng
-                              ? "border-amber-500/40 bg-amber-500/10"
-                              : "border-goldSoft/30 bg-gold/10"
+                              ? "border-amber-300 bg-amber-50"
+                              : "border-amber-300 bg-amber-50/70"
                           }`}
                         >
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div>
-                              <div className="text-sm font-semibold text-white flex items-center gap-2">
+                              <div className="text-sm font-bold text-zinc-900 flex items-center gap-2">
                                 {lat && lng ? (
                                   <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                                 ) : (
-                                  <Navigation className="h-4 w-4 text-goldSoft" />
+                                  <Navigation className="h-4 w-4 text-zinc-950" />
                                 )}
                                 {lat && lng
                                   ? (gpsAccuracy ?? 9999) <= 200
@@ -388,7 +388,7 @@ export default function CartCheckoutDrawer({
                                     : "Approximate Location Detected"
                                   : "Pin Live Location (Recommended)"}
                               </div>
-                              <p className="text-xs text-zinc-300 mt-0.5">
+                              <p className="text-xs text-zinc-600 mt-0.5">
                                 {lat && lng
                                   ? `Pin: ${lat.toFixed(5)}, ${lng.toFixed(5)}`
                                   : "Use mobile GPS or paste Google Maps pin link"}
@@ -413,7 +413,7 @@ export default function CartCheckoutDrawer({
                           </div>
 
                           {gpsStatus && (
-                            <p className="text-xs text-amber-200">{gpsStatus}</p>
+                            <p className="text-xs text-amber-800 font-medium">{gpsStatus}</p>
                           )}
 
                           {lat && lng && (
@@ -434,14 +434,14 @@ export default function CartCheckoutDrawer({
                             value={mapLinkInput}
                             onChange={(e) => parseGoogleMapsUrl(e.target.value)}
                             placeholder="Or paste Google Maps link here (if on PC/laptop)"
-                            className="w-full rounded-xl bg-black/30 border border-white/15 px-3 py-2 text-xs text-white placeholder-zinc-400 focus:outline-none focus:border-goldSoft"
+                            className="w-full rounded-xl bg-white border border-zinc-300 px-3 py-2 text-xs text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-950"
                           />
                         </div>
                       </div>
                     )}
 
                     <div>
-                      <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                      <label className="block text-xs font-bold text-zinc-700 mb-1.5">
                         Cooking Notes (Optional)
                       </label>
                       <input
@@ -449,7 +449,7 @@ export default function CartCheckoutDrawer({
                         placeholder="e.g. Kam mirch, extra ginger, spicy"
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
-                        className="w-full rounded-2xl bg-white/5 border border-white/15 px-4 py-3.5 text-base text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
+                        className="w-full rounded-2xl bg-zinc-50 border border-zinc-300 px-4 py-3.5 text-base text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-950"
                       />
                     </div>
 
@@ -461,13 +461,13 @@ export default function CartCheckoutDrawer({
                   </form>
 
                   {/* Summary */}
-                  <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-2 text-sm">
-                    <div className="flex justify-between text-zinc-400">
+                  <div className="rounded-2xl bg-zinc-50 border border-zinc-200 p-4 space-y-2 text-sm">
+                    <div className="flex justify-between text-zinc-600">
                       <span>Subtotal</span>
                       <span>{formatRs(subtotal)}</span>
                     </div>
                     {orderType === "delivery" && (
-                      <div className="flex justify-between text-zinc-400">
+                      <div className="flex justify-between text-zinc-600">
                         <span>Delivery Fee</span>
                         <span>
                           {deliveryFee === 0 ? "FREE" : formatRs(deliveryFee)}
@@ -475,14 +475,14 @@ export default function CartCheckoutDrawer({
                       </div>
                     )}
                     {taxAmount > 0 && (
-                      <div className="flex justify-between text-zinc-400">
+                      <div className="flex justify-between text-zinc-600">
                         <span>GST ({settings.gst_percent}%)</span>
                         <span>{formatRs(taxAmount)}</span>
                       </div>
                     )}
-                    <div className="pt-2 border-t border-white/10 flex justify-between font-bold text-white text-base">
+                    <div className="pt-2 border-t border-zinc-200 flex justify-between font-bold text-zinc-950 text-base">
                       <span>Grand Total</span>
-                      <span className="text-goldSoft">{formatRs(grandTotal)}</span>
+                      <span className="text-zinc-950">{formatRs(grandTotal)}</span>
                     </div>
                   </div>
                 </>
@@ -491,12 +491,12 @@ export default function CartCheckoutDrawer({
 
             {/* Footer Submit */}
             {cart.length > 0 && (
-              <div className="p-6 border-t border-white/10">
+              <div className="p-6 border-t border-zinc-200">
                 <button
                   type="submit"
                   form="checkout-form"
                   disabled={submitting}
-                  className="w-full rounded-2xl bg-ember hover:bg-emberHover disabled:opacity-60 text-white font-semibold py-4 flex items-center justify-center gap-2 transition-all shadow-xl shadow-ember/25"
+                  className="w-full rounded-2xl bg-zinc-950 hover:bg-black border border-gold/50 disabled:opacity-60 text-white font-semibold py-4 flex items-center justify-center gap-2 transition-all shadow-xl"
                 >
                   {submitting ? (
                     <>
@@ -514,21 +514,21 @@ export default function CartCheckoutDrawer({
           {/* Custom 2-Step GPS Pre-Permission Modal */}
           {showGpsPrompt && (
             <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/80">
-              <div className="glass-panel max-w-sm w-full rounded-3xl p-6 text-center space-y-4">
+              <div className="bg-white text-zinc-900 border border-zinc-200 max-w-sm w-full rounded-3xl p-6 text-center space-y-4 shadow-2xl">
                 <div className="mx-auto h-12 w-12 rounded-2xl bg-ember/20 border border-ember/40 flex items-center justify-center">
                   <Navigation className="h-6 w-6 text-ember" />
                 </div>
-                <h4 className="font-display text-xl font-bold text-white">
+                <h4 className="font-display text-xl font-bold text-zinc-950">
                   Share Exact Delivery Location
                 </h4>
-                <p className="text-sm text-zinc-300 leading-relaxed">
+                <p className="text-sm text-zinc-600 leading-relaxed">
                   To help our rider reach your doorstep without calling for directions and activate our On-Time Guarantee, allow your browser to attach your GPS pin.
                 </p>
                 <div className="flex gap-3 pt-2">
                   <button
                     type="button"
                     onClick={() => setShowGpsPrompt(false)}
-                    className="flex-1 rounded-xl glass-pill py-3 text-sm font-medium text-zinc-300"
+                    className="flex-1 rounded-xl bg-zinc-100 hover:bg-zinc-200 py-3 text-sm font-medium text-zinc-800"
                   >
                     Not Now
                   </button>

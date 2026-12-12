@@ -53,7 +53,7 @@ export default function HeroKenBurns({
             muted
             loop
             playsInline
-            className="absolute inset-0 h-full w-full object-cover opacity-95"
+            className="absolute inset-0 h-full w-full object-cover opacity-100"
           />
         ) : (
           <AnimatePresence mode="sync">
@@ -62,7 +62,7 @@ export default function HeroKenBurns({
               src={images[index]}
               alt={settings.hotel_name}
               initial={{ opacity: 0, scale: isZoomIn ? 1.0 : 1.1 }}
-              animate={{ opacity: 0.94, scale: isZoomIn ? 1.1 : 1.0 }}
+              animate={{ opacity: 1, scale: isZoomIn ? 1.1 : 1.0 }}
               exit={{ opacity: 0 }}
               transition={{
                 opacity: { duration: 1.3, ease: "easeInOut" },
@@ -73,9 +73,9 @@ export default function HeroKenBurns({
           </AnimatePresence>
         )}
 
-        {/* Localized Left-Side Contrast Scrim — Keeps Right Food Photography Bright & Crystal Clear */}
-        <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/35 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-obsidian to-transparent" />
+        {/* Ultra-Light Scrim Behind Text Only — Zero Muddy Black Coating */}
+        <div className="absolute inset-0 bg-gradient-to-r from-black/40 via-black/10 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#F8F9FB] to-transparent" />
       </div>
 
       {/* Left-Aligned Gen Z Editorial + Apple Liquid Glass Foreground */}

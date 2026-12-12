@@ -3,54 +3,88 @@
 @tailwind utilities;
 
 :root {
-  --bg-obsidian: #090b0e;
-  --glass-surface: rgba(20, 24, 31, 0.62);
-  --glass-border: rgba(255, 255, 255, 0.1);
-  --glass-highlight: rgba(255, 255, 255, 0.14);
+  --bg-obsidian: #f8f9fb;
+  --glass-surface: rgba(255, 255, 255, 0.86);
+  --glass-border: rgba(17, 24, 39, 0.08);
+  --glass-highlight: rgba(255, 255, 255, 0.9);
 }
 
 html {
   scroll-behavior: smooth;
-  background-color: #090b0e;
-  color: #f4f4f5;
+  background-color: #f8f9fb;
+  color: #111827;
 }
 
 body {
-  background-color: #090b0e;
-  color: #f4f4f5;
+  background-color: #f8f9fb;
+  color: #111827;
   overflow-x: hidden;
 }
 
-/* Apple-grade Liquid Frosted Glass Surface */
+/* Infinite Horizontal Marquee */
+@keyframes marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation: marquee 32s linear infinite;
+}
+
+/* Bright Apple Frosted Glass (Customer Storefront) */
+.glass-light {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(17, 24, 39, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 14px 36px rgba(15, 23, 42, 0.07);
+}
+
+.glass-light-pill {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(17, 24, 39, 0.1);
+}
+
+/* Dark Glass (Staff Portals: /admin, /reception, /rider, /track) */
 .glass-panel {
   background: linear-gradient(
     145deg,
-    rgba(26, 31, 40, 0.72) 0%,
-    rgba(13, 16, 21, 0.78) 100%
+    rgba(26, 31, 40, 0.78) 0%,
+    rgba(13, 16, 21, 0.84) 100%
   );
   backdrop-filter: blur(22px) saturate(140%);
   -webkit-backdrop-filter: blur(22px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 20px 50px rgba(0, 0, 0, 0.45);
 }
 
 .glass-pill {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
-/* 80mm Thermal POS Print Styling */
+/* 80mm Thermal POS & Printable Menu PDF Styling */
 @media print {
   body * {
     visibility: hidden !important;
   }
   #thermal-print-area,
-  #thermal-print-area * {
+  #thermal-print-area *,
+  #printable-menu-area,
+  #printable-menu-area * {
     visibility: visible !important;
   }
   #thermal-print-area {
@@ -63,5 +97,14 @@ body {
     padding: 4mm;
     font-family: "Courier New", monospace;
     font-size: 12px;
+  }
+  #printable-menu-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: #ffffff !important;
+    color: #111827 !important;
+    padding: 12mm;
   }
 }
