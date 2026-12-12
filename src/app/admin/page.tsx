@@ -52,6 +52,7 @@ export default function AdminPage() {
 
   // New Category & Product Form
   const [newCatName, setNewCatName] = useState("");
+  const [newHeroImgUrl, setNewHeroImgUrl] = useState("");
   const [prodForm, setProdForm] = useState({
     name: "",
     description: "",
@@ -437,8 +438,213 @@ export default function AdminPage() {
               </div>
             </div>
 
+            {/* Logo Upload / URL */}
+            <div className="border-t border-white/10 pt-5 space-y-2 text-sm">
+              <h3 className="font-semibold text-goldSoft">Brand Logo</h3>
+              <div className="flex flex-wrap items-center gap-3">
+                <img
+                  src={settings.logo_url || "/images/shinwari-logo.jpg"}
+                  alt="Logo"
+                  className="h-12 w-12 rounded-full object-cover border border-gold/40"
+                />
+                <input
+                  value={settings.logo_url}
+                  onChange={(e) =>
+                    setSettings({ ...settings, logo_url: e.target.value })
+                  }
+                  placeholder="Logo Image URL (or Upload)"
+                  className="flex-1 min-w-[200px] rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-white"
+                />
+                <label className="cursor-pointer rounded-xl glass-pill px-4 py-2.5 flex items-center gap-1.5 text-xs">
+                  <Upload className="h-3.5 w-3.5" /> Upload Logo
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f)
+                        handleImageUpload(f, (url) =>
+                          setSettings({ ...settings, logo_url: url })
+                        );
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+
             <div className="border-t border-white/10 pt-5 space-y-4 text-sm">
-              <h3 className="font-semibold text-goldSoft">Hero Section</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold text-goldSoft">Hero Section</h3>
+                <div className="flex gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSettings({
+                        ...settings,
+                        sections: {
+                          ...settings.sections,
+                          hero: {
+                            ...settings.sections.hero,
+                            media_mode: "slideshow",
+                          },
+                        },
+                      })
+                    }
+                    className={`rounded-xl px-3 py-1.5 font-semibold ${
+                      settings.sections.hero.media_mode !== "video"
+                        ? "bg-emerald-600 text-white"
+                        : "glass-pill text-zinc-400"
+                    }`}
+                  >
+                    Slideshow (Unlimited Photos)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSettings({
+                        ...settings,
+                        sections: {
+                          ...settings.sections,
+                          hero: {
+                            ...settings.sections.hero,
+                            media_mode: "video",
+                          },
+                        },
+                      })
+                    }
+                    className={`rounded-xl px-3 py-1.5 font-semibold ${
+                      settings.sections.hero.media_mode === "video"
+                        ? "bg-emerald-600 text-white"
+                        : "glass-pill text-zinc-400"
+                    }`}
+                  >
+                    Hero Video Mode
+                  </button>
+                </div>
+              </div>
+
+              {settings.sections.hero.media_mode === "video" ? (
+                <div className="space-y-1.5">
+                  <label className="text-xs text-zinc-400">
+                    Hero Background Video URL (.mp4)
+                  </label>
+                  <input
+                    value={settings.sections.hero.video_url || ""}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        sections: {
+                          ...settings.sections,
+                          hero: {
+                            ...settings.sections.hero,
+                            video_url: e.target.value,
+                          },
+                        },
+                      })
+                    }
+                    placeholder="https://.../shinwari-hero.mp4"
+                    className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-white"
+                  />
+                </div>
+              ) : (
+                <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3">
+                  <div className="text-xs font-semibold text-white">
+                    Hero Slideshow Photos (Zoom-In / Zoom-Out Auto Transitions)
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {(settings.sections.hero.images || []).map((imgUrl, idx) => (
+                      <div
+                        key={idx}
+                        className="relative rounded-xl overflow-hidden border border-white/15 bg-black/40 aspect-video group"
+                      >
+                        <img
+                          src={imgUrl}
+                          alt={`Hero ${idx + 1}`}
+                          className="h-full w-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = settings.sections.hero.images.filter(
+                              (_, i) => i !== idx
+                            );
+                            setSettings({
+                              ...settings,
+                              sections: {
+                                ...settings.sections,
+                                hero: {
+                                  ...settings.sections.hero,
+                                  images: updated,
+                                },
+                              },
+                            });
+                          }}
+                          className="absolute top-1.5 right-1.5 rounded-lg bg-red-600/90 p-1 text-white opacity-90 hover:opacity-100"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      value={newHeroImgUrl}
+                      onChange={(e) => setNewHeroImgUrl(e.target.value)}
+                      placeholder="Paste Image URL..."
+                      className="flex-1 min-w-[180px] rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-xs text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!newHeroImgUrl.trim()) return;
+                        setSettings({
+                          ...settings,
+                          sections: {
+                            ...settings.sections,
+                            hero: {
+                              ...settings.sections.hero,
+                              images: [
+                                ...(settings.sections.hero.images || []),
+                                newHeroImgUrl.trim(),
+                              ],
+                            },
+                          },
+                        });
+                        setNewHeroImgUrl("");
+                      }}
+                      className="rounded-xl bg-white/10 hover:bg-white/20 px-3 py-2 text-xs font-semibold text-white"
+                    >
+                      + Add URL
+                    </button>
+                    <label className="cursor-pointer rounded-xl bg-ember hover:bg-emberHover px-3.5 py-2 flex items-center gap-1.5 text-xs font-semibold text-white">
+                      <Upload className="h-3.5 w-3.5" /> Upload Photo
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f)
+                            handleImageUpload(f, (url) =>
+                              setSettings((prev) => ({
+                                ...prev,
+                                sections: {
+                                  ...prev.sections,
+                                  hero: {
+                                    ...prev.sections.hero,
+                                    images: [...(prev.sections.hero.images || []), url],
+                                  },
+                                },
+                              }))
+                            );
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
+
               <input
                 value={settings.sections.hero.headline}
                 onChange={(e) =>
@@ -507,6 +713,42 @@ export default function AdminPage() {
                     })
                   }
                   placeholder="Primary Button URL"
+                  className="rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-white"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input
+                  value={settings.sections.hero.secondary_cta_label}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      sections: {
+                        ...settings.sections,
+                        hero: {
+                          ...settings.sections.hero,
+                          secondary_cta_label: e.target.value,
+                        },
+                      },
+                    })
+                  }
+                  placeholder="Secondary Button Label (e.g. Live Deals)"
+                  className="rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-white"
+                />
+                <input
+                  value={settings.sections.hero.secondary_cta_url}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      sections: {
+                        ...settings.sections,
+                        hero: {
+                          ...settings.sections.hero,
+                          secondary_cta_url: e.target.value,
+                        },
+                      },
+                    })
+                  }
+                  placeholder="Secondary Button URL (e.g. #deals)"
                   className="rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-white"
                 />
               </div>

@@ -5,7 +5,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   hotel_name: "Shinwari Hotel",
   location_label: "Rawalpindi, Pakistan",
   phone_number: "+92 300 0000000",
-  logo_url: "",
+  logo_url: "/images/shinwari-logo.jpg",
   opening_time: "12:00",
   closing_time: "02:00",
   is_store_open: true,
@@ -16,17 +16,20 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   sections: {
     hero: {
       badge: "RAWALPINDI • LIVE CHARCOAL KITCHEN",
-      headline: "Authentic Peshawari Karahi, Delivered Piping Hot.",
+      headline: "Real Charcoal. Zero Shortcuts.",
       subheadline:
-        "Fresh mutton, live charcoal tikka, and blistering roghni naan — backed by our 35-minute On-Time Guarantee.",
+        "Legendary Peshawari mutton karahi & smoky open-flame BBQ, cooked to order over real embers in Rawalpindi.",
       primary_cta_label: "Order Now",
       primary_cta_url: "#menu",
-      secondary_cta_label: "Today's Live Deals",
+      secondary_cta_label: "Live Deals",
       secondary_cta_url: "#deals",
+      media_mode: "slideshow",
+      video_url: "",
       images: [
         "/images/hero-karahi.jpg",
         "/images/hero-bbq.jpg",
         "/images/hero-spread.jpg",
+        "/images/hero-chicken-karahi.jpg",
       ],
     },
     deals: {

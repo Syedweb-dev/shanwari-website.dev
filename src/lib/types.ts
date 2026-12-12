@@ -8,6 +8,8 @@ export interface SiteSections {
     secondary_cta_label: string;
     secondary_cta_url: string;
     images: string[];
+    media_mode?: 'slideshow' | 'video';
+    video_url?: string;
   };
   deals: {
     title: string;
