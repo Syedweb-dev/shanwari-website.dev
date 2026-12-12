@@ -180,6 +180,14 @@ export default function CartCheckoutDrawer({
 
       if (error) throw error;
 
+      localStorage.setItem(
+        "shinwari_active_order",
+        JSON.stringify({
+          orderId: data.order_id,
+          trackingToken: data.tracking_token,
+          orderNumber: data.order_number,
+        })
+      );
       onClearCart();
       onClose();
       router.push(

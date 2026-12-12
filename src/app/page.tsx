@@ -52,6 +52,13 @@ export default function HomePage() {
   const [cartOpen, setCartOpen] = useState(false);
   const [dealsDrawerOpen, setDealsDrawerOpen] = useState(false);
   const [flyingParticles, setFlyingParticles] = useState<FlyingParticle[]>([]);
+  const [activeOrderBanner, setActiveOrderBanner] = useState<{
+    orderId: string;
+    trackingToken: string;
+    orderNumber: number;
+    status: string;
+    otp: string;
+  } | null>(null);
   const cartBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -95,6 +102,40 @@ export default function HomePage() {
     };
 
     loadData();
+
+    const checkSavedOrder = async () => {
+      const raw = localStorage.getItem("shinwari_active_order");
+      if (!raw) {
+        setActiveOrderBanner(null);
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.orderId || !parsed.trackingToken) return;
+        const { data } = await supabase.rpc("get_customer_order", {
+          p_order_id: parsed.orderId,
+          p_tracking_token: parsed.trackingToken,
+        });
+        if (!data || data.status === "delivered" || data.status === "cancelled") {
+          localStorage.removeItem("shinwari_active_order");
+          setActiveOrderBanner(null);
+        } else {
+          setActiveOrderBanner({
+            orderId: parsed.orderId,
+            trackingToken: parsed.trackingToken,
+            orderNumber: data.order_number,
+            status: data.status,
+            otp: data.delivery_otp,
+          });
+        }
+      } catch {
+        // ignore
+      }
+    };
+
+    checkSavedOrder();
+    const orderPoll = setInterval(checkSavedOrder, 12000);
+    return () => clearInterval(orderPoll);
   }, []);
 
   const triggerFlyToCart = (
@@ -549,6 +590,30 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {activeOrderBanner && (
+        <div className="fixed bottom-4 left-4 right-4 z-40 mx-auto max-w-xl">
+          <div className="glass-panel rounded-2xl border border-goldSoft/40 px-4 py-3 shadow-2xl flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-bold text-goldSoft uppercase tracking-wider">
+                Live Order #{activeOrderBanner.orderNumber} Active
+              </div>
+              <div className="text-sm font-semibold text-white">
+                Your 5-Digit OTP:{" "}
+                <span className="font-mono text-goldSoft tracking-widest">
+                  {activeOrderBanner.otp}
+                </span>
+              </div>
+            </div>
+            <Link
+              href={`/track?id=${activeOrderBanner.orderId}&token=${activeOrderBanner.trackingToken}`}
+              className="rounded-xl bg-ember hover:bg-emberHover px-4 py-2 text-xs font-bold text-white"
+            >
+              View Live Order & OTP
+            </Link>
+          </div>
+        </div>
+      )}
 
       <Footer settings={settings} />
 

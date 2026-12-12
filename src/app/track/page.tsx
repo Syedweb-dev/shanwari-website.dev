@@ -85,15 +85,18 @@ function TrackOrderContent() {
   void tick;
 
   const steps = [
-    { key: "pending", label: "Received" },
-    { key: "cooking", label: "Cooking" },
-    { key: "ready", label: "Ready" },
-    { key: "out_for_delivery", label: "On the Way" },
-    { key: "arrived", label: "At Gate" },
-    { key: "delivered", label: "Delivered" },
+    { key: "pending", label: "Order Received" },
+    { key: "accepted", label: "Accepted" },
+    { key: "out_for_delivery", label: "Rider On Way" },
+    { key: "arrived", label: "At Your Gate" },
+    { key: "delivered", label: "Completed" },
   ];
 
-  const currentIdx = steps.findIndex((s) => s.key === order.status);
+  const mappedStatus =
+    order.status === "cooking" || order.status === "ready"
+      ? "accepted"
+      : order.status;
+  const currentIdx = steps.findIndex((s) => s.key === mappedStatus);
 
   return (
     <div className="min-h-screen bg-obsidian text-zinc-100 py-10 px-4">
@@ -124,12 +127,16 @@ function TrackOrderContent() {
               </span>
               <h1 className="font-display text-2xl sm:text-3xl font-bold text-white mt-1">
                 {order.status === "delivered"
-                  ? "Order Delivered"
+                  ? "Order Completed"
                   : order.status === "arrived"
-                  ? "Rider is at Your Gate!"
+                  ? "Rider is at Your Gate — Share OTP!"
+                  : order.status === "out_for_delivery"
+                  ? "Order Accepted & Rider On The Way"
+                  : order.status === "cooking" || order.status === "ready"
+                  ? "Order Accepted"
                   : order.status === "cancelled"
                   ? "Order Cancelled"
-                  : "Preparing Your Shinwari Order"}
+                  : "Order Received — Waiting for Reception"}
               </h1>
             </div>
 
@@ -154,7 +161,7 @@ function TrackOrderContent() {
 
           {/* Progress Bar */}
           {order.status !== "cancelled" && (
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 pt-2">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2">
               {steps.map((s, idx) => {
                 const done = idx <= currentIdx;
                 return (

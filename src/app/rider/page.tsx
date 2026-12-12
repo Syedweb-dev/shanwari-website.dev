@@ -21,6 +21,7 @@ interface RiderSession {
   name: string;
   phone: string;
   pin: string;
+  session_token?: string;
 }
 
 function calcDistanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
@@ -66,7 +67,14 @@ export default function RiderPortalPage() {
     const { data, error } = await supabase.rpc("get_rider_orders", {
       p_rider_id: s.id,
       p_pin: s.pin,
+      p_session_token: s.session_token || null,
     });
+    if (error && error.message.toLowerCase().includes("unauthorized")) {
+      localStorage.removeItem("shinwari_rider_session");
+      setSession(null);
+      setLoginError("Session ended or reset by Admin. Please sign in again.");
+      return;
+    }
     if (!error && Array.isArray(data)) {
       setOrders(data as OrderRecord[]);
     }
@@ -123,6 +131,7 @@ export default function RiderPortalPage() {
       name: data.name,
       phone: data.phone,
       pin: pin.trim(),
+      session_token: data.session_token,
     };
     localStorage.setItem("shinwari_rider_session", JSON.stringify(newSession));
     setSession(newSession);
@@ -143,9 +152,9 @@ export default function RiderPortalPage() {
         order.delivery_lat,
         order.delivery_lng
       );
-      if (dist > 250) {
+      if (dist > 100) {
         setActionMsg(
-          `You are ${(dist / 1000).toFixed(2)} km away from customer gate. Reach within 250m first.`
+          `You are ${Math.round(dist)}m away from customer gate. Reach within 100m first.`
         );
         return;
       }
@@ -250,7 +259,13 @@ export default function RiderPortalPage() {
             </div>
           </div>
           <button
-            onClick={() => {
+            onClick={async () => {
+              if (session) {
+                await supabase.rpc("rider_logout", {
+                  p_rider_id: session.id,
+                  p_pin: session.pin,
+                });
+              }
               localStorage.removeItem("shinwari_rider_session");
               setSession(null);
             }}
@@ -329,7 +344,7 @@ export default function RiderPortalPage() {
               const isWithinGate =
                 riderLat !== null &&
                 riderLng !== null &&
-                (distanceMeters === null || distanceMeters <= 250);
+                (distanceMeters === null || distanceMeters <= 100);
 
               return (
                 <div
@@ -358,12 +373,12 @@ export default function RiderPortalPage() {
                       {distanceMeters !== null && (
                         <p
                           className={`text-[11px] font-semibold mt-1 ${
-                            distanceMeters <= 250 ? "text-emerald-400" : "text-amber-300"
+                            distanceMeters <= 100 ? "text-emerald-400" : "text-amber-300"
                           }`}
                         >
-                          {distanceMeters <= 250
+                          {distanceMeters <= 100
                             ? `At Customer Gate (${distanceMeters}m away)`
-                            : `Distance to Customer: ${(distanceMeters / 1000).toFixed(2)} km`}
+                            : `Distance to Customer: ${distanceMeters}m away`}
                         </p>
                       )}
                     </div>
@@ -444,7 +459,7 @@ export default function RiderPortalPage() {
                         !riderLat
                           ? "Enable Rider GPS first"
                           : !isWithinGate
-                          ? "Reach within 250m of customer pin first"
+                          ? "Reach within 100m of customer pin first"
                           : ""
                       }
                       className="rounded-xl bg-amber-600/80 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed py-2.5 px-3 text-xs font-semibold text-white"
@@ -454,7 +469,7 @@ export default function RiderPortalPage() {
                         : !riderLat
                         ? "GPS Required"
                         : !isWithinGate && distanceMeters !== null
-                        ? `${(distanceMeters / 1000).toFixed(1)} km Away`
+                        ? `${distanceMeters}m Away`
                         : "Reached Gate"}
                     </button>
                     <button

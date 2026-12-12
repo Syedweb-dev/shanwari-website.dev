@@ -984,22 +984,37 @@ export default function AdminPage() {
                       {r.phone} • PIN: {r.pin_code}
                     </div>
                   </div>
-                  <button
-                    onClick={async () => {
-                      await supabase
-                        .from("riders")
-                        .update({ is_active: !r.is_active })
-                        .eq("id", r.id);
-                      loadAll();
-                    }}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                      r.is_active
-                        ? "bg-emerald-600/30 text-emerald-300"
-                        : "bg-zinc-700 text-zinc-400"
-                    }`}
-                  >
-                    {r.is_active ? "Active" : "Disabled"}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={async () => {
+                        await supabase
+                          .from("riders")
+                          .update({ active_session_token: null })
+                          .eq("id", r.id);
+                        notify("Rider device login reset!");
+                        loadAll();
+                      }}
+                      className="rounded-lg glass-pill px-2.5 py-1.5 text-[11px] font-semibold text-goldSoft hover:bg-white/10"
+                    >
+                      Reset Login
+                    </button>
+                    <button
+                      onClick={async () => {
+                        await supabase
+                          .from("riders")
+                          .update({ is_active: !r.is_active })
+                          .eq("id", r.id);
+                        loadAll();
+                      }}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                        r.is_active
+                          ? "bg-emerald-600/30 text-emerald-300"
+                          : "bg-zinc-700 text-zinc-400"
+                      }`}
+                    >
+                      {r.is_active ? "Active" : "Disabled"}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

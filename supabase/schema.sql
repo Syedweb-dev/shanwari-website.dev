@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS public.categories (
   slug TEXT NOT NULL UNIQUE,
   sort_order INT NOT NULL DEFAULT 0,
   is_active BOOLEAN NOT NULL DEFAULT true,
+  active_session_token UUID DEFAULT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -546,8 +547,9 @@ SECURITY DEFINER
 AS $$
 DECLARE
   v_rider RECORD;
+  v_token UUID := gen_random_uuid();
 BEGIN
-  SELECT id, name, phone, is_active INTO v_rider
+  SELECT id, name, phone, is_active, active_session_token INTO v_rider
   FROM public.riders
   WHERE phone = p_phone AND pin_code = p_pin AND is_active = true
   LIMIT 1;
@@ -556,11 +558,40 @@ BEGIN
     RAISE EXCEPTION 'Invalid phone number or 4-digit PIN.';
   END IF;
 
-  RETURN jsonb_build_object('id', v_rider.id, 'name', v_rider.name, 'phone', v_rider.phone);
+  IF v_rider.active_session_token IS NOT NULL THEN
+    RAISE EXCEPTION 'This rider is already logged in on another device! Please logout from that device first.';
+  END IF;
+
+  UPDATE public.riders SET active_session_token = v_token WHERE id = v_rider.id;
+
+  RETURN jsonb_build_object(
+    'id', v_rider.id,
+    'name', v_rider.name,
+    'phone', v_rider.phone,
+    'session_token', v_token
+  );
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.get_rider_orders(p_rider_id UUID, p_pin TEXT)
+CREATE OR REPLACE FUNCTION public.rider_logout(p_rider_id UUID, p_pin TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+  UPDATE public.riders
+  SET active_session_token = NULL
+  WHERE id = p_rider_id AND pin_code = p_pin;
+
+  RETURN jsonb_build_object('success', true);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_rider_orders(
+  p_rider_id UUID,
+  p_pin TEXT,
+  p_session_token UUID DEFAULT NULL
+)
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -569,9 +600,15 @@ DECLARE
   v_valid BOOLEAN;
   v_result JSONB;
 BEGIN
-  SELECT EXISTS(SELECT 1 FROM public.riders WHERE id = p_rider_id AND pin_code = p_pin AND is_active = true) INTO v_valid;
+  SELECT EXISTS(
+    SELECT 1 FROM public.riders
+    WHERE id = p_rider_id
+      AND pin_code = p_pin
+      AND is_active = true
+      AND (p_session_token IS NULL OR active_session_token = p_session_token)
+  ) INTO v_valid;
   IF NOT v_valid THEN
-    RAISE EXCEPTION 'Unauthorized rider session.';
+    RAISE EXCEPTION 'Unauthorized or logged-out rider session.';
   END IF;
 
   SELECT COALESCE(jsonb_agg(
@@ -642,8 +679,8 @@ BEGIN
         sin(radians(p_rider_lat)) * sin(radians(v_order.delivery_lat))
       ))
     );
-    IF v_dist_km > 0.25 THEN
-      RAISE EXCEPTION 'Rider is %.2f km away from customer location (must be within 250m).', v_dist_km;
+    IF v_dist_km > 0.10 THEN
+      RAISE EXCEPTION 'Rider is % meters away from customer gate (must be within 100m).', ROUND((v_dist_km * 1000)::numeric);
     END IF;
   END IF;
 

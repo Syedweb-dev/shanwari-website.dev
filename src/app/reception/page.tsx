@@ -69,11 +69,14 @@ export default function ReceptionPage() {
   const [posPhone, setPosPhone] = useState("03000000000");
   const [posProductId, setPosProductId] = useState("");
   const [posQty, setPosQty] = useState(1);
+  const [posPaid, setPosPaid] = useState(true);
 
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
 
   useEffect(() => {
+    const unlocked = sessionStorage.getItem("shinwari_reception_unlocked") === "true";
+    if (!unlocked) return;
     supabase.auth.getUser().then(({ data }) => {
       if (data.user) setUserEmail(data.user.email || "Staff");
     });
@@ -150,7 +153,10 @@ export default function ReceptionPage() {
       password,
     });
     if (error) setAuthError(error.message);
-    else setUserEmail(data.user?.email || "Staff");
+    else {
+      sessionStorage.setItem("shinwari_reception_unlocked", "true");
+      setUserEmail(data.user?.email || "Staff");
+    }
   };
 
   const updateOrderStatus = async (
@@ -173,7 +179,7 @@ export default function ReceptionPage() {
   const handleCreateWalkIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!posProductId) return;
-    await supabase.rpc("create_order", {
+    const { data, error } = await supabase.rpc("create_order", {
       p_idempotency_key: `pos-${Date.now()}`,
       p_order_type: "walk_in",
       p_customer_name: posName.trim() || "Walk-In",
@@ -181,9 +187,21 @@ export default function ReceptionPage() {
       p_delivery_address: "Counter Walk-In",
       p_delivery_lat: null,
       p_delivery_lng: null,
-      p_cooking_notes: "Quick POS Counter Order",
+      p_cooking_notes: posPaid ? "Counter Walk-In (Paid)" : "Counter Walk-In",
       p_items: [{ product_id: posProductId, quantity: posQty, addons: [] }],
     });
+    if (!error && data?.order_id && posPaid) {
+      await Promise.all([
+        supabase
+          .from("orders")
+          .update({ status: "delivered", delivered_at: new Date().toISOString() })
+          .eq("id", data.order_id),
+        supabase
+          .from("invoices")
+          .update({ billing_status: "paid" })
+          .eq("order_id", data.order_id),
+      ]);
+    }
     setPosOpen(false);
     loadAll();
   };
@@ -307,6 +325,7 @@ export default function ReceptionPage() {
 
             <button
               onClick={async () => {
+                sessionStorage.removeItem("shinwari_reception_unlocked");
                 await supabase.auth.signOut();
                 setUserEmail(null);
               }}
@@ -445,9 +464,9 @@ export default function ReceptionPage() {
                                 [order.id]: e.target.value,
                               }))
                             }
-                            className="w-full rounded-xl bg-charcoal border border-white/15 px-3 py-2.5 text-xs text-white"
+                            className="w-full rounded-xl bg-charcoal border border-goldSoft/40 px-3 py-2.5 text-xs text-white"
                           >
-                            <option value="">Select Rider (Optional - Assign Now or Later)</option>
+                            <option value="">Select Rider First (Required to Accept)...</option>
                             {riders.map((r) => (
                               <option key={r.id} value={r.id}>
                                 {r.name} ({r.phone})
@@ -457,10 +476,15 @@ export default function ReceptionPage() {
                         )}
                         <div className="grid grid-cols-2 gap-2">
                           <button
+                            disabled={
+                              order.order_type === "delivery" &&
+                              !selectedRiders[order.id]
+                            }
                             onClick={() => {
                               const chosenRider = selectedRiders[order.id];
                               const now = new Date().toISOString();
-                              if (order.order_type === "delivery" && chosenRider) {
+                              if (order.order_type === "delivery") {
+                                if (!chosenRider) return;
                                 updateOrderStatus(order.id, "out_for_delivery", {
                                   accepted_at: now,
                                   rider_id: chosenRider,
@@ -472,11 +496,13 @@ export default function ReceptionPage() {
                                 });
                               }
                             }}
-                            className="rounded-xl bg-emerald-600 hover:bg-emerald-500 py-2.5 px-2 text-xs font-semibold text-white flex items-center justify-center gap-1"
+                            className="rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed py-2.5 px-2 text-xs font-semibold text-white flex items-center justify-center gap-1"
                           >
                             <Check className="h-3.5 w-3.5" />
-                            {order.order_type === "delivery" && selectedRiders[order.id]
-                              ? "Accept & Send Rider"
+                            {order.order_type === "delivery"
+                              ? selectedRiders[order.id]
+                                ? "Accept & Send Rider"
+                                : "Select Rider First"
                               : "Accept Order"}
                           </button>
                           <button
@@ -520,14 +546,18 @@ export default function ReceptionPage() {
                     {(order.status === "cooking" || order.status === "ready") &&
                       order.order_type !== "delivery" && (
                         <button
-                          onClick={() =>
-                            updateOrderStatus(order.id, "delivered", {
+                          onClick={async () => {
+                            await supabase
+                              .from("invoices")
+                              .update({ billing_status: "paid" })
+                              .eq("order_id", order.id);
+                            await updateOrderStatus(order.id, "delivered", {
                               delivered_at: new Date().toISOString(),
-                            })
-                          }
+                            });
+                          }}
                           className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 py-2.5 text-xs font-semibold text-white flex items-center justify-center gap-1.5"
                         >
-                          <Truck className="h-4 w-4" /> Mark Picked Up / Served
+                          <Check className="h-4 w-4" /> Payment Received & Complete
                         </button>
                       )}
                   </div>
@@ -580,6 +610,14 @@ export default function ReceptionPage() {
               onChange={(e) => setPosQty(Number(e.target.value))}
               className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-sm text-white"
             />
+            <label className="flex items-center gap-2 text-xs text-emerald-300 font-semibold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={posPaid}
+                onChange={(e) => setPosPaid(e.target.checked)}
+              />
+              Payment Received (Mark Paid & Complete)
+            </label>
             <div className="flex gap-3">
               <button
                 type="button"
