@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -12,6 +12,7 @@ import {
   UtensilsCrossed,
   X,
   ArrowRight,
+  Clock,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import {
@@ -29,6 +30,7 @@ import {
 } from "@/lib/utils";
 import Navbar from "@/components/Navbar";
 import HeroKenBurns from "@/components/HeroKenBurns";
+import HeroFireBase from "@/components/HeroFireBase";
 import MarqueeRow from "@/components/MarqueeRow";
 import DeliveryGuaranteeShowcase from "@/components/DeliveryGuaranteeShowcase";
 import ProductModal from "@/components/ProductModal";
@@ -130,7 +132,7 @@ export default function HomePage() {
     setKitchenDispatch({ id, image: product.image_url, name: product.name });
     setTimeout(() => {
       setKitchenDispatch((curr) => (curr?.id === id ? null : curr));
-    }, 3050);
+    }, 3300);
   };
 
   const handleAddToCart = (
@@ -167,7 +169,27 @@ export default function HomePage() {
     triggerKitchenDispatch(product);
   };
 
-  const deals = products.filter((p) => p.is_deal);
+  // Overall Deals section (permanent/package deals)
+  const allDeals = useMemo(() => products.filter((p) => p.is_deal), [products]);
+
+  // Scheduled Today's Live Deals (date/duration-bound in site_settings.sections.live_deals)
+  const activeLiveDeals = useMemo(() => {
+    const schedules = settings.sections.live_deals || [];
+    const now = Date.now();
+    const valid = schedules.filter(
+      (s) => new Date(s.expires_at).getTime() > now
+    );
+    return valid
+      .map((sched) => {
+        const prod = products.find((p) => p.id === sched.product_id);
+        return prod ? { product: prod, schedule: sched } : null;
+      })
+      .filter(
+        (x): x is { product: Product; schedule: NonNullable<typeof settings.sections.live_deals>[number] } =>
+          x !== null
+      );
+  }, [settings.sections.live_deals, products]);
+
   const specials = products.filter((p) => p.is_special);
   const filteredMenu = products.filter((p) => {
     const matchesCategory =
@@ -294,7 +316,10 @@ export default function HomePage() {
       />
 
       <FloatingThemeSwitcher theme={theme} onToggle={toggleTheme} />
-      <LiveDealsButton count={deals.length} onClick={() => setDealsDrawerOpen(true)} />
+      <LiveDealsButton
+        count={activeLiveDeals.length}
+        onClick={() => setDealsDrawerOpen(true)}
+      />
 
       <HeroKenBurns
         settings={settings}
@@ -302,9 +327,10 @@ export default function HomePage() {
         onOpenDealsDrawer={() => setDealsDrawerOpen(true)}
       />
 
-      <SectionAmbientGlow align="left" />
+      {/* Continuous Fiery Charcoal Animation at Hero Base */}
+      <HeroFireBase />
 
-      {/* Section 1: Today's Live Deals */}
+      {/* Section 1: All Deals (Overall Combo & Package Deals) */}
       <motion.section
         id="deals"
         initial={{ opacity: 0, y: 24 }}
@@ -316,39 +342,39 @@ export default function HomePage() {
           <div>
             <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-goldSoft">
               <Sparkles className="h-3.5 w-3.5" />
-              Live Charcoal Offers
+              Combo &amp; Family Packages
             </span>
             <h2
               className={`mt-1 font-display text-3xl sm:text-4xl font-bold ${
                 isDark ? "text-white" : "text-zinc-950"
               }`}
             >
-              {settings.sections.deals.title}
+              All Deals
             </h2>
             <p
               className={`mt-1.5 text-sm ${
                 isDark ? "text-slate-300" : "text-zinc-600"
               }`}
             >
-              {settings.sections.deals.subtitle}
+              Complete Shinwari combo platters, karahi packages &amp; cold drink bundles.
             </p>
           </div>
           <Link
             href="/menu"
             className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-amber-300 px-5 py-2.5 text-xs font-extrabold text-zinc-950 shadow-md self-start sm:self-auto"
           >
-            <span>{settings.sections.deals.cta_label || "View Full Menu"}</span>
+            <span>Explore Full Menu</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
-        {deals.length === 0 ? (
+        {allDeals.length === 0 ? (
           <div className="glass-adaptive rounded-3xl p-10 text-center text-sm text-slate-400">
-            Live deals will appear here once added in the Admin Panel.
+            Combo deals added in the Admin Panel will appear here.
           </div>
         ) : (
           <MarqueeRow speedSeconds={34}>
-            {deals.map((d) => renderProductCard(d, true))}
+            {allDeals.map((d) => renderProductCard(d, true))}
           </MarqueeRow>
         )}
       </motion.section>
@@ -564,7 +590,7 @@ export default function HomePage() {
         sla={sla}
       />
 
-      {/* Live Deals Slide-Over Drawer */}
+      {/* Today's Live Deals Slide-Over Drawer (Scheduled Date/Duration Deals Only) */}
       <AnimatePresence>
         {dealsDrawerOpen && (
           <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm">
@@ -579,8 +605,8 @@ export default function HomePage() {
             >
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <div>
-                  <span className="text-[11px] font-bold uppercase tracking-widest text-goldSoft">
-                    Limited Time
+                  <span className="text-[11px] font-bold uppercase tracking-widest text-emerald-400">
+                    Limited-Time Live Specials
                   </span>
                   <h3 className="font-display text-2xl font-bold">
                     Today&apos;s Live Deals
@@ -595,43 +621,67 @@ export default function HomePage() {
                 </button>
               </div>
 
-              {deals.length === 0 ? (
-                <p className="text-sm text-slate-400">
-                  No live deals active right now. Check back soon!
-                </p>
+              {activeLiveDeals.length === 0 ? (
+                <div className="rounded-2xl border border-white/10 p-6 text-center space-y-2">
+                  <p className="text-sm text-slate-400">
+                    No timed Live Deals active right now.
+                  </p>
+                  <a
+                    href="#deals"
+                    onClick={() => setDealsDrawerOpen(false)}
+                    className="inline-block text-xs font-bold text-goldSoft hover:underline"
+                  >
+                    Browse All Combo Deals →
+                  </a>
+                </div>
               ) : (
                 <div className="space-y-4">
-                  {deals.map((d) => (
-                    <div
-                      key={d.id}
-                      onClick={() => {
-                        setDealsDrawerOpen(false);
-                        setSelectedProduct(d);
-                      }}
-                      className={`rounded-2xl p-3.5 border flex items-center gap-3.5 cursor-pointer transition-colors ${
-                        isDark
-                          ? "bg-white/[0.05] border-white/10 hover:bg-white/10"
-                          : "bg-zinc-50 border-zinc-200 hover:bg-zinc-100"
-                      }`}
-                    >
-                      {d.image_url && (
-                        <img
-                          src={d.image_url}
-                          alt={d.name}
-                          className="h-16 w-16 rounded-xl object-cover shrink-0"
-                        />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="font-bold text-sm truncate">{d.name}</div>
-                        <div className="text-xs font-extrabold text-goldSoft mt-0.5">
-                          {formatRs(d.base_price)}
+                  {activeLiveDeals.map(({ product: d, schedule }) => {
+                    const hrsLeft = Math.max(
+                      1,
+                      Math.ceil(
+                        (new Date(schedule.expires_at).getTime() - Date.now()) /
+                          3600000
+                      )
+                    );
+                    return (
+                      <div
+                        key={d.id}
+                        onClick={() => {
+                          setDealsDrawerOpen(false);
+                          setSelectedProduct(d);
+                        }}
+                        className={`rounded-2xl p-4 border flex items-center gap-3.5 cursor-pointer transition-colors ${
+                          isDark
+                            ? "bg-white/[0.05] border-white/10 hover:bg-white/10"
+                            : "bg-zinc-50 border-zinc-200 hover:bg-zinc-100"
+                        }`}
+                      >
+                        {d.image_url && (
+                          <img
+                            src={d.image_url}
+                            alt={d.name}
+                            className="h-16 w-16 rounded-xl object-cover shrink-0"
+                          />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="font-bold text-sm truncate">{d.name}</div>
+                          <div className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-400 mt-0.5">
+                            <Clock className="h-3 w-3" />
+                            <span>
+                              {schedule.duration_days}-Day Live Deal • {hrsLeft}h left
+                            </span>
+                          </div>
+                          <div className="text-xs font-extrabold text-goldSoft mt-1">
+                            {formatRs(d.base_price)}
+                          </div>
                         </div>
+                        <span className="rounded-full bg-gold px-3 py-1.5 text-xs font-extrabold text-zinc-950">
+                          Details
+                        </span>
                       </div>
-                      <span className="rounded-full bg-gold px-3 py-1.5 text-xs font-extrabold text-zinc-950">
-                        Order
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </motion.div>

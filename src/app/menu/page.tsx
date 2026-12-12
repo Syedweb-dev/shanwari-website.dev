@@ -110,7 +110,7 @@ export default function FullMenuPage() {
     setKitchenDispatch({ id, image: product.image_url, name: product.name });
     setTimeout(() => {
       setKitchenDispatch((curr) => (curr?.id === id ? null : curr));
-    }, 3050);
+    }, 3300);
   };
 
   const handleAddToCart = (

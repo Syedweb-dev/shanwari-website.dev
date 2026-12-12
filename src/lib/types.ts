@@ -1,3 +1,10 @@
+export interface LiveDealSchedule {
+  product_id: string;
+  duration_days: number;
+  starts_at: string;
+  expires_at: string;
+}
+
 export interface SiteSections {
   hero: {
     badge: string;
@@ -43,6 +50,7 @@ export interface SiteSections {
     track_label?: string;
     order_button_label?: string;
   };
+  live_deals?: LiveDealSchedule[];
   menu_download_url?: string;
 }
 

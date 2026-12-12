@@ -7,6 +7,8 @@ import {
   LogOut,
   Plus,
   Printer,
+  QrCode,
+  Search,
   Volume2,
   VolumeX,
   X,
@@ -37,6 +39,14 @@ function playOrderChime() {
   }
 }
 
+function getOrderIdentityCode(order: OrderRecord): string {
+  if (order.delivery_otp && order.delivery_otp.trim().length > 0) {
+    return order.delivery_otp;
+  }
+  const num = Number(order.order_number) || 1000;
+  return String(((num * 7919 + 104729) % 90000) + 10000);
+}
+
 export default function ReceptionLiveDeskPage() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [email, setEmail] = useState("");
@@ -51,6 +61,10 @@ export default function ReceptionLiveDeskPage() {
   const [soundEnabled, setSoundEnabled] = useState(false);
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
+
+  const [checkInQuery, setCheckInQuery] = useState("");
+  const [verifiedOrder, setVerifiedOrder] = useState<OrderRecord | null>(null);
+  const [checkInMsg, setCheckInMsg] = useState("");
 
   const [printData, setPrintData] = useState<{
     mode: "kot" | "bill";
@@ -151,6 +165,43 @@ export default function ReceptionLiveDeskPage() {
   ) => {
     await supabase.from("orders").update({ status, ...extra }).eq("id", orderId);
     loadAll();
+  };
+
+  const handleVerifyCheckIn = (e: React.FormEvent) => {
+    e.preventDefault();
+    setCheckInMsg("");
+    const q = checkInQuery.trim().toLowerCase();
+    if (!q) return;
+
+    const match = orders.find((o) => {
+      const inv = Array.isArray(o.invoices) ? o.invoices[0] : o.invoices;
+      const code = getOrderIdentityCode(o).toLowerCase();
+      const ordNum = String(o.order_number).toLowerCase();
+      const invNum = (inv?.invoice_number || "").toLowerCase();
+      const phone = (o.customer_phone || "").toLowerCase();
+      return (
+        q === ordNum ||
+        q === `#${ordNum}` ||
+        q === code ||
+        q === invNum ||
+        q === phone ||
+        q.includes(`ord:${ordNum}`) ||
+        q.includes(`code:${code}`)
+      );
+    });
+
+    if (!match) {
+      setVerifiedOrder(null);
+      setCheckInMsg("Koi matching order ya OTP nahi mila. Dobara check karein.");
+      return;
+    }
+
+    setVerifiedOrder(match);
+    if (match.status === "pending") setActiveTab("pending");
+    else if (match.status === "cooking" || match.status === "ready") setActiveTab("cooking");
+    else if (match.status === "out_for_delivery" || match.status === "arrived")
+      setActiveTab("out_for_delivery");
+    else setActiveTab("delivered");
   };
 
   const handleWalkInPos = async (e: React.FormEvent) => {
@@ -302,6 +353,93 @@ export default function ReceptionLiveDeskPage() {
           </div>
         </header>
 
+        {/* Customer Check-In & QR / OTP / Bill Verification Bar */}
+        <div className="glass-panel rounded-3xl p-4 sm:p-5 space-y-3">
+          <form
+            onSubmit={handleVerifyCheckIn}
+            className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
+          >
+            <div className="flex items-center gap-2 text-xs font-bold text-goldSoft shrink-0">
+              <QrCode className="h-4 w-4" />
+              <span>Takeaway / Dine-In Check-In:</span>
+            </div>
+            <div className="relative flex-1">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <input
+                value={checkInQuery}
+                onChange={(e) => setCheckInQuery(e.target.value)}
+                placeholder="Order #, 5-Digit OTP, Bill # (INV-...), ya QR scan paste karein..."
+                className="w-full rounded-full bg-white/10 border border-white/15 pl-10 pr-4 py-2 text-xs sm:text-sm text-white placeholder-slate-400"
+              />
+            </div>
+            <button
+              type="submit"
+              className="rounded-full bg-emerald-500 hover:bg-emerald-400 px-5 py-2 text-xs font-extrabold text-zinc-950"
+            >
+              Verify &amp; Check-In
+            </button>
+          </form>
+
+          {checkInMsg && (
+            <div className="text-xs text-red-300 font-semibold">{checkInMsg}</div>
+          )}
+
+          {verifiedOrder && (
+            <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-4 flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-0.5 text-xs">
+                <div className="font-extrabold text-emerald-300 text-sm">
+                  Verified Customer Match: #{verifiedOrder.order_number} (
+                  {verifiedOrder.order_type.replace(/_/g, " ")})
+                </div>
+                <div className="text-white font-semibold">
+                  {verifiedOrder.customer_name} • {verifiedOrder.customer_phone} • Code:{" "}
+                  <span className="font-mono text-goldSoft">
+                    {getOrderIdentityCode(verifiedOrder)}
+                  </span>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {verifiedOrder.status === "pending" && (
+                  <button
+                    onClick={() =>
+                      updateOrderStatus(verifiedOrder.id, "cooking", {
+                        accepted_at: new Date().toISOString(),
+                      })
+                    }
+                    className="rounded-full bg-gold px-4 py-1.5 text-xs font-extrabold text-zinc-950"
+                  >
+                    Check-In &amp; Start Preparing
+                  </button>
+                )}
+                {verifiedOrder.status !== "delivered" && (
+                  <button
+                    onClick={async () => {
+                      await supabase
+                        .from("invoices")
+                        .update({ billing_status: "paid" })
+                        .eq("order_id", verifiedOrder.id);
+                      await updateOrderStatus(verifiedOrder.id, "delivered", {
+                        delivered_at: new Date().toISOString(),
+                      });
+                      setVerifiedOrder(null);
+                      setCheckInQuery("");
+                    }}
+                    className="rounded-full bg-emerald-400 px-4 py-1.5 text-xs font-extrabold text-zinc-950"
+                  >
+                    Handover &amp; Mark Paid
+                  </button>
+                )}
+                <button
+                  onClick={() => setVerifiedOrder(null)}
+                  className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
         <div className="flex flex-wrap gap-2">
           {[
             { id: "pending", label: `New (${pendingCount})` },
@@ -326,16 +464,30 @@ export default function ReceptionLiveDeskPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filtered.map((o) => {
             const inv = Array.isArray(o.invoices) ? o.invoices[0] : o.invoices;
+            const pickupCode = getOrderIdentityCode(o);
+            const isVerified = verifiedOrder?.id === o.id;
             return (
-              <div key={o.id} className="glass-panel rounded-3xl p-5 flex flex-col justify-between gap-4">
+              <div
+                key={o.id}
+                className={`glass-panel rounded-3xl p-5 flex flex-col justify-between gap-4 ${
+                  isVerified ? "ring-2 ring-emerald-400" : ""
+                }`}
+              >
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="font-display text-lg font-extrabold text-goldSoft">
                       #{o.order_number}
                     </span>
-                    <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold uppercase">
-                      {o.order_type}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {(o.order_type === "takeaway" || o.order_type === "dine_in") && (
+                        <span className="rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-300">
+                          OTP: {pickupCode}
+                        </span>
+                      )}
+                      <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold uppercase">
+                        {o.order_type}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="text-xs space-y-1 text-slate-300">
@@ -430,7 +582,7 @@ export default function ReceptionLiveDeskPage() {
                       }
                       className="w-full rounded-xl bg-gold py-2.5 text-xs font-extrabold text-zinc-950"
                     >
-                      Accept Order
+                      Accept &amp; Check-In Order
                     </button>
                   )}
 

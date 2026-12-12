@@ -10,6 +10,7 @@ import {
   Flame,
   KeyRound,
   Printer,
+  QrCode,
   RefreshCw,
   ShieldCheck,
   Truck,
@@ -27,6 +28,14 @@ function formatCountdown(deadline?: string | null, stoppedAt?: string | null) {
   const s = abs % 60;
   const formatted = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   return diff >= 0 ? `${formatted} left` : `Late by ${formatted}`;
+}
+
+function getOrderIdentityCode(order: OrderRecord): string {
+  if (order.delivery_otp && order.delivery_otp.trim().length > 0) {
+    return order.delivery_otp;
+  }
+  const num = Number(order.order_number) || 1000;
+  return String(((num * 7919 + 104729) % 90000) + 10000);
 }
 
 function TrackOrderContent() {
@@ -111,7 +120,7 @@ function TrackOrderContent() {
           <Truck className="h-10 w-10 text-goldSoft mx-auto" />
           <h1 className="font-display text-2xl font-bold">No Active Order Found</h1>
           <p className="text-sm text-slate-300">
-            Place a fresh order from our kitchen menu to track it live and view your 5-digit OTP here.
+            Place a fresh order from our kitchen menu to track it live and view your 5-digit OTP or Pickup Pass here.
           </p>
           <Link
             href="/"
@@ -125,22 +134,47 @@ function TrackOrderContent() {
     );
   }
 
-  const steps = [
-    { key: "pending", label: "Order Received" },
-    { key: "cooking", label: "Accepted" },
-    { key: "out_for_delivery", label: "Rider On Way" },
-    { key: "arrived", label: "At Your Gate" },
-    { key: "delivered", label: "Completed" },
-  ];
+  const isPickupOrDineIn =
+    order.order_type === "takeaway" || order.order_type === "dine_in";
 
-  const currentIdx =
-    order.status === "ready"
+  const steps = isPickupOrDineIn
+    ? [
+        { key: "pending", label: "Order Received" },
+        { key: "cooking", label: "Preparing" },
+        { key: "ready", label: "Ready for Check-In" },
+        { key: "delivered", label: "Checked In & Paid" },
+      ]
+    : [
+        { key: "pending", label: "Order Received" },
+        { key: "cooking", label: "Accepted" },
+        { key: "out_for_delivery", label: "Rider On Way" },
+        { key: "arrived", label: "At Your Gate" },
+        { key: "delivered", label: "Completed" },
+      ];
+
+  const currentIdx = isPickupOrDineIn
+    ? order.status === "delivered"
+      ? 3
+      : order.status === "ready"
+      ? 2
+      : order.status === "cooking"
       ? 1
-      : steps.findIndex((s) => s.key === order.status);
+      : 0
+    : order.status === "ready"
+    ? 1
+    : steps.findIndex((s) => s.key === order.status);
 
   const invoice = Array.isArray(order.invoices)
     ? order.invoices[0]
     : order.invoice || order.invoices;
+
+  const identityCode = getOrderIdentityCode(order);
+  const qrPayload = `SHINWARI|ORD:${order.order_number}|CODE:${identityCode}|BILL:${
+    invoice?.invoice_number || order.order_number
+  }`;
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
+    qrPayload
+  )}`;
 
   const countdown =
     order.sla_eligible && order.status !== "cancelled"
@@ -160,7 +194,6 @@ function TrackOrderContent() {
       />
 
       <div className="relative z-10 mx-auto max-w-3xl space-y-6">
-        {/* Top Bar */}
         <div className="flex items-center justify-between">
           <Link
             href="/"
@@ -179,16 +212,17 @@ function TrackOrderContent() {
           </button>
         </div>
 
-        {/* Live Order Card */}
         <div className="glass-panel rounded-3xl p-6 sm:p-8 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <span className="text-xs font-bold uppercase tracking-widest text-goldSoft">
-                Live Order #{order.order_number} • {order.order_type}
+                Live Order #{order.order_number} • {order.order_type.replace(/_/g, " ")}
               </span>
               <h1 className="mt-1 font-display text-3xl font-bold text-white capitalize">
-                {order.status === "cooking" || order.status === "ready"
+                {order.status === "cooking"
                   ? "Order Accepted & Preparing"
+                  : order.status === "ready"
+                  ? "Ready for Counter Check-In"
                   : order.status.replace(/_/g, " ")}
               </h1>
             </div>
@@ -204,15 +238,20 @@ function TrackOrderContent() {
             )}
           </div>
 
-          {/* 5-Step Progress */}
-          <div className="grid grid-cols-5 gap-2">
+          <div
+            className={`grid gap-2 ${
+              isPickupOrDineIn ? "grid-cols-4" : "grid-cols-5"
+            }`}
+          >
             {steps.map((s, idx) => {
               const active = idx <= currentIdx;
               return (
                 <div key={s.key} className="space-y-1.5 text-center">
                   <div
                     className={`h-2 rounded-full transition-all ${
-                      active ? "bg-gold shadow-[0_0_12px_rgba(212,175,55,0.6)]" : "bg-white/10"
+                      active
+                        ? "bg-gold shadow-[0_0_12px_rgba(212,175,55,0.6)]"
+                        : "bg-white/10"
                     }`}
                   />
                   <div
@@ -227,7 +266,7 @@ function TrackOrderContent() {
             })}
           </div>
 
-          {/* 5-Digit Private OTP Card */}
+          {/* Delivery 5-Digit OTP Card */}
           {order.order_type === "delivery" &&
             order.status !== "delivered" &&
             order.delivery_otp && (
@@ -251,6 +290,64 @@ function TrackOrderContent() {
               </div>
             )}
 
+          {/* Takeaway & Dine-In Identity Pass (QR Code + 5-Digit OTP + Order/Bill ID) */}
+          {isPickupOrDineIn &&
+            order.status !== "delivered" &&
+            order.status !== "cancelled" && (
+              <div className="rounded-3xl bg-gradient-to-br from-amber-500/20 via-[#1b202b] to-emerald-500/15 border border-gold/45 p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-6">
+                <div className="space-y-3 flex-1">
+                  <div className="inline-flex items-center gap-2 rounded-full bg-gold/20 border border-gold/40 px-3 py-1 text-[11px] font-extrabold uppercase tracking-widest text-amber-200">
+                    <QrCode className="h-3.5 w-3.5" />
+                    {order.order_type === "takeaway"
+                      ? "Takeaway Pickup Identity Pass"
+                      : "Dine-In Pre-Order Check-In Pass"}
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                    Counter par pohanch kar Receptionist ko yeh{" "}
+                    <span className="font-bold text-white">QR Code</span>,{" "}
+                    <span className="font-bold text-white">5-Digit OTP</span>, ya{" "}
+                    <span className="font-bold text-white">Order / Bill Number</span>{" "}
+                    dikhayein taake aap ka order check-in aur live verify ho sake.
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div className="rounded-2xl bg-black/45 border border-white/15 p-3">
+                      <div className="text-[10px] uppercase tracking-widest text-slate-400">
+                        Order / Bill ID
+                      </div>
+                      <div className="font-mono text-base font-extrabold text-white mt-0.5">
+                        #{order.order_number}
+                      </div>
+                      {invoice?.invoice_number && (
+                        <div className="font-mono text-[11px] text-goldSoft">
+                          {invoice.invoice_number}
+                        </div>
+                      )}
+                    </div>
+                    <div className="rounded-2xl bg-black/45 border border-white/15 p-3">
+                      <div className="text-[10px] uppercase tracking-widest text-slate-400">
+                        Check-In OTP
+                      </div>
+                      <div className="font-mono text-2xl font-black tracking-[0.18em] text-emerald-300 mt-0.5">
+                        {identityCode}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="shrink-0 flex flex-col items-center gap-2 rounded-2xl bg-white p-3 shadow-2xl">
+                  <img
+                    src={qrUrl}
+                    alt={`Order #${order.order_number} Check-In QR`}
+                    className="h-36 w-36 object-contain"
+                  />
+                  <span className="text-[10px] font-extrabold tracking-widest text-zinc-900 uppercase">
+                    Scan at Reception
+                  </span>
+                </div>
+              </div>
+            )}
+
           {order.late_guarantee_triggered && (
             <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-4 flex items-center gap-3 text-emerald-300 text-sm font-semibold">
               <ShieldCheck className="h-5 w-5 shrink-0" />
@@ -261,7 +358,6 @@ function TrackOrderContent() {
           )}
         </div>
 
-        {/* Printable Invoice */}
         {invoice && (
           <div id="thermal-print-area" className="glass-panel rounded-3xl p-6 sm:p-8 space-y-5">
             <div className="flex items-center justify-between border-b border-white/10 pb-4">
@@ -323,7 +419,7 @@ function TrackOrderContent() {
             {order.status === "delivered" && (
               <div className="inline-flex items-center gap-2 text-xs font-bold text-emerald-400">
                 <CheckCircle2 className="h-4 w-4" />
-                Verified &amp; Delivered via 5-Digit Customer OTP
+                Verified &amp; Completed
               </div>
             )}
           </div>

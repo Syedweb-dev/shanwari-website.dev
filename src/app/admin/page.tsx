@@ -20,10 +20,13 @@ import {
   Sliders,
   ExternalLink,
   CheckCircle2,
+  Flame,
+  Clock,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import {
   Category,
+  LiveDealSchedule,
   OrderRecord,
   Product,
   ProductOption,
@@ -75,7 +78,7 @@ export default function AdminDashboardPage() {
     image_url: "",
     is_special: false,
     is_deal: false,
-    deal_badge: "HOT DEAL",
+    deal_badge: "COMBO DEAL",
   });
   const [enableVariations, setEnableVariations] = useState(false);
   const [variationsList, setVariationsList] = useState<ProductOption[]>([
@@ -86,6 +89,10 @@ export default function AdminDashboardPage() {
   const [addonsList, setAddonsList] = useState<ProductOption[]>([
     { label: "Roghni Naan", price: 80 },
   ]);
+
+  const [liveDealProductId, setLiveDealProductId] = useState("");
+  const [liveDealDays, setLiveDealDays] = useState(1);
+
   const [riderForm, setRiderForm] = useState({ name: "", phone: "", pin_code: "" });
   const [selectedDate, setSelectedDate] = useState<string>(todayIsoDate());
 
@@ -143,14 +150,15 @@ export default function AdminDashboardPage() {
     setUserEmail(null);
   };
 
-  const saveCmsSettings = async () => {
+  const saveCmsSettings = async (overrideSettings?: SiteSettings) => {
+    const target = overrideSettings || settings;
     const { error } = await supabase.from("site_settings").upsert({
-      ...settings,
+      ...target,
       id: 1,
       updated_at: new Date().toISOString(),
     });
     if (error) showToast(`Error: ${error.message}`);
-    else showToast("CMS & Site settings saved!");
+    else showToast("Saved successfully!");
   };
 
   const saveSlaSettings = async () => {
@@ -215,7 +223,7 @@ export default function AdminDashboardPage() {
     });
     if (error) showToast(error.message);
     else {
-      showToast("Dish added!");
+      showToast("Item added!");
       setProdForm({
         name: "",
         description: "",
@@ -224,10 +232,46 @@ export default function AdminDashboardPage() {
         image_url: "",
         is_special: false,
         is_deal: false,
-        deal_badge: "HOT DEAL",
+        deal_badge: "COMBO DEAL",
       });
       loadAll();
     }
+  };
+
+  const handleActivateLiveDeal = async () => {
+    if (!liveDealProductId) return;
+    const now = new Date();
+    const exp = new Date(now.getTime() + liveDealDays * 24 * 60 * 60 * 1000);
+    const existing = (settings.sections.live_deals || []).filter(
+      (d) => d.product_id !== liveDealProductId
+    );
+    const nextLiveDeals: LiveDealSchedule[] = [
+      ...existing,
+      {
+        product_id: liveDealProductId,
+        duration_days: liveDealDays,
+        starts_at: now.toISOString(),
+        expires_at: exp.toISOString(),
+      },
+    ];
+    const updated: SiteSettings = {
+      ...settings,
+      sections: { ...settings.sections, live_deals: nextLiveDeals },
+    };
+    setSettings(updated);
+    await saveCmsSettings(updated);
+  };
+
+  const handleRemoveLiveDeal = async (productId: string) => {
+    const nextLiveDeals = (settings.sections.live_deals || []).filter(
+      (d) => d.product_id !== productId
+    );
+    const updated: SiteSettings = {
+      ...settings,
+      sections: { ...settings.sections, live_deals: nextLiveDeals },
+    };
+    setSettings(updated);
+    await saveCmsSettings(updated);
   };
 
   const handleAddRider = async (e: React.FormEvent) => {
@@ -340,6 +384,7 @@ export default function AdminDashboardPage() {
 
   const navCfg = settings.sections.navbar || {};
   const footerCfg = settings.sections.footer;
+  const activeLiveDeals = settings.sections.live_deals || [];
 
   return (
     <div className="min-h-screen bg-[#090b10] text-white relative">
@@ -409,9 +454,9 @@ export default function AdminDashboardPage() {
             </div>
           </div>
           <div className="glass-panel rounded-2xl p-4">
-            <div className="text-xs text-slate-400">Active Riders</div>
-            <div className="text-2xl font-extrabold text-sky-400 mt-1">
-              {riders.filter((r) => r.is_active).length}
+            <div className="text-xs text-slate-400">Live Timed Deals</div>
+            <div className="text-2xl font-extrabold text-amber-300 mt-1">
+              {activeLiveDeals.filter((d) => new Date(d.expires_at).getTime() > Date.now()).length}
             </div>
           </div>
         </div>
@@ -419,7 +464,7 @@ export default function AdminDashboardPage() {
         <div className="flex flex-wrap gap-2">
           {[
             { id: "cms", label: "Site, Header & Map CMS", icon: LayoutDashboard },
-            { id: "menu", label: "Menu & Rate List", icon: UtensilsCrossed },
+            { id: "menu", label: "Menu, All Deals & Live Deals", icon: UtensilsCrossed },
             { id: "sla", label: "On-Time Guarantee", icon: ShieldCheck },
             { id: "riders", label: "Riders", icon: Bike },
             { id: "reports", label: "Day-Wise Z-Report", icon: BarChart3 },
@@ -775,7 +820,7 @@ export default function AdminDashboardPage() {
               </div>
 
               <button
-                onClick={saveCmsSettings}
+                onClick={() => saveCmsSettings()}
                 className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-6 py-3 text-xs font-extrabold text-zinc-950 shadow-lg"
               >
                 <Save className="h-4 w-4" />
@@ -787,11 +832,94 @@ export default function AdminDashboardPage() {
 
         {tab === "menu" && (
           <div className="space-y-6">
+            {/* Today's Live Deals Scheduler (Separate from Overall Deals) */}
+            <div className="glass-panel rounded-3xl p-6 space-y-4 border border-emerald-400/25">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <h2 className="font-display text-xl font-bold flex items-center gap-2 text-emerald-300">
+                    <Flame className="h-5 w-5" />
+                    Today&apos;s Live Deals Scheduler (Timed Popup Button)
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Yahan se kisi bhi Deal ya Dish ko 1 Day, 2 Days, 3 Days, ya 7 Days ke liye Live Deals button mein active karein.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <select
+                  value={liveDealProductId}
+                  onChange={(e) => setLiveDealProductId(e.target.value)}
+                  className="rounded-xl bg-zinc-900 border border-white/15 px-3.5 py-2.5 text-sm"
+                >
+                  <option value="">Select Deal / Dish for Live Deal...</option>
+                  {products.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({formatRs(p.base_price)})
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={liveDealDays}
+                  onChange={(e) => setLiveDealDays(Number(e.target.value))}
+                  className="rounded-xl bg-zinc-900 border border-white/15 px-3.5 py-2.5 text-sm"
+                >
+                  <option value={1}>1 Day (Today Only)</option>
+                  <option value={2}>2 Days</option>
+                  <option value={3}>3 Days</option>
+                  <option value={7}>7 Days (1 Week)</option>
+                </select>
+
+                <button
+                  type="button"
+                  onClick={handleActivateLiveDeal}
+                  disabled={!liveDealProductId}
+                  className="rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 px-4 py-2.5 text-xs font-extrabold text-zinc-950"
+                >
+                  Activate in Live Deals
+                </button>
+              </div>
+
+              {activeLiveDeals.length > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+                  {activeLiveDeals.map((ld) => {
+                    const p = products.find((x) => x.id === ld.product_id);
+                    const expired = new Date(ld.expires_at).getTime() <= Date.now();
+                    return (
+                      <div
+                        key={ld.product_id}
+                        className="rounded-2xl bg-black/35 border border-white/10 p-3 flex items-center justify-between gap-3"
+                      >
+                        <div>
+                          <div className="font-bold text-sm">{p?.name || "Dish"}</div>
+                          <div className="text-[11px] text-emerald-300 flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            {expired
+                              ? "Expired"
+                              : `${ld.duration_days} Day(s) • Ends ${new Date(
+                                  ld.expires_at
+                                ).toLocaleDateString()}`}
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => handleRemoveLiveDeal(ld.product_id)}
+                          className="rounded-full bg-red-500/20 px-3 py-1 text-xs font-bold text-red-300"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             <form onSubmit={handleAddCategory} className="glass-panel rounded-3xl p-5 flex gap-3">
               <input
                 value={newCatName}
                 onChange={(e) => setNewCatName(e.target.value)}
-                placeholder="New Category Name (e.g. Mutton Karahi)"
+                placeholder="New Category Name (e.g. Combo Deals, Mutton Karahi)"
                 className="flex-1 rounded-xl bg-white/10 border border-white/15 px-4 py-2.5 text-sm"
               />
               <button
@@ -804,13 +932,13 @@ export default function AdminDashboardPage() {
             </form>
 
             <form onSubmit={handleAddProduct} className="glass-panel rounded-3xl p-6 space-y-4">
-              <h2 className="font-display text-xl font-bold">Add New Dish</h2>
+              <h2 className="font-display text-xl font-bold">Add New Dish or Overall Combo Deal</h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <input
                   required
                   value={prodForm.name}
                   onChange={(e) => setProdForm({ ...prodForm, name: e.target.value })}
-                  placeholder="Dish Name"
+                  placeholder="Dish or Deal Package Name"
                   className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
                 />
                 <input
@@ -839,7 +967,7 @@ export default function AdminDashboardPage() {
               <textarea
                 value={prodForm.description}
                 onChange={(e) => setProdForm({ ...prodForm, description: e.target.value })}
-                placeholder="Dish Description"
+                placeholder="Description (e.g. 1kg Karahi + 4 Naan + 1.5L Drink)"
                 className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
               />
               <div className="flex flex-wrap items-center gap-3">
@@ -871,7 +999,7 @@ export default function AdminDashboardPage() {
                     checked={prodForm.is_deal}
                     onChange={(e) => setProdForm({ ...prodForm, is_deal: e.target.checked })}
                   />
-                  Show in Today&apos;s Live Deals
+                  Show in All Deals Section (Overall Combo Deal)
                 </label>
                 <label className="inline-flex items-center gap-2">
                   <input
@@ -961,12 +1089,12 @@ export default function AdminDashboardPage() {
                 type="submit"
                 className="rounded-full bg-gold hover:bg-amber-300 px-6 py-2.5 text-xs font-extrabold text-zinc-950"
               >
-                Add Dish to Menu
+                Add to Menu / All Deals
               </button>
             </form>
 
             <div className="glass-panel rounded-3xl p-6 space-y-3">
-              <h3 className="font-display text-lg font-bold">Existing Dishes ({products.length})</h3>
+              <h3 className="font-display text-lg font-bold">Existing Dishes &amp; Deals ({products.length})</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {products.map((p) => (
                   <div
@@ -974,7 +1102,14 @@ export default function AdminDashboardPage() {
                     className="rounded-2xl bg-white/[0.05] border border-white/10 p-3.5 flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <div className="font-bold text-sm truncate">{p.name}</div>
+                      <div className="font-bold text-sm truncate">
+                        {p.name}{" "}
+                        {p.is_deal && (
+                          <span className="ml-1.5 text-[10px] text-goldSoft uppercase">
+                            [All Deals]
+                          </span>
+                        )}
+                      </div>
                       <div className="text-xs text-goldSoft">{formatRs(p.base_price)}</div>
                     </div>
                     <div className="flex items-center gap-2">
