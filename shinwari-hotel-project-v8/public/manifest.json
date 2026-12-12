@@ -1,0 +1,24 @@
+{
+  "name": "Shinwari Hotel Rawalpindi",
+  "short_name": "Shinwari",
+  "description": "Authentic Peshawari Karahi & Charcoal BBQ with On-Time Delivery Guarantee in Rawalpindi",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090B0E",
+  "theme_color": "#090B0E",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/images/hero-karahi.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/hero-karahi.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}
