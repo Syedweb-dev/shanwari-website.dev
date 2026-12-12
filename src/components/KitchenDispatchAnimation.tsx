@@ -14,9 +14,6 @@ interface KitchenDispatchAnimationProps {
   hotelName?: string;
 }
 
-// ---------------------------------------------------------------------------
-// Minimal 3D Math Helpers (Zero external deps for fast Cloudflare builds)
-// ---------------------------------------------------------------------------
 type Mat4 = Float32Array;
 
 function mat4Identity(): Mat4 {
@@ -101,9 +98,6 @@ function mat4Scale(m: Mat4, sx: number, sy: number, sz: number): Mat4 {
   return mat4Multiply(m, s);
 }
 
-// ---------------------------------------------------------------------------
-// 3D Geometry Builders (Lathe for Karahi & Lid, Torus for Handles, Coals)
-// ---------------------------------------------------------------------------
 interface MeshData {
   positions: Float32Array;
   normals: Float32Array;
@@ -121,7 +115,6 @@ function buildLathe(profile: [number, number][], radialSegs = 56): MeshData {
     const dr = next[0] - prev[0];
     const dy = next[1] - prev[1];
     const len = Math.hypot(dr, dy) || 1;
-    // Outward normal in (r, y) plane
     return [dy / len, -dr / len];
   });
 
@@ -201,7 +194,7 @@ function buildHalfTorus(
   };
 }
 
-function buildSphere(radius: number, latSegs = 12, lonSegs = 16): MeshData {
+function buildSphere(radius: number, latSegs = 10, lonSegs = 14): MeshData {
   const pos: number[] = [];
   const norm: number[] = [];
   const idx: number[] = [];
@@ -274,25 +267,20 @@ const MESH_FRAG = `
     vec3 N = normalize(v_norm);
     vec3 V = normalize(vec3(0.0, 1.1, 3.6) - v_worldPos);
 
-    // Hammered cast-iron micro texture
     float hammer = hash3(floor(v_worldPos * 26.0)) * 0.08;
     N = normalize(N + vec3(hammer, hammer * 0.5, -hammer));
 
-    // Key studio warm top-right light
     vec3 L1 = normalize(vec3(2.2, 3.4, 2.5));
     float diff1 = max(dot(N, L1), 0.0);
     vec3 H1 = normalize(L1 + V);
     float spec1 = pow(max(dot(N, H1), 0.0), 34.0);
 
-    // Cool subtle fill from left
     vec3 L2 = normalize(vec3(-2.6, 1.6, 1.8));
     float diff2 = max(dot(N, L2), 0.0) * 0.35;
 
-    // Warm blazing charcoal fire light from directly below
     vec3 Lfire = normalize(vec3(0.0, -1.8, 0.2) - v_worldPos);
     float fireBounce = max(dot(N, Lfire), 0.0) * (0.65 + u_fireBoost * 0.85);
 
-    // Metallic Fresnel rim highlight
     float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
 
     vec3 col = u_baseColor * (0.28 + diff1 * 0.85 + diff2);
@@ -305,9 +293,6 @@ const MESH_FRAG = `
   }
 `;
 
-// ---------------------------------------------------------------------------
-// Real-Time Volumetric Flame Shader (rendered underneath the 3D Karahi)
-// ---------------------------------------------------------------------------
 const FIRE_VERT = `
   attribute vec2 a_pos;
   varying vec2 v_uv;
@@ -357,7 +342,7 @@ const FIRE_FRAG = `
     float radialMask = exp(-cx * cx * 2.4);
 
     float t = u_time * 2.4;
-    float sway = (fbm(vec2(uv.x * 4.0, uv.y * 2.0 - t * 0.5)) - 0.5) * 0.25;
+    float sway = sin(uv.y * 4.0 - t * 0.7) * 0.12;
     float n = fbm(vec2((uv.x + sway) * 5.5, uv.y * 3.4 - t));
 
     float shape = (1.0 - uv.y) * 1.15 + n * 0.72 - 0.42;
@@ -380,7 +365,7 @@ export default function KitchenDispatchAnimation({
   targetRect,
 }: KitchenDispatchAnimationProps) {
   const webglRef = useRef<HTMLCanvasElement>(null);
-  const [phaseLabel, setPhaseLabel] = useState("Karahi Ready");
+  const [phaseLabel, setPhaseLabel] = useState("Opening Karahi...");
   const [dishStyle, setDishStyle] = useState<React.CSSProperties>({ opacity: 0 });
   const [stageStyle, setStageStyle] = useState<React.CSSProperties>({
     opacity: 0,
@@ -406,9 +391,8 @@ export default function KitchenDispatchAnimation({
 
     let rafId = 0;
     const startTime = performance.now();
-    const TOTAL_MS = 4450;
+    const TOTAL_MS = 3250;
 
-    // Precompute target flight delta from screen center to Navbar Order button
     const centerX = window.innerWidth / 2;
     const centerY = window.innerHeight / 2;
     const destX = targetRect
@@ -429,7 +413,6 @@ export default function KitchenDispatchAnimation({
       return s;
     };
 
-    // Mesh program
     const mVS = compile(gl.VERTEX_SHADER, MESH_VERT);
     const mFS = compile(gl.FRAGMENT_SHADER, MESH_FRAG);
     const meshProg = gl.createProgram();
@@ -438,7 +421,6 @@ export default function KitchenDispatchAnimation({
     gl.attachShader(meshProg, mFS);
     gl.linkProgram(meshProg);
 
-    // Fire program
     const fVS = compile(gl.VERTEX_SHADER, FIRE_VERT);
     const fFS = compile(gl.FRAGMENT_SHADER, FIRE_FRAG);
     const fireProg = gl.createProgram();
@@ -463,7 +445,6 @@ export default function KitchenDispatchAnimation({
       return { vbo, nbo, ibo, count: mesh.indices.length };
     };
 
-    // High-detail Shinwari Karahi Bowl profile (outer -> rolled rim -> inner cavity)
     const karahiMesh = createBuffers(
       buildLathe([
         [0.01, -0.58],
@@ -482,7 +463,6 @@ export default function KitchenDispatchAnimation({
       ])
     );
 
-    // Domed Iron Lid profile
     const lidMesh = createBuffers(
       buildLathe([
         [1.26, 0.0],
@@ -494,15 +474,10 @@ export default function KitchenDispatchAnimation({
       ])
     );
 
-    // Karahi side loop handle & lid top handle
     const sideHandleMesh = createBuffers(buildHalfTorus(0.24, 0.048, -0.4, Math.PI + 0.4));
     const lidHandleMesh = createBuffers(buildHalfTorus(0.18, 0.038, 0, Math.PI));
-
-    // Glowing charcoal chunks + cooking meat/spice morsels
     const coalMesh = createBuffers(buildSphere(0.16, 10, 12));
-    const morselMesh = createBuffers(buildSphere(0.11, 10, 12));
 
-    // Quad for fire shader
     const fireQuad = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, fireQuad);
     gl.bufferData(
@@ -561,84 +536,77 @@ export default function KitchenDispatchAnimation({
       const elapsed = now - startTime;
       const p = Math.min(elapsed / TOTAL_MS, 1);
 
-      // Phase labels & 2D dish drop trajectory synced with 3D Karahi lid
-      if (p < 0.16) {
+      if (p < 0.18) {
         setPhaseLabel("Opening 3D Karahi...");
-      } else if (p < 0.40) {
-        setPhaseLabel(`Dropping ${activeDispatch.name}...`);
-      } else if (p < 0.72) {
-        setPhaseLabel("Sizzling on Live Charcoal...");
+      } else if (p < 0.50) {
+        setPhaseLabel(`Adding ${activeDispatch.name}...`);
+      } else if (p < 0.68) {
+        setPhaseLabel("Sealing Hot Karahi...");
       } else {
         setPhaseLabel("Added to Your Order!");
       }
 
-      // Stage container flight (stays center until p=0.72, then glides to Order btn)
-      if (p < 0.10) {
-        const enter = easeOutCubic(p / 0.10);
+      if (p < 0.12) {
+        const enter = easeOutCubic(p / 0.12);
         setStageStyle({
           opacity: enter,
-          transform: `translate(-50%, -50%) scale(${0.72 + enter * 0.28})`,
+          transform: `translate(-50%, -50%) scale(${0.75 + enter * 0.25})`,
         });
-      } else if (p < 0.72) {
+      } else if (p < 0.68) {
         setStageStyle({
           opacity: 1,
           transform: "translate(-50%, -50%) scale(1)",
         });
       } else {
-        const fly = easeInOutCubic((p - 0.72) / 0.28);
+        const fly = easeInOutCubic((p - 0.68) / 0.32);
         const tx = destX * fly;
         const ty = destY * fly;
         const sc = 1 - fly * 0.84;
-        const op = p > 0.90 ? 1 - (p - 0.90) / 0.10 : 1;
+        const op = p > 0.88 ? 1 - (p - 0.88) / 0.12 : 1;
         setStageStyle({
           opacity: Math.max(0, op),
           transform: `translate(calc(-50% + ${tx}px), calc(-50% + ${ty}px)) scale(${sc})`,
         });
       }
 
-      // Dish photo lifts from below, arcs into the open Karahi bowl, then disappears inside
-      if (p >= 0.12 && p <= 0.44) {
-        const dp = (p - 0.12) / 0.32;
+      // Dish drops smoothly into the open Karahi (0.16 -> 0.50), then lid immediately closes
+      if (p >= 0.16 && p <= 0.50) {
+        const dp = (p - 0.16) / 0.34;
         const arcY = dp < 0.45
-          ? 170 - easeOutCubic(dp / 0.45) * 260
-          : -90 + easeInOutCubic((dp - 0.45) / 0.55) * 105;
-        const sc = dp < 0.45 ? 0.75 + dp * 0.5 : Math.max(0.28, 1.0 - (dp - 0.45) * 1.25);
-        const op = dp > 0.80 ? 1 - (dp - 0.80) / 0.20 : Math.min(1, dp * 4);
+          ? 165 - easeOutCubic(dp / 0.45) * 245
+          : -80 + easeInOutCubic((dp - 0.45) / 0.55) * 95;
+        const sc = dp < 0.45 ? 0.78 + dp * 0.45 : Math.max(0.28, 1.0 - (dp - 0.45) * 1.25);
+        const op = dp > 0.82 ? 1 - (dp - 0.82) / 0.18 : Math.min(1, dp * 4.5);
         setDishStyle({
           opacity: Math.max(0, op),
-          transform: `translate(-50%, calc(-50% + ${arcY}px)) scale(${sc}) rotate(${(dp - 0.5) * 14}deg)`,
+          transform: `translate(-50%, calc(-50% + ${arcY}px)) scale(${sc}) rotate(${(dp - 0.5) * 10}deg)`,
         });
       } else {
         setDishStyle({ opacity: 0 });
       }
 
-      // Lid animation: opens 0..0.16, stays open 0.16..0.48, closes 0.48..0.64
+      // Lid opens 0..0.18, stays open 0.18..0.50, closes 0.50..0.66
       let lidLift = 0;
       let lidTilt = 0;
-      if (p < 0.16) {
-        const k = easeOutCubic(p / 0.16);
-        lidLift = k * 0.92;
+      if (p < 0.18) {
+        const k = easeOutCubic(p / 0.18);
+        lidLift = k * 0.95;
         lidTilt = -k * 0.32;
-      } else if (p < 0.48) {
-        lidLift = 0.92 + Math.sin(elapsed * 0.006) * 0.03;
+      } else if (p < 0.50) {
+        lidLift = 0.95;
         lidTilt = -0.32;
-      } else if (p < 0.64) {
-        const k = 1 - easeInOutCubic((p - 0.48) / 0.16);
-        lidLift = k * 0.92;
+      } else if (p < 0.66) {
+        const k = 1 - easeInOutCubic((p - 0.50) / 0.16);
+        lidLift = k * 0.95;
         lidTilt = -k * 0.32;
       }
 
-      const cookingActive = p >= 0.36 && p < 0.74;
-      const fireIntensity = cookingActive
-        ? 1.18 + Math.sin(elapsed * 0.018) * 0.15
-        : 0.75 + Math.sin(elapsed * 0.01) * 0.08;
+      const fireIntensity = p >= 0.45 && p < 0.72 ? 1.15 : 0.82;
 
-      // Clear & setup WebGL viewport
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-      // 1. Draw real-time WebGL flames underneath the Karahi
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -652,7 +620,6 @@ export default function KitchenDispatchAnimation({
       gl.viewport(0, 0, canvas.width, Math.floor(canvas.height * 0.56));
       gl.drawArrays(gl.TRIANGLES, 0, 6);
 
-      // 2. Draw 3D Karahi + Lid + Coals + Sizzling Morsels
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.enable(gl.DEPTH_TEST);
       gl.disable(gl.BLEND);
@@ -663,24 +630,12 @@ export default function KitchenDispatchAnimation({
       view = mat4Translate(view, 0, -0.15, -4.65);
       view = mat4RotateX(view, 0.38);
 
-      const spinAngle = Math.sin(elapsed * 0.0014) * 0.24 + p * 0.35;
-      let baseModel = mat4Identity();
-      baseModel = mat4RotateY(baseModel, spinAngle);
-
-      // Sizzle vibration while cooking
-      if (cookingActive) {
-        baseModel = mat4Translate(
-          baseModel,
-          Math.sin(elapsed * 0.05) * 0.014,
-          Math.cos(elapsed * 0.07) * 0.012,
-          0
-        );
-      }
+      const spinAngle = Math.sin(elapsed * 0.0014) * 0.20 + p * 0.3;
+      const baseModel = mat4RotateY(mat4Identity(), spinAngle);
 
       const ironBase: [number, number, number] = [0.13, 0.12, 0.12];
       const goldRim: [number, number, number] = [0.95, 0.62, 0.18];
 
-      // Draw Karahi Bowl
       drawMesh(
         karahiMesh,
         mat4Multiply(proj, mat4Multiply(view, baseModel)),
@@ -690,7 +645,6 @@ export default function KitchenDispatchAnimation({
         fireIntensity * 0.7
       );
 
-      // Left & Right 3D Handles
       let leftHandle = mat4Translate(baseModel, -1.27, 0.27, 0);
       leftHandle = mat4RotateZ(leftHandle, Math.PI * 0.38);
       drawMesh(
@@ -713,12 +667,11 @@ export default function KitchenDispatchAnimation({
         fireIntensity * 0.4
       );
 
-      // Glowing 3D Charcoal Bed below Karahi
       coalOffsets.forEach(([cx, cy, cz, sc], idx) => {
         let coalM = mat4Translate(baseModel, cx, cy, cz);
         coalM = mat4RotateY(coalM, idx * 1.1);
         coalM = mat4Scale(coalM, sc, sc * 0.75, sc);
-        const pulse = 0.55 + 0.35 * Math.sin(elapsed * 0.008 + idx);
+        const pulse = 0.55 + 0.3 * Math.sin(elapsed * 0.008 + idx);
         drawMesh(
           coalMesh,
           mat4Multiply(proj, mat4Multiply(view, coalM)),
@@ -730,32 +683,6 @@ export default function KitchenDispatchAnimation({
         );
       });
 
-      // Sizzling meat/spice pieces tossing inside the Karahi after drop
-      if (p > 0.32 && p < 0.68) {
-        for (let m = 0; m < 6; m++) {
-          const ang = (m / 6) * Math.PI * 2 + elapsed * 0.004;
-          const rad = 0.35 + (m % 2) * 0.22;
-          const bounce = Math.abs(Math.sin(elapsed * 0.012 + m * 1.3)) * 0.18;
-          let morselM = mat4Translate(
-            baseModel,
-            Math.cos(ang) * rad,
-            -0.06 + bounce,
-            Math.sin(ang) * rad
-          );
-          morselM = mat4Scale(morselM, 1.1, 0.85, 1.0);
-          drawMesh(
-            morselMesh,
-            mat4Multiply(proj, mat4Multiply(view, morselM)),
-            morselM,
-            m % 2 === 0 ? [0.58, 0.20, 0.08] : [0.76, 0.36, 0.10],
-            [1.0, 0.7, 0.2],
-            fireIntensity * 0.5,
-            0.18
-          );
-        }
-      }
-
-      // 3D Domed Lid + Handle
       let lidModel = mat4Translate(baseModel, 0, 0.32 + lidLift, 0);
       lidModel = mat4RotateX(lidModel, lidTilt);
       drawMesh(
@@ -793,17 +720,14 @@ export default function KitchenDispatchAnimation({
       aria-live="polite"
       className="fixed inset-0 pointer-events-none z-[90] overflow-hidden"
     >
-      {/* Subtle dark vignette behind the 3D Karahi so fire & iron rim pop */}
       <div className="absolute inset-0 bg-black/35 backdrop-blur-[1px]" />
 
       <div
         style={stageStyle}
         className="fixed left-1/2 top-1/2 w-[340px] h-[340px] sm:w-[440px] sm:h-[440px] flex items-center justify-center"
       >
-        {/* Pure Transparent 3D WebGL Karahi + Charcoal Fire Canvas (Zero Card/Border) */}
         <canvas ref={webglRef} className="w-full h-full" />
 
-        {/* Flying Dish Image that lifts & drops straight inside the open 3D Karahi */}
         <div
           style={dishStyle}
           className="absolute left-1/2 top-1/2 w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden shadow-[0_18px_45px_rgba(249,115,22,0.55)] ring-2 ring-amber-400/80"
@@ -815,7 +739,6 @@ export default function KitchenDispatchAnimation({
           />
         </div>
 
-        {/* Minimal Floating Status Pill below the 3D Karahi */}
         <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap px-4 py-1.5 rounded-full bg-black/75 border border-amber-500/40 text-amber-300 text-xs font-bold tracking-wide shadow-lg">
           {phaseLabel}
         </div>

@@ -36,11 +36,10 @@ const FRAG_SRC = `
 
   float fbm(vec2 p) {
     float v = 0.0;
-    float amp = 0.52;
-    mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+    float amp = 0.5;
     for (int i = 0; i < 5; i++) {
       v += amp * noise(p);
-      p = rot * p * 2.04 + vec2(1.7, 9.2);
+      p = p * 2.02 + vec2(3.1, 7.4);
       amp *= 0.5;
     }
     return v;
@@ -48,45 +47,41 @@ const FRAG_SRC = `
 
   void main() {
     vec2 uv = v_uv;
-    float aspect = u_res.x / max(u_res.y, 1.0);
-    vec2 p = vec2(uv.x * aspect * 1.4, uv.y);
+    // Normalize horizontal scale so mobile & desktop have identical crisp flame density
+    float aspect = clamp(u_res.x / max(u_res.y, 1.0), 2.5, 14.0);
+    float xCoord = uv.x * aspect * 1.15;
 
-    // Subtle horizontal sway & upward flame turbulence
-    float t = u_time * 1.55;
-    float sway = (fbm(vec2(p.x * 1.8, p.y * 1.2 - t * 0.6)) - 0.5) * 0.35;
-    vec2 q = vec2(p.x + sway * (1.0 - uv.y * 0.3), p.y * 1.6 - t);
+    float t = u_time * 1.85;
+    // Balanced, zero-tilt vertical flame sway
+    float sway = sin(uv.y * 4.5 - t * 1.4 + xCoord * 0.7) * 0.14;
+    vec2 q = vec2(xCoord + sway, uv.y * 1.65 - t);
 
-    float n1 = fbm(q * 2.2);
-    float n2 = fbm(q * 4.5 + vec2(n1 * 1.4, -t * 0.7));
-    float flameNoise = n1 * 0.65 + n2 * 0.35;
+    float n1 = fbm(q * 1.9);
+    float n2 = fbm(vec2(xCoord * 3.6 - sway * 0.8, uv.y * 2.8 - t * 1.35));
+    float flameNoise = n1 * 0.62 + n2 * 0.38;
 
-    // Flame height profile: organic tongues rising from bottom (uv.y = 0)
+    // 100% edge-to-edge coverage (no left/right black gaps)
     float baseShape = 1.0 - uv.y;
-    float edgeFade = smoothstep(0.0, 0.08, uv.x) * smoothstep(1.0, 0.92, uv.x);
-    float bottomFade = smoothstep(0.0, 0.06, uv.y);
+    float bottomSoft = smoothstep(0.0, 0.05, uv.y);
 
-    float intensity = (baseShape * 1.15 + flameNoise * 0.88 - 0.52) * edgeFade;
-    intensity = clamp(intensity, 0.0, 1.0);
+    float intensity = clamp(baseShape * 1.08 + flameNoise * 0.84 - 0.50, 0.0, 1.0);
+    float flame = pow(intensity, 1.45) * (0.78 + 0.38 * n2) * bottomSoft;
 
-    // Sharpen flame tongues
-    float flame = pow(intensity, 1.45) * (0.75 + 0.45 * n2);
-    flame *= bottomFade;
-
-    // Realistic fire color ramp: deep crimson -> blazing orange -> molten gold -> white-hot core
-    vec3 colDark = vec3(0.45, 0.04, 0.01);
-    vec3 colOrange = vec3(0.98, 0.34, 0.03);
-    vec3 colGold = vec3(1.0, 0.76, 0.16);
-    vec3 colCore = vec3(1.0, 0.96, 0.75);
+    // Realistic charcoal-fire color ramp (no harsh blown-out white bar)
+    vec3 colDark = vec3(0.42, 0.04, 0.01);
+    vec3 colOrange = vec3(0.96, 0.32, 0.03);
+    vec3 colGold = vec3(1.0, 0.70, 0.14);
+    vec3 colCore = vec3(1.0, 0.90, 0.52);
 
     vec3 color = mix(colDark, colOrange, smoothstep(0.08, 0.42, flame));
-    color = mix(color, colGold, smoothstep(0.42, 0.75, flame));
+    color = mix(color, colGold, smoothstep(0.42, 0.76, flame));
     color = mix(color, colCore, smoothstep(0.76, 0.98, flame));
 
-    // Soft ember bed glow right at the base
-    float bedGlow = pow(1.0 - uv.y, 3.2) * edgeFade * 0.65;
-    color += vec3(0.85, 0.24, 0.02) * bedGlow;
+    // Subtle ember glow right along the bottom edge
+    float bedGlow = pow(1.0 - uv.y, 4.0) * 0.42;
+    color += vec3(0.80, 0.22, 0.02) * bedGlow;
 
-    float alpha = clamp(flame * 1.25 + bedGlow * 0.55, 0.0, 1.0);
+    float alpha = clamp(flame * 1.12 + bedGlow * 0.45, 0.0, 0.95);
     gl_FragColor = vec4(color * alpha, alpha);
   }
 `;
@@ -178,7 +173,7 @@ export default function HeroFireBase() {
       }
     }
 
-    // Smooth Canvas2D organic flame tongues fallback (zero dots/bubbles)
+    // Canvas2D fallback (zero dots/bubbles, full width)
     const ctx = canvas.getContext("2d");
     if (ctx) {
       const render2d = (now: number) => {
@@ -188,32 +183,22 @@ export default function HeroFireBase() {
         ctx.clearRect(0, 0, w, h);
         ctx.globalCompositeOperation = "lighter";
 
-        const tongues = 26;
+        const tongues = 28;
         for (let i = 0; i < tongues; i++) {
-          const x = ((i + 0.5) / tongues) * w + Math.sin(t * 1.7 + i) * 18;
+          const x = ((i + 0.5) / tongues) * w;
           const flameH = h * (0.45 + 0.42 * Math.abs(Math.sin(t * 1.3 + i * 1.9)));
-          const baseW = (w / tongues) * 1.35;
+          const baseW = (w / tongues) * 1.45;
 
           const grad = ctx.createLinearGradient(x, h, x, h - flameH);
-          grad.addColorStop(0, "rgba(255, 195, 50, 0.55)");
-          grad.addColorStop(0.45, "rgba(249, 115, 22, 0.42)");
+          grad.addColorStop(0, "rgba(255, 185, 45, 0.5)");
+          grad.addColorStop(0.5, "rgba(249, 115, 22, 0.38)");
           grad.addColorStop(1, "rgba(185, 28, 28, 0)");
 
           ctx.fillStyle = grad;
           ctx.beginPath();
           ctx.moveTo(x - baseW * 0.5, h);
-          ctx.quadraticCurveTo(
-            x - baseW * 0.25 + Math.sin(t * 2.2 + i) * 14,
-            h - flameH * 0.55,
-            x + Math.cos(t * 2.5 + i) * 10,
-            h - flameH
-          );
-          ctx.quadraticCurveTo(
-            x + baseW * 0.25 + Math.sin(t * 2.2 + i) * 14,
-            h - flameH * 0.55,
-            x + baseW * 0.5,
-            h
-          );
+          ctx.quadraticCurveTo(x - baseW * 0.25, h - flameH * 0.55, x, h - flameH);
+          ctx.quadraticCurveTo(x + baseW * 0.25, h - flameH * 0.55, x + baseW * 0.5, h);
           ctx.closePath();
           ctx.fill();
         }
@@ -231,14 +216,13 @@ export default function HeroFireBase() {
   return (
     <div
       aria-hidden="true"
-      className="relative w-full h-24 sm:h-32 -mt-24 sm:-mt-32 overflow-hidden pointer-events-none select-none z-20"
+      className="relative w-full h-20 sm:h-28 -mt-20 sm:-mt-28 overflow-hidden pointer-events-none select-none z-20"
     >
-      {/* Subtle dark ember fade so flames pop cleanly against the hero base */}
       <div
-        className="absolute inset-x-0 bottom-0 h-16"
+        className="absolute inset-x-0 bottom-0 h-10"
         style={{
           background:
-            "linear-gradient(to top, rgba(10,5,2,0.85) 0%, rgba(10,5,2,0.35) 55%, transparent 100%)",
+            "linear-gradient(to top, rgba(10,5,2,0.8) 0%, rgba(10,5,2,0.25) 60%, transparent 100%)",
         }}
       />
       <canvas

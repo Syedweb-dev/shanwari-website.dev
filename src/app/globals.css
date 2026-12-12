@@ -134,6 +134,33 @@ html[data-theme="light"] .shinwari-divider-track {
   box-shadow: 0 0 18px rgba(255, 255, 255, 0.95);
 }
 
+
+/* Compact Mobile Hero + Interactive 3D Card System */
+@media (max-width: 640px) {
+  .shinwari-hero-shell > section,
+  .shinwari-hero-shell > div > section {
+    min-height: 465px !important;
+    max-height: 520px !important;
+    padding-top: 5.25rem !important;
+    padding-bottom: 3.5rem !important;
+  }
+  .shinwari-hero-shell h1 {
+    font-size: 2.25rem !important;
+    line-height: 1.06 !important;
+  }
+}
+
+.shinwari-3d-card {
+  transform-style: preserve-3d;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+  will-change: transform;
+}
+
+.shinwari-3d-card:hover {
+  transform: perspective(950px) rotateX(3.5deg) rotateY(-2.5deg) translateY(-6px) scale(1.015);
+  box-shadow: 0 24px 50px -12px rgba(212, 175, 55, 0.28), 0 12px 24px rgba(0, 0, 0, 0.45);
+}
+
 @media print {
   body * {
     visibility: hidden !important;
