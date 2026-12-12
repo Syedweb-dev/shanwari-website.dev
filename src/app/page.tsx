@@ -299,7 +299,7 @@ export default function HomePage() {
       <HeroKenBurns
         settings={settings}
         sla={sla}
-        onOpenDeals={() => setDealsDrawerOpen(true)}
+        onOpenDealsDrawer={() => setDealsDrawerOpen(true)}
       />
 
       <SectionAmbientGlow align="left" />
