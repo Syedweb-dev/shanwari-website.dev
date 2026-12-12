@@ -59,12 +59,8 @@ export default function CartCheckoutDrawer({
     return sum + (item.unitBasePrice + addonTotal) * item.quantity;
   }, 0);
 
-  const deliveryFee =
-    orderType === "delivery" &&
-    sla.delivery_fee > 0 &&
-    (sla.free_delivery_over <= 0 || subtotal < sla.free_delivery_over)
-      ? sla.delivery_fee
-      : 0;
+  void sla;
+  const deliveryFee = 0;
 
   const grandTotal = subtotal + deliveryFee;
 
