@@ -1840,7 +1840,7 @@ export default function AdminDashboardPage() {
                     Hero Background Mode
                   </span>
                   <select
-                    value={settings.sections.hero.media_mode}
+                    value={settings.sections.hero.media_mode || "slideshow"}
                     onChange={(e) =>
                       setSettings({
                         ...settings,
@@ -1848,14 +1848,14 @@ export default function AdminDashboardPage() {
                           ...settings.sections,
                           hero: {
                             ...settings.sections.hero,
-                            media_mode: e.target.value as "carousel" | "video",
+                            media_mode: e.target.value as "slideshow" | "video",
                           },
                         },
                       })
                     }
                     className="rounded-lg bg-zinc-900 border border-white/15 px-3 py-1.5 text-xs"
                   >
-                    <option value="carousel">Image Carousel</option>
+                    <option value="slideshow">Image Slideshow</option>
                     <option value="video">Background Video</option>
                   </select>
                 </div>
