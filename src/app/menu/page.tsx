@@ -30,6 +30,7 @@ import Navbar from "@/components/Navbar";
 import ProductModal from "@/components/ProductModal";
 import CartCheckoutDrawer from "@/components/CartCheckoutDrawer";
 import Footer from "@/components/Footer";
+import SeoStructuredData from "@/components/SeoStructuredData";
 import KitchenDispatchAnimation, {
   KitchenDispatchPayload,
 } from "@/components/KitchenDispatchAnimation";
@@ -167,6 +168,7 @@ export default function FullMenuPage() {
         isDark ? "bg-[#0F1218] text-white" : "bg-[#F5F7FB] text-zinc-900"
       }`}
     >
+      <SeoStructuredData settings={settings} sla={sla} products={products} categories={categories} pageType="menu" />
       <Navbar
         settings={settings}
         cartCount={totalCartItems}

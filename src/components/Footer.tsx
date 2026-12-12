@@ -315,7 +315,7 @@ export default function Footer({
             <span>
               © {new Date().getFullYear()} {settings.hotel_name}. All rights reserved.
             </span>
-            <span>Live Charcoal Ordering • Fast Rawalpindi Delivery</span>
+            <span>Authentic Peshawari Mutton Karahi &amp; Charcoal BBQ • Rawalpindi, Islamabad &amp; Lalamusa</span>
           </div>
         </div>
       </footer>

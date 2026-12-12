@@ -36,6 +36,7 @@ import DeliveryGuaranteeShowcase from "@/components/DeliveryGuaranteeShowcase";
 import ProductModal from "@/components/ProductModal";
 import CartCheckoutDrawer from "@/components/CartCheckoutDrawer";
 import Footer from "@/components/Footer";
+import SeoStructuredData from "@/components/SeoStructuredData";
 import KitchenDispatchAnimation, {
   KitchenDispatchPayload,
 } from "@/components/KitchenDispatchAnimation";
@@ -302,6 +303,7 @@ export default function HomePage() {
         </div>
       )}
 
+      <SeoStructuredData settings={settings} sla={sla} products={products} categories={categories} pageType="home" />
       <Navbar
         settings={settings}
         cartCount={totalCartItems}
