@@ -94,8 +94,9 @@ function TrackOrderContent() {
             delivery_otp: p.otp || p.delivery_otp || "",
             sla_eligible: false,
             sla_promised_minutes: 35,
-            created_at: p.createdAt || new Date().toISOString(),
-          } as OrderRecord);
+            late_guarantee_triggered: false,
+            ordered_at: p.createdAt || new Date().toISOString(),
+          } as unknown as OrderRecord);
         }
       } catch {
         // ignore
