@@ -176,7 +176,7 @@ export default function FullMenuPage() {
 
       <KitchenDispatchAnimation
         activeDispatch={kitchenDispatch}
-        targetRect={cartRect}
+        targetRect={cartRect ?? null}
         hotelName={settings.hotel_name}
       />
 

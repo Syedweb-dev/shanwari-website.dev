@@ -10,7 +10,7 @@ export interface KitchenDispatchPayload {
 
 interface KitchenDispatchAnimationProps {
   activeDispatch: KitchenDispatchPayload | null;
-  targetRect: DOMRect | null;
+  targetRect?: DOMRect | null;
   hotelName?: string;
 }
 
