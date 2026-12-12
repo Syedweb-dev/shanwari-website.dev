@@ -1804,13 +1804,13 @@ export default function AdminDashboardPage() {
               </div>
 
               <input
-                value={settings.sections.hero.title}
+                value={settings.sections.hero.headline}
                 onChange={(e) =>
                   setSettings({
                     ...settings,
                     sections: {
                       ...settings.sections,
-                      hero: { ...settings.sections.hero, title: e.target.value },
+                      hero: { ...settings.sections.hero, headline: e.target.value },
                     },
                   })
                 }
@@ -1820,13 +1820,13 @@ export default function AdminDashboardPage() {
 
               <textarea
                 rows={2}
-                value={settings.sections.hero.subtitle}
+                value={settings.sections.hero.subheadline}
                 onChange={(e) =>
                   setSettings({
                     ...settings,
                     sections: {
                       ...settings.sections,
-                      hero: { ...settings.sections.hero, subtitle: e.target.value },
+                      hero: { ...settings.sections.hero, subheadline: e.target.value },
                     },
                   })
                 }
