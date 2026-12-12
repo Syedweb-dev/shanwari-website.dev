@@ -7,7 +7,6 @@ import {
   UtensilsCrossed,
   ShieldCheck,
   Bike,
-  BarChart3,
   LogOut,
   Upload,
   Video,
@@ -22,6 +21,11 @@ import {
   CheckCircle2,
   Flame,
   Clock,
+  Tag,
+  CupSoda,
+  Search,
+  Sparkles,
+  Minus,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import {
@@ -41,7 +45,35 @@ import {
 } from "@/lib/utils";
 import { uploadToCloudinary, uploadVideoToCloudinary } from "@/lib/cloudinary";
 
-type TabType = "cms" | "menu" | "sla" | "riders" | "reports";
+type SidebarTab =
+  | "dashboard"
+  | "menu"
+  | "deals"
+  | "live_deals"
+  | "media"
+  | "sla"
+  | "footer"
+  | "riders";
+
+type MenuSubTab = "dishes" | "cold_drinks" | "categories";
+type DealsSubTab = "builder" | "existing";
+
+interface DealBundleItem {
+  productId: string;
+  name: string;
+  variation: string;
+  unitPrice: number;
+  quantity: number;
+}
+
+const PAKISTANI_DRINK_SIZES: Array<{ label: string; price: number; checked: boolean }> = [
+  { label: "300ml Can", price: 130, checked: true },
+  { label: "345ml Regular PET", price: 100, checked: true },
+  { label: "500ml PET", price: 150, checked: true },
+  { label: "1 Litre", price: 220, checked: true },
+  { label: "1.5 Litre", price: 280, checked: true },
+  { label: "2.25 Litre Jumbo", price: 360, checked: true },
+];
 
 function todayIsoDate() {
   const d = new Date();
@@ -57,7 +89,10 @@ export default function AdminDashboardPage() {
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
 
-  const [tab, setTab] = useState<TabType>("cms");
+  const [tab, setTab] = useState<SidebarTab>("dashboard");
+  const [menuSubTab, setMenuSubTab] = useState<MenuSubTab>("dishes");
+  const [dealsSubTab, setDealsSubTab] = useState<DealsSubTab>("builder");
+
   const [statusMsg, setStatusMsg] = useState("");
   const [uploadingVideo, setUploadingVideo] = useState(false);
 
@@ -68,7 +103,10 @@ export default function AdminDashboardPage() {
   const [riders, setRiders] = useState<Rider[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
 
+  // Menu & Categories State
   const [newCatName, setNewCatName] = useState("");
+  const [dishSearch, setDishSearch] = useState("");
+  const [dishCatFilter, setDishCatFilter] = useState("all");
   const [newHeroImgUrl, setNewHeroImgUrl] = useState("");
   const [prodForm, setProdForm] = useState({
     name: "",
@@ -90,9 +128,25 @@ export default function AdminDashboardPage() {
     { label: "Roghni Naan", price: 80 },
   ]);
 
+  // Cold Drinks Dedicated Builder State
+  const [drinkBrand, setDrinkBrand] = useState("Pepsi");
+  const [drinkImageUrl, setDrinkImageUrl] = useState("");
+  const [drinkSizes, setDrinkSizes] = useState(PAKISTANI_DRINK_SIZES);
+
+  // Combo Deal Builder State (Pick from existing dishes/drinks + quantities)
+  const [dealProductSearch, setDealProductSearch] = useState("");
+  const [dealBundle, setDealBundle] = useState<DealBundleItem[]>([]);
+  const [dealName, setDealName] = useState("");
+  const [dealPrice, setDealPrice] = useState(1999);
+  const [dealBadge, setDealBadge] = useState("COMBO DEAL");
+  const [dealImageUrl, setDealImageUrl] = useState("");
+  const [dealCategoryId, setDealCategoryId] = useState("");
+
+  // Today's Live Deals Scheduler State
   const [liveDealProductId, setLiveDealProductId] = useState("");
   const [liveDealDays, setLiveDealDays] = useState(1);
 
+  // Riders & Reports State
   const [riderForm, setRiderForm] = useState({ name: "", phone: "", pin_code: "" });
   const [selectedDate, setSelectedDate] = useState<string>(todayIsoDate());
 
@@ -182,7 +236,7 @@ export default function AdminDashboardPage() {
           hero: { ...s.sections.hero, media_mode: "video", video_url: url },
         },
       }));
-      showToast("Video uploaded! Click Save All CMS Changes.");
+      showToast("Video uploaded! Click Save Changes.");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Video upload failed");
     } finally {
@@ -207,9 +261,89 @@ export default function AdminDashboardPage() {
     e.preventDefault();
     if (!newCatName.trim()) return;
     const slug = newCatName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    await supabase.from("categories").insert({ name: newCatName.trim(), slug });
+    await supabase.from("categories").insert({ name: newCatName.trim(), slug, is_active: true });
     setNewCatName("");
+    showToast("Category added!");
     loadAll();
+  };
+
+  const ensureColdDrinksCategory = async (): Promise<string | null> => {
+    const existing = categories.find(
+      (c) =>
+        c.slug.includes("cold") ||
+        c.slug.includes("drink") ||
+        c.slug.includes("beverage") ||
+        c.name.toLowerCase().includes("cold drink")
+    );
+    if (existing) return existing.id;
+
+    const { data, error } = await supabase
+      .from("categories")
+      .insert({
+        name: "Cold Drinks & Beverages",
+        slug: "cold-drinks-beverages",
+        is_active: true,
+        sort_order: categories.length + 1,
+      })
+      .select("*")
+      .single();
+    if (!error && data) {
+      await loadAll();
+      return (data as Category).id;
+    }
+    return null;
+  };
+
+  const handleSeedDefaultCategories = async () => {
+    const defaults = [
+      { name: "Karahi Specials", slug: "karahi-specials" },
+      { name: "BBQ & Tikka", slug: "bbq-tikka" },
+      { name: "Naan & Tandoor", slug: "naan-tandoor" },
+      { name: "Cold Drinks & Beverages", slug: "cold-drinks-beverages" },
+      { name: "Deals & Combos", slug: "deals-combos" },
+    ];
+    for (const d of defaults) {
+      if (!categories.some((c) => c.slug === d.slug)) {
+        await supabase.from("categories").insert({ ...d, is_active: true });
+      }
+    }
+    showToast("Pakistani restaurant categories ready!");
+    loadAll();
+  };
+
+  const handleAddColdDrink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!drinkBrand.trim()) return;
+    const selectedSizes = drinkSizes.filter((s) => s.checked);
+    if (selectedSizes.length === 0) {
+      showToast("Kam az kam ek size select karein!");
+      return;
+    }
+    const catId = await ensureColdDrinksCategory();
+    const variations: ProductOption[] = selectedSizes.map((s) => ({
+      label: s.label,
+      price: Number(s.price) || 100,
+    }));
+    const { error } = await supabase.from("products").insert({
+      name: drinkBrand.trim(),
+      description: `Chilled ${drinkBrand.trim()} (${selectedSizes.map((s) => s.label).join(", ")})`,
+      category_id: catId,
+      base_price: variations[0].price,
+      image_url:
+        drinkImageUrl.trim() ||
+        "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=800&q=80",
+      variations,
+      addons: [],
+      is_special: false,
+      is_deal: false,
+      is_available: true,
+    });
+    if (error) showToast(error.message);
+    else {
+      showToast(`${drinkBrand.trim()} Cold Drink added with ${variations.length} Pakistani sizes!`);
+      setDrinkImageUrl("");
+      loadAll();
+    }
   };
 
   const handleAddProduct = async (e: React.FormEvent) => {
@@ -223,7 +357,7 @@ export default function AdminDashboardPage() {
     });
     if (error) showToast(error.message);
     else {
-      showToast("Item added!");
+      showToast("Dish added!");
       setProdForm({
         name: "",
         description: "",
@@ -234,6 +368,83 @@ export default function AdminDashboardPage() {
         is_deal: false,
         deal_badge: "COMBO DEAL",
       });
+      loadAll();
+    }
+  };
+
+  const addProductToDealBundle = (p: Product, variation?: ProductOption) => {
+    const varLabel = variation ? variation.label : "Standard";
+    const price = variation ? Number(variation.price) : Number(p.base_price);
+    setDealBundle((prev) => {
+      const idx = prev.findIndex(
+        (b) => b.productId === p.id && b.variation === varLabel
+      );
+      if (idx >= 0) {
+        return prev.map((b, i) =>
+          i === idx ? { ...b, quantity: b.quantity + 1 } : b
+        );
+      }
+      return [
+        ...prev,
+        {
+          productId: p.id,
+          name: p.name,
+          variation: varLabel,
+          unitPrice: price,
+          quantity: 1,
+        },
+      ];
+    });
+  };
+
+  const dealOriginalTotal = useMemo(
+    () => dealBundle.reduce((s, b) => s + b.unitPrice * b.quantity, 0),
+    [dealBundle]
+  );
+
+  const handleCreateComboDeal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!dealName.trim()) {
+      showToast("Deal ka naam likhein!");
+      return;
+    }
+    if (dealBundle.length === 0) {
+      showToast("Deal mein kam az kam ek dish ya cold drink add karein!");
+      return;
+    }
+    const itemsDesc = dealBundle
+      .map(
+        (b) =>
+          `${b.quantity}x ${b.name}${
+            b.variation !== "Standard" ? ` (${b.variation})` : ""
+          }`
+      )
+      .join(" + ");
+
+    const { error } = await supabase.from("products").insert({
+      name: dealName.trim(),
+      description: `Includes: ${itemsDesc}`,
+      category_id: dealCategoryId || null,
+      base_price: Number(dealPrice) || dealOriginalTotal,
+      image_url:
+        dealImageUrl.trim() ||
+        products.find((p) => p.id === dealBundle[0]?.productId)?.image_url ||
+        "",
+      variations: [],
+      addons: [],
+      is_special: false,
+      is_deal: true,
+      deal_badge: dealBadge.trim() || "COMBO DEAL",
+      is_available: true,
+    });
+
+    if (error) showToast(error.message);
+    else {
+      showToast("Combo Deal created & published to All Deals!");
+      setDealName("");
+      setDealBundle([]);
+      setDealImageUrl("");
+      setDealsSubTab("existing");
       loadAll();
     }
   };
@@ -386,1013 +597,1601 @@ export default function AdminDashboardPage() {
   const footerCfg = settings.sections.footer;
   const activeLiveDeals = settings.sections.live_deals || [];
 
+  const coldDrinkCategories = categories.filter(
+    (c) =>
+      c.slug.includes("cold") ||
+      c.slug.includes("drink") ||
+      c.slug.includes("beverage") ||
+      c.name.toLowerCase().includes("cold drink")
+  );
+  const coldDrinkCatIds = new Set(coldDrinkCategories.map((c) => c.id));
+  const coldDrinkProducts = products.filter(
+    (p) => (p.category_id && coldDrinkCatIds.has(p.category_id)) ||
+      /pepsi|coke|coca|sprite|7up|fanta|dew|sting|water/i.test(p.name)
+  );
+  const allDealsProducts = products.filter((p) => p.is_deal);
+  const filteredDishes = products.filter((p) => {
+    const matchQ =
+      !dishSearch.trim() ||
+      p.name.toLowerCase().includes(dishSearch.toLowerCase());
+    const matchCat =
+      dishCatFilter === "all" || p.category_id === dishCatFilter;
+    return matchQ && matchCat;
+  });
+
+  const dealSearchMatches = products.filter(
+    (p) =>
+      !dealProductSearch.trim() ||
+      p.name.toLowerCase().includes(dealProductSearch.toLowerCase())
+  );
+
+  const sidebarItems: Array<{
+    id: SidebarTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: string | number;
+  }> = [
+    { id: "dashboard", label: "Dashboard & Reports", icon: LayoutDashboard },
+    {
+      id: "menu",
+      label: "Menu & Cold Drinks",
+      icon: UtensilsCrossed,
+      badge: products.length,
+    },
+    {
+      id: "deals",
+      label: "All Deals Builder",
+      icon: Tag,
+      badge: allDealsProducts.length,
+    },
+    {
+      id: "live_deals",
+      label: "Today's Live Deals",
+      icon: Sparkles,
+      badge: activeLiveDeals.length,
+    },
+    { id: "media", label: "Hero, Video & Brand", icon: Video },
+    { id: "sla", label: "35m SLA & Fees", icon: ShieldCheck },
+    { id: "footer", label: "Location & Footer", icon: MapPin },
+    { id: "riders", label: "Riders & Staff", icon: Bike, badge: riders.length },
+  ];
+
   return (
     <div className="min-h-screen bg-[#090b10] text-white relative">
       <div
-        className="fixed inset-0 bg-cover bg-center opacity-25 pointer-events-none"
+        className="fixed inset-0 bg-cover bg-center opacity-20 pointer-events-none"
         style={{ backgroundImage: "url('/images/dashboard-bg.jpg')" }}
       />
 
-      <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 py-6 space-y-6">
-        <header className="glass-panel rounded-3xl px-6 py-4 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <img
-              src={settings.logo_url || "/images/shinwari-logo.jpg"}
-              alt="Logo"
-              className="h-11 w-11 rounded-2xl object-cover ring-2 ring-gold/60"
-            />
-            <div>
-              <h1 className="font-display text-xl font-extrabold">
-                {settings.hotel_name} — Command Center
-              </h1>
-              <p className="text-xs text-slate-400">{userEmail}</p>
+      <div className="relative z-10 flex flex-col lg:flex-row min-h-screen">
+        {/* Left Sidebar */}
+        <aside className="lg:w-72 shrink-0 bg-[#0d1119]/95 backdrop-blur-xl border-b lg:border-b-0 lg:border-r border-white/10 p-4 sm:p-5 flex flex-col justify-between gap-5">
+          <div className="space-y-5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <img
+                  src={settings.logo_url || "/images/shinwari-logo.jpg"}
+                  alt="Logo"
+                  className="h-10 w-10 rounded-xl object-cover ring-2 ring-gold/60 shrink-0"
+                />
+                <div className="min-w-0">
+                  <div className="font-display text-sm font-extrabold truncate">
+                    {settings.hotel_name}
+                  </div>
+                  <div className="text-[10px] text-amber-300 uppercase tracking-widest">
+                    Admin Panel
+                  </div>
+                </div>
+              </div>
+              <Link
+                href="/"
+                target="_blank"
+                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200"
+                title="Open Live Site"
+              >
+                <ExternalLink className="h-4 w-4" />
+              </Link>
             </div>
+
+            <nav className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1 gap-1.5">
+              {sidebarItems.map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setTab(item.id)}
+                    className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold transition ${
+                      active
+                        ? "bg-gold text-zinc-950 shadow-lg"
+                        : "bg-white/[0.03] text-slate-300 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2.5 truncate">
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.badge !== undefined && (
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                          active
+                            ? "bg-zinc-950 text-white"
+                            : "bg-white/10 text-slate-300"
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {statusMsg && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-3.5 py-1.5 text-xs font-bold text-emerald-300">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                {statusMsg}
-              </span>
-            )}
-            <Link
-              href="/"
-              target="_blank"
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 px-4 py-2 text-xs font-bold"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-              Live Site
-            </Link>
+          <div className="hidden lg:flex items-center justify-between pt-4 border-t border-white/10 text-xs">
+            <span className="text-slate-400 truncate max-w-[160px]">{userEmail}</span>
             <button
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-full bg-red-500/20 hover:bg-red-500/30 border border-red-400/30 px-4 py-2 text-xs font-bold text-red-200"
+              className="inline-flex items-center gap-1 text-red-300 hover:text-red-200 font-bold"
             >
               <LogOut className="h-3.5 w-3.5" />
               Logout
             </button>
           </div>
-        </header>
+        </aside>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="glass-panel rounded-2xl p-4">
-            <div className="text-xs text-slate-400">Selected Day Revenue</div>
-            <div className="text-2xl font-extrabold text-goldSoft mt-1">
-              {formatRs(reportMetrics.sales)}
+        {/* Main Content Panel (Zero Long Scrolling!) */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full space-y-6">
+          {/* Top Status Toast Bar */}
+          {statusMsg && (
+            <div className="rounded-2xl bg-emerald-500/20 border border-emerald-400/40 px-4 py-3 text-xs font-bold text-emerald-300 flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{statusMsg}</span>
             </div>
-          </div>
-          <div className="glass-panel rounded-2xl p-4">
-            <div className="text-xs text-slate-400">Selected Day Orders</div>
-            <div className="text-2xl font-extrabold text-white mt-1">
-              {reportMetrics.total}
-            </div>
-          </div>
-          <div className="glass-panel rounded-2xl p-4">
-            <div className="text-xs text-slate-400">Active Dishes</div>
-            <div className="text-2xl font-extrabold text-emerald-400 mt-1">
-              {products.filter((p) => p.is_available).length}
-            </div>
-          </div>
-          <div className="glass-panel rounded-2xl p-4">
-            <div className="text-xs text-slate-400">Live Timed Deals</div>
-            <div className="text-2xl font-extrabold text-amber-300 mt-1">
-              {activeLiveDeals.filter((d) => new Date(d.expires_at).getTime() > Date.now()).length}
-            </div>
-          </div>
-        </div>
+          )}
 
-        <div className="flex flex-wrap gap-2">
-          {[
-            { id: "cms", label: "Site, Header & Map CMS", icon: LayoutDashboard },
-            { id: "menu", label: "Menu, All Deals & Live Deals", icon: UtensilsCrossed },
-            { id: "sla", label: "On-Time Guarantee", icon: ShieldCheck },
-            { id: "riders", label: "Riders", icon: Bike },
-            { id: "reports", label: "Day-Wise Z-Report", icon: BarChart3 },
-          ].map((t) => {
-            const Icon = t.icon;
-            const active = tab === t.id;
-            return (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id as TabType)}
-                className={`inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-bold transition-all ${
-                  active
-                    ? "bg-gold text-zinc-950 shadow-lg"
-                    : "glass-panel text-slate-200 hover:bg-white/15"
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {tab === "cms" && (
-          <div className="space-y-6">
-            <div className="glass-panel rounded-3xl p-6 space-y-5">
-              <div className="flex items-center justify-between flex-wrap gap-3">
-                <h2 className="font-display text-xl font-bold flex items-center gap-2">
-                  <Sliders className="h-5 w-5 text-goldSoft" />
-                  Brand, Store Status &amp; Hero Media
-                </h2>
-                <button
-                  onClick={() =>
-                    setSettings((s) => ({ ...s, is_store_open: !s.is_store_open }))
-                  }
-                  className={`rounded-full px-4 py-1.5 text-xs font-extrabold ${
-                    settings.is_store_open
-                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
-                      : "bg-red-500/20 text-red-300 border border-red-400/40"
-                  }`}
-                >
-                  {settings.is_store_open ? "KITCHEN OPEN" : "KITCHEN CLOSED"}
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <input
-                  value={settings.hotel_name}
-                  onChange={(e) => setSettings({ ...settings, hotel_name: e.target.value })}
-                  placeholder="Hotel Name"
-                  className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-                />
-                <input
-                  value={settings.location_label}
-                  onChange={(e) => setSettings({ ...settings, location_label: e.target.value })}
-                  placeholder="Location Label"
-                  className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-                />
-                <input
-                  value={settings.phone_number}
-                  onChange={(e) => setSettings({ ...settings, phone_number: e.target.value })}
-                  placeholder="Phone Number"
-                  className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-
-              <div className="rounded-2xl bg-black/30 border border-white/10 p-4 space-y-4">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-goldSoft">
-                    Hero Media Mode
-                  </span>
-                  <div className="flex gap-2">
-                    {(["slideshow", "video"] as const).map((mode) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        onClick={() =>
-                          setSettings((s) => ({
-                            ...s,
-                            sections: {
-                              ...s.sections,
-                              hero: { ...s.sections.hero, media_mode: mode },
-                            },
-                          }))
-                        }
-                        className={`rounded-full px-3.5 py-1.5 text-xs font-bold uppercase ${
-                          (settings.sections.hero.media_mode || "slideshow") === mode
-                            ? "bg-gold text-zinc-950"
-                            : "bg-white/10 text-slate-300"
-                        }`}
-                      >
-                        {mode}
-                      </button>
-                    ))}
-                  </div>
+          {/* 1. MAIN DASHBOARD (DAY-WISE SALE REPORTS) */}
+          {tab === "dashboard" && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h1 className="font-display text-2xl font-extrabold">
+                    Day-Wise Sale Reports &amp; Z-Report
+                  </h1>
+                  <p className="text-xs text-slate-400">
+                    Rozana ki sales, paid bills, aur SLA metrics ek jagah dekhein.
+                  </p>
                 </div>
 
-                {settings.sections.hero.media_mode === "video" ? (
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <label className="inline-flex items-center gap-2 rounded-xl bg-gold hover:bg-amber-300 px-4 py-2.5 text-xs font-extrabold text-zinc-950 cursor-pointer">
-                        <Video className="h-4 w-4" />
-                        {uploadingVideo ? "Uploading Video..." : "Upload Hero Video (MP4/WebM)"}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center gap-2 rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs">
+                    <Calendar className="h-3.5 w-3.5 text-goldSoft" />
+                    <input
+                      type="date"
+                      value={selectedDate}
+                      onChange={(e) => setSelectedDate(e.target.value)}
+                      className="bg-transparent text-white text-xs focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate("")}
+                    className="rounded-xl bg-white/10 hover:bg-white/20 px-3 py-2 text-xs font-bold"
+                  >
+                    All Dates
+                  </button>
+                  <button
+                    type="button"
+                    onClick={exportCsv}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-extrabold text-zinc-950"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Export CSV
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="glass-panel rounded-2xl p-5">
+                  <div className="text-xs text-slate-400">Day Sales Revenue</div>
+                  <div className="mt-1 font-display text-2xl font-extrabold text-goldSoft">
+                    {formatRs(reportMetrics.sales)}
+                  </div>
+                </div>
+                <div className="glass-panel rounded-2xl p-5">
+                  <div className="text-xs text-slate-400">Total Orders</div>
+                  <div className="mt-1 font-display text-2xl font-extrabold text-white">
+                    {reportMetrics.total}
+                  </div>
+                </div>
+                <div className="glass-panel rounded-2xl p-5">
+                  <div className="text-xs text-slate-400">Delivered / Paid</div>
+                  <div className="mt-1 font-display text-2xl font-extrabold text-emerald-300">
+                    {reportMetrics.delivered}
+                  </div>
+                </div>
+                <div className="glass-panel rounded-2xl p-5">
+                  <div className="text-xs text-slate-400">SLA Late Free</div>
+                  <div className="mt-1 font-display text-2xl font-extrabold text-amber-300">
+                    {reportMetrics.lateFree}
+                  </div>
+                </div>
+              </div>
+
+              <div className="glass-panel rounded-3xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-white/5 text-slate-400 uppercase">
+                      <tr>
+                        <th className="px-4 py-3">Order #</th>
+                        <th className="px-4 py-3">Customer</th>
+                        <th className="px-4 py-3">Type</th>
+                        <th className="px-4 py-3">Status</th>
+                        <th className="px-4 py-3">Total</th>
+                        <th className="px-4 py-3">Billing</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/10">
+                      {dayOrders.map((o) => {
+                        const inv = Array.isArray(o.invoices)
+                          ? o.invoices[0]
+                          : o.invoices;
+                        return (
+                          <tr key={o.id} className="hover:bg-white/[0.03]">
+                            <td className="px-4 py-3 font-bold text-goldSoft">
+                              #{o.order_number}
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="font-semibold text-white">
+                                {o.customer_name}
+                              </div>
+                              <div className="text-[10px] text-slate-400">
+                                {o.customer_phone}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 uppercase">{o.order_type}</td>
+                            <td className="px-4 py-3 capitalize">{o.status.replace(/_/g, " ")}</td>
+                            <td className="px-4 py-3 font-bold">
+                              {formatRs(inv?.grand_total || 0)}
+                            </td>
+                            <td className="px-4 py-3">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                  inv?.billing_status === "paid"
+                                    ? "bg-emerald-500/20 text-emerald-300"
+                                    : "bg-amber-500/20 text-amber-300"
+                                }`}
+                              >
+                                {inv?.billing_status || "unpaid"}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {dayOrders.length === 0 && (
+                        <tr>
+                          <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                            Is date par koi order record nahi mila.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 2. MENU, COLD DRINKS & CATEGORIES */}
+          {tab === "menu" && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h1 className="font-display text-2xl font-extrabold">
+                  Menu, Cold Drinks &amp; Categories
+                </h1>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { id: "dishes", label: "All Dishes", icon: UtensilsCrossed },
+                    { id: "cold_drinks", label: "Cold Drinks (PK Sizes)", icon: CupSoda },
+                    { id: "categories", label: "Categories", icon: Sliders },
+                  ].map((st) => {
+                    const Icon = st.icon;
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => setMenuSubTab(st.id as MenuSubTab)}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition ${
+                          menuSubTab === st.id
+                            ? "bg-gold text-zinc-950"
+                            : "bg-white/10 text-slate-200 hover:bg-white/20"
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                        {st.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {menuSubTab === "dishes" && (
+                <div className="grid grid-cols-1 xl:grid-cols-[380px_1fr] gap-6 items-start">
+                  <form
+                    onSubmit={handleAddProduct}
+                    className="glass-panel rounded-3xl p-5 space-y-3.5"
+                  >
+                    <h2 className="font-display text-base font-bold">Add New Dish</h2>
+                    <input
+                      required
+                      value={prodForm.name}
+                      onChange={(e) => setProdForm({ ...prodForm, name: e.target.value })}
+                      placeholder="Dish Name (e.g. Peshawari Mutton Karahi)"
+                      className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                    />
+                    <textarea
+                      rows={2}
+                      value={prodForm.description}
+                      onChange={(e) =>
+                        setProdForm({ ...prodForm, description: e.target.value })
+                      }
+                      placeholder="Short description"
+                      className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
+                    />
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <select
+                        value={prodForm.category_id}
+                        onChange={(e) =>
+                          setProdForm({ ...prodForm, category_id: e.target.value })
+                        }
+                        className="rounded-xl bg-zinc-900 border border-white/15 px-3 py-2.5 text-xs"
+                      >
+                        <option value="">Select Category</option>
+                        {categories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        required
+                        value={prodForm.base_price}
+                        onChange={(e) =>
+                          setProdForm({
+                            ...prodForm,
+                            base_price: Number(e.target.value),
+                          })
+                        }
+                        placeholder="Base Price"
+                        className="rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-xs"
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        value={prodForm.image_url}
+                        onChange={(e) =>
+                          setProdForm({ ...prodForm, image_url: e.target.value })
+                        }
+                        placeholder="Image URL"
+                        className="flex-1 rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                      />
+                      <label className="inline-flex items-center gap-1 rounded-xl bg-white/10 hover:bg-white/20 px-3 py-2 text-xs font-bold cursor-pointer">
+                        <Upload className="h-3.5 w-3.5" />
+                        Upload
                         <input
                           type="file"
-                          accept="video/*"
+                          accept="image/*"
                           className="hidden"
                           onChange={(e) => {
                             const f = e.target.files?.[0];
-                            if (f) handleHeroVideoUpload(f);
+                            if (f)
+                              handleImageUpload(f, (url) =>
+                                setProdForm((p) => ({ ...p, image_url: url }))
+                              );
                           }}
                         />
                       </label>
-                      {settings.sections.hero.video_url && (
-                        <span className="text-xs text-emerald-300 truncate max-w-md">
-                          Uploaded: {settings.sections.hero.video_url}
-                        </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-3 text-xs pt-1">
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={prodForm.is_special}
+                          onChange={(e) =>
+                            setProdForm({ ...prodForm, is_special: e.target.checked })
+                          }
+                        />
+                        Signature Special
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={enableVariations}
+                          onChange={(e) => setEnableVariations(e.target.checked)}
+                        />
+                        Sizes / Variations
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={enableAddons}
+                          onChange={(e) => setEnableAddons(e.target.checked)}
+                        />
+                        Add-ons
+                      </label>
+                    </div>
+
+                    {enableVariations && (
+                      <div className="space-y-2 rounded-2xl bg-white/5 p-3">
+                        {variationsList.map((v, i) => (
+                          <div key={i} className="flex gap-2">
+                            <input
+                              value={v.label}
+                              onChange={(e) => {
+                                const next = [...variationsList];
+                                next[i] = { ...v, label: e.target.value };
+                                setVariationsList(next);
+                              }}
+                              className="flex-1 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs"
+                            />
+                            <input
+                              type="number"
+                              value={v.price}
+                              onChange={(e) => {
+                                const next = [...variationsList];
+                                next[i] = { ...v, price: Number(e.target.value) };
+                                setVariationsList(next);
+                              }}
+                              className="w-24 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs"
+                            />
+                          </div>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setVariationsList([
+                              ...variationsList,
+                              { label: "New Size", price: 1500 },
+                            ])
+                          }
+                          className="text-[11px] font-bold text-goldSoft"
+                        >
+                          + Add Size
+                        </button>
+                      </div>
+                    )}
+
+                    {enableAddons && (
+                      <div className="space-y-2 rounded-2xl bg-white/5 p-3">
+                        {addonsList.map((a, i) => (
+                          <div key={i} className="flex gap-2">
+                            <input
+                              value={a.label}
+                              onChange={(e) => {
+                                const next = [...addonsList];
+                                next[i] = { ...a, label: e.target.value };
+                                setAddonsList(next);
+                              }}
+                              className="flex-1 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs"
+                            />
+                            <input
+                              type="number"
+                              value={a.price}
+                              onChange={(e) => {
+                                const next = [...addonsList];
+                                next[i] = { ...a, price: Number(e.target.value) };
+                                setAddonsList(next);
+                              }}
+                              className="w-24 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs"
+                            />
+                          </div>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setAddonsList([
+                              ...addonsList,
+                              { label: "Extra Item", price: 100 },
+                            ])
+                          }
+                          className="text-[11px] font-bold text-goldSoft"
+                        >
+                          + Add Add-on
+                        </button>
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      className="w-full rounded-xl bg-gold hover:bg-amber-300 py-2.5 text-xs font-extrabold text-zinc-950"
+                    >
+                      Save Dish to Menu
+                    </button>
+                  </form>
+
+                  <div className="glass-panel rounded-3xl p-5 space-y-4">
+                    <div className="flex flex-wrap gap-2">
+                      <div className="relative flex-1 min-w-[180px]">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                        <input
+                          value={dishSearch}
+                          onChange={(e) => setDishSearch(e.target.value)}
+                          placeholder="Search dishes..."
+                          className="w-full rounded-xl bg-white/10 border border-white/15 pl-9 pr-3 py-2 text-xs"
+                        />
+                      </div>
+                      <select
+                        value={dishCatFilter}
+                        onChange={(e) => setDishCatFilter(e.target.value)}
+                        className="rounded-xl bg-zinc-900 border border-white/15 px-3 py-2 text-xs"
+                      >
+                        <option value="all">All Categories</option>
+                        {categories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[540px] overflow-y-auto pr-1">
+                      {filteredDishes.map((p) => (
+                        <div
+                          key={p.id}
+                          className="rounded-2xl bg-white/[0.04] border border-white/10 p-3 flex items-center justify-between gap-3"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <img
+                              src={p.image_url || "/images/shinwari-logo.jpg"}
+                              alt={p.name}
+                              className="h-12 w-12 rounded-xl object-cover shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-white truncate">
+                                {p.name}
+                              </div>
+                              <div className="text-[11px] text-goldSoft font-semibold">
+                                {formatRs(p.base_price)}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await supabase
+                                  .from("products")
+                                  .update({ is_available: !p.is_available })
+                                  .eq("id", p.id);
+                                loadAll();
+                              }}
+                              className={`px-2.5 py-1 rounded-lg text-[10px] font-bold ${
+                                p.is_available
+                                  ? "bg-emerald-500/20 text-emerald-300"
+                                  : "bg-red-500/20 text-red-300"
+                              }`}
+                            >
+                              {p.is_available ? "Active" : "Off"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await supabase.from("products").delete().eq("id", p.id);
+                                loadAll();
+                              }}
+                              className="p-1.5 rounded-lg bg-red-500/15 text-red-300"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {menuSubTab === "cold_drinks" && (
+                <div className="grid grid-cols-1 xl:grid-cols-[420px_1fr] gap-6 items-start">
+                  <form
+                    onSubmit={handleAddColdDrink}
+                    className="glass-panel rounded-3xl p-5 space-y-4"
+                  >
+                    <div className="flex items-center gap-2 text-goldSoft font-bold text-sm">
+                      <CupSoda className="h-4 w-4" />
+                      <span>Pakistani Cold Drinks Builder</span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {["Pepsi", "Coca-Cola", "Sprite", "7Up", "Mountain Dew", "Sting", "Mineral Water"].map(
+                        (brand) => (
+                          <button
+                            key={brand}
+                            type="button"
+                            onClick={() => setDrinkBrand(brand)}
+                            className={`px-3 py-1 rounded-full text-[11px] font-bold border ${
+                              drinkBrand === brand
+                                ? "bg-gold text-zinc-950 border-gold"
+                                : "bg-white/5 text-slate-300 border-white/10"
+                            }`}
+                          >
+                            {brand}
+                          </button>
+                        )
                       )}
                     </div>
-                    {settings.sections.hero.video_url && (
-                      <video
-                        src={settings.sections.hero.video_url}
-                        controls
-                        muted
-                        className="w-full max-h-52 rounded-2xl bg-black"
-                      />
-                    )}
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap gap-2 items-center">
+
                     <input
-                      value={newHeroImgUrl}
-                      onChange={(e) => setNewHeroImgUrl(e.target.value)}
-                      placeholder="Paste Hero Image URL or upload..."
-                      className="flex-1 rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                      required
+                      value={drinkBrand}
+                      onChange={(e) => setDrinkBrand(e.target.value)}
+                      placeholder="Cold Drink Name (e.g. Pepsi, Coca-Cola)"
+                      className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
                     />
+
+                    <div className="space-y-2 rounded-2xl bg-white/[0.04] border border-white/10 p-3">
+                      <div className="text-[11px] font-bold uppercase text-slate-400">
+                        Pakistani Bottle &amp; Can Sizes
+                      </div>
+                      {drinkSizes.map((sz, idx) => (
+                        <div key={sz.label} className="flex items-center justify-between gap-2 text-xs">
+                          <label className="inline-flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={sz.checked}
+                              onChange={(e) => {
+                                const next = [...drinkSizes];
+                                next[idx] = { ...sz, checked: e.target.checked };
+                                setDrinkSizes(next);
+                              }}
+                            />
+                            <span>{sz.label}</span>
+                          </label>
+                          <input
+                            type="number"
+                            value={sz.price}
+                            onChange={(e) => {
+                              const next = [...drinkSizes];
+                              next[idx] = { ...sz, price: Number(e.target.value) };
+                              setDrinkSizes(next);
+                            }}
+                            className="w-24 rounded-lg bg-white/10 border border-white/15 px-2.5 py-1 text-xs"
+                          />
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex gap-2">
+                      <input
+                        value={drinkImageUrl}
+                        onChange={(e) => setDrinkImageUrl(e.target.value)}
+                        placeholder="Drink Image URL (Optional)"
+                        className="flex-1 rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                      />
+                      <label className="inline-flex items-center gap-1 rounded-xl bg-white/10 hover:bg-white/20 px-3 py-2 text-xs font-bold cursor-pointer">
+                        <Upload className="h-3.5 w-3.5" />
+                        Upload
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleImageUpload(f, (url) => setDrinkImageUrl(url));
+                          }}
+                        />
+                      </label>
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="w-full rounded-xl bg-gold hover:bg-amber-300 py-2.5 text-xs font-extrabold text-zinc-950"
+                    >
+                      Add Cold Drink with Selected Sizes
+                    </button>
+                  </form>
+
+                  <div className="glass-panel rounded-3xl p-5 space-y-3">
+                    <h3 className="font-display text-base font-bold">
+                      Active Cold Drinks &amp; Beverages ({coldDrinkProducts.length})
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {coldDrinkProducts.map((p) => (
+                        <div
+                          key={p.id}
+                          className="rounded-2xl bg-white/[0.04] border border-white/10 p-3 flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-white truncate">
+                              {p.name}
+                            </div>
+                            <div className="text-[11px] text-slate-400 truncate">
+                              {p.variations?.map((v) => `${v.label}: ${formatRs(v.price)}`).join(" • ") ||
+                                formatRs(p.base_price)}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await supabase.from("products").delete().eq("id", p.id);
+                              loadAll();
+                            }}
+                            className="p-1.5 rounded-lg bg-red-500/15 text-red-300 shrink-0"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                      {coldDrinkProducts.length === 0 && (
+                        <p className="text-xs text-slate-400 col-span-full py-6 text-center">
+                          Abhi koi cold drink add nahi hai — left form se Pepsi, Coke, Sprite waghera add karein.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {menuSubTab === "categories" && (
+                <div className="glass-panel rounded-3xl p-6 space-y-5 max-w-2xl">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="font-display text-lg font-bold">Menu Categories</h2>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (!newHeroImgUrl.trim()) return;
-                        setSettings((s) => ({
-                          ...s,
-                          sections: {
-                            ...s.sections,
-                            hero: {
-                              ...s.sections.hero,
-                              images: [...s.sections.hero.images, newHeroImgUrl.trim()],
-                            },
-                          },
-                        }));
-                        setNewHeroImgUrl("");
-                      }}
-                      className="rounded-xl bg-white/15 px-3 py-2 text-xs font-bold"
+                      onClick={handleSeedDefaultCategories}
+                      className="rounded-xl bg-amber-400/20 border border-amber-400/40 px-3.5 py-2 text-xs font-bold text-amber-300"
                     >
-                      Add Image
+                      + Auto-Add Pakistani Categories
                     </button>
-                    <label className="inline-flex items-center gap-1.5 rounded-xl bg-gold px-3 py-2 text-xs font-bold text-zinc-950 cursor-pointer">
-                      <Upload className="h-3.5 w-3.5" />
-                      Upload
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f)
-                            handleImageUpload(f, (url) =>
-                              setSettings((s) => ({
-                                ...s,
-                                sections: {
-                                  ...s.sections,
-                                  hero: {
-                                    ...s.sections.hero,
-                                    images: [...s.sections.hero.images, url],
-                                  },
-                                },
-                              }))
-                            );
-                        }}
-                      />
-                    </label>
                   </div>
-                )}
-              </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <input
-                  value={settings.sections.hero.headline}
-                  onChange={(e) =>
-                    setSettings((s) => ({
-                      ...s,
-                      sections: {
-                        ...s.sections,
-                        hero: { ...s.sections.hero, headline: e.target.value },
-                      },
-                    }))
-                  }
-                  placeholder="Hero Headline"
-                  className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-                />
-                <input
-                  value={settings.sections.hero.subheadline}
-                  onChange={(e) =>
-                    setSettings((s) => ({
-                      ...s,
-                      sections: {
-                        ...s.sections,
-                        hero: { ...s.sections.hero, subheadline: e.target.value },
-                      },
-                    }))
-                  }
-                  placeholder="Hero Subheadline"
-                  className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-                />
-                <input
-                  value={settings.sections.hero.primary_cta_label}
-                  onChange={(e) =>
-                    setSettings((s) => ({
-                      ...s,
-                      sections: {
-                        ...s.sections,
-                        hero: { ...s.sections.hero, primary_cta_label: e.target.value },
-                      },
-                    }))
-                  }
-                  placeholder="Primary CTA Label"
-                  className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-                />
-                <input
-                  value={settings.sections.hero.secondary_cta_label}
-                  onChange={(e) =>
-                    setSettings((s) => ({
-                      ...s,
-                      sections: {
-                        ...s.sections,
-                        hero: { ...s.sections.hero, secondary_cta_label: e.target.value },
-                      },
-                    }))
-                  }
-                  placeholder="Secondary CTA Label"
-                  className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-                />
-              </div>
+                  <form onSubmit={handleAddCategory} className="flex gap-2">
+                    <input
+                      value={newCatName}
+                      onChange={(e) => setNewCatName(e.target.value)}
+                      placeholder="New Category Name"
+                      className="flex-1 rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-xl bg-gold px-4 py-2.5 text-xs font-extrabold text-zinc-950"
+                    >
+                      Add
+                    </button>
+                  </form>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {categories.map((c) => (
+                      <div
+                        key={c.id}
+                        className="rounded-xl bg-white/[0.04] border border-white/10 px-4 py-3 flex items-center justify-between text-xs"
+                      >
+                        <span className="font-bold">{c.name}</span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await supabase.from("categories").delete().eq("id", c.id);
+                            loadAll();
+                          }}
+                          className="text-red-300 hover:text-red-200"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
+          )}
 
-            <div className="glass-panel rounded-3xl p-6 space-y-4">
-              <h3 className="font-display text-lg font-bold text-goldSoft">
-                Header &amp; Navigation Buttons Customizer
-              </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                {[
-                  { key: "menu_label", ph: "Menu Label (Menu)" },
-                  { key: "deals_label", ph: "Deals Label (Deals)" },
-                  { key: "about_label", ph: "About Label (About)" },
-                  { key: "track_label", ph: "Track Label (Track)" },
-                  { key: "order_button_label", ph: "Order Button (Order)" },
-                ].map((f) => (
-                  <input
-                    key={f.key}
-                    value={(navCfg as Record<string, string | undefined>)[f.key] || ""}
-                    onChange={(e) =>
-                      setSettings((s) => ({
-                        ...s,
-                        sections: {
-                          ...s.sections,
-                          navbar: { ...(s.sections.navbar || {}), [f.key]: e.target.value },
-                        },
-                      }))
-                    }
-                    placeholder={f.ph}
-                    className="rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div className="glass-panel rounded-3xl p-6 space-y-4">
-              <h3 className="font-display text-lg font-bold flex items-center gap-2 text-goldSoft">
-                <MapPin className="h-5 w-5" />
-                Footer &amp; Google Maps Location
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <input
-                  value={footerCfg.map_link || ""}
-                  onChange={(e) =>
-                    setSettings((s) => ({
-                      ...s,
-                      sections: {
-                        ...s.sections,
-                        footer: { ...s.sections.footer, map_link: e.target.value },
-                      },
-                    }))
-                  }
-                  placeholder="Paste Google Maps Share Link (auto-embeds above footer)"
-                  className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm md:col-span-2"
-                />
-                <input
-                  value={footerCfg.address}
-                  onChange={(e) =>
-                    setSettings((s) => ({
-                      ...s,
-                      sections: {
-                        ...s.sections,
-                        footer: { ...s.sections.footer, address: e.target.value },
-                      },
-                    }))
-                  }
-                  placeholder="Restaurant Full Address"
-                  className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-                />
-                <input
-                  value={footerCfg.hours_label || ""}
-                  onChange={(e) =>
-                    setSettings((s) => ({
-                      ...s,
-                      sections: {
-                        ...s.sections,
-                        footer: { ...s.sections.footer, hours_label: e.target.value },
-                      },
-                    }))
-                  }
-                  placeholder="Opening Hours (e.g. 12:00 PM - 2:00 AM)"
-                  className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-                />
-                <input
-                  value={footerCfg.tagline}
-                  onChange={(e) =>
-                    setSettings((s) => ({
-                      ...s,
-                      sections: {
-                        ...s.sections,
-                        footer: { ...s.sections.footer, tagline: e.target.value },
-                      },
-                    }))
-                  }
-                  placeholder="Footer Tagline"
-                  className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-                />
-                <input
-                  value={footerCfg.whatsapp_number || ""}
-                  onChange={(e) =>
-                    setSettings((s) => ({
-                      ...s,
-                      sections: {
-                        ...s.sections,
-                        footer: { ...s.sections.footer, whatsapp_number: e.target.value },
-                      },
-                    }))
-                  }
-                  placeholder="WhatsApp Number (+92300...)"
-                  className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-
-              <button
-                onClick={() => saveCmsSettings()}
-                className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-6 py-3 text-xs font-extrabold text-zinc-950 shadow-lg"
-              >
-                <Save className="h-4 w-4" />
-                Save All CMS Changes
-              </button>
-            </div>
-          </div>
-        )}
-
-        {tab === "menu" && (
-          <div className="space-y-6">
-            {/* Today's Live Deals Scheduler (Separate from Overall Deals) */}
-            <div className="glass-panel rounded-3xl p-6 space-y-4 border border-emerald-400/25">
-              <div className="flex items-center justify-between flex-wrap gap-2">
+          {/* 3. ALL DEALS BUILDER (SELECT ANY DISHES & DRINKS + QUANTITIES) */}
+          {tab === "deals" && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="font-display text-xl font-bold flex items-center gap-2 text-emerald-300">
-                    <Flame className="h-5 w-5" />
-                    Today&apos;s Live Deals Scheduler (Timed Popup Button)
-                  </h2>
+                  <h1 className="font-display text-2xl font-extrabold">
+                    All Deals &amp; Combo Package Builder
+                  </h1>
                   <p className="text-xs text-slate-400">
-                    Yahan se kisi bhi Deal ya Dish ko 1 Day, 2 Days, 3 Days, ya 7 Days ke liye Live Deals button mein active karein.
+                    Apni kisi bhi dish aur cold drink ko select kar ke quantity set karein aur combo deal banayein.
                   </p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDealsSubTab("builder")}
+                    className={`rounded-full px-4 py-2 text-xs font-bold ${
+                      dealsSubTab === "builder"
+                        ? "bg-gold text-zinc-950"
+                        : "bg-white/10 text-slate-200"
+                    }`}
+                  >
+                    + Create Combo Deal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDealsSubTab("existing")}
+                    className={`rounded-full px-4 py-2 text-xs font-bold ${
+                      dealsSubTab === "existing"
+                        ? "bg-gold text-zinc-950"
+                        : "bg-white/10 text-slate-200"
+                    }`}
+                  >
+                    All Deals ({allDealsProducts.length})
+                  </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {dealsSubTab === "builder" && (
+                <div className="grid grid-cols-1 xl:grid-cols-[1fr_420px] gap-6 items-start">
+                  {/* Left: Pick any Dish or Cold Drink */}
+                  <div className="glass-panel rounded-3xl p-5 space-y-4">
+                    <div className="relative">
+                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                      <input
+                        value={dealProductSearch}
+                        onChange={(e) => setDealProductSearch(e.target.value)}
+                        placeholder="Search any dish, naan, or cold drink to add into deal..."
+                        className="w-full rounded-xl bg-white/10 border border-white/15 pl-10 pr-4 py-2.5 text-xs"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[520px] overflow-y-auto pr-1">
+                      {dealSearchMatches.map((p) => (
+                        <div
+                          key={p.id}
+                          className="rounded-2xl bg-white/[0.04] border border-white/10 p-3 space-y-2"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-white truncate">
+                              {p.name}
+                            </span>
+                            <span className="text-[11px] font-bold text-goldSoft shrink-0">
+                              {formatRs(p.base_price)}
+                            </span>
+                          </div>
+                          {p.variations && p.variations.length > 0 ? (
+                            <div className="flex flex-wrap gap-1.5">
+                              {p.variations.map((v) => (
+                                <button
+                                  key={v.label}
+                                  type="button"
+                                  onClick={() => addProductToDealBundle(p, v)}
+                                  className="rounded-lg bg-white/10 hover:bg-gold hover:text-zinc-950 px-2 py-1 text-[10px] font-bold transition"
+                                >
+                                  + {v.label} ({formatRs(v.price)})
+                                </button>
+                              ))}
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => addProductToDealBundle(p)}
+                              className="w-full rounded-lg bg-white/10 hover:bg-gold hover:text-zinc-950 py-1.5 text-[11px] font-bold transition"
+                            >
+                              + Add to Deal
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Right: Deal Summary & Publish */}
+                  <form
+                    onSubmit={handleCreateComboDeal}
+                    className="glass-panel rounded-3xl p-5 space-y-4"
+                  >
+                    <h2 className="font-display text-base font-bold">
+                      Deal Package Summary
+                    </h2>
+
+                    <div className="space-y-2 max-h-52 overflow-y-auto">
+                      {dealBundle.map((b, idx) => (
+                        <div
+                          key={`${b.productId}-${b.variation}`}
+                          className="rounded-xl bg-white/[0.05] border border-white/10 px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-bold text-white truncate">{b.name}</div>
+                            <div className="text-[10px] text-slate-400">
+                              {b.variation} • {formatRs(b.unitPrice)} each
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDealBundle((prev) =>
+                                  prev
+                                    .map((it, i) =>
+                                      i === idx
+                                        ? { ...it, quantity: it.quantity - 1 }
+                                        : it
+                                    )
+                                    .filter((it) => it.quantity > 0)
+                                )
+                              }
+                              className="p-1 rounded bg-white/10"
+                            >
+                              <Minus className="h-3 w-3" />
+                            </button>
+                            <span className="w-5 text-center font-bold">
+                              {b.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDealBundle((prev) =>
+                                  prev.map((it, i) =>
+                                    i === idx
+                                      ? { ...it, quantity: it.quantity + 1 }
+                                      : it
+                                  )
+                                )
+                              }
+                              className="p-1 rounded bg-white/10"
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                      {dealBundle.length === 0 && (
+                        <p className="text-xs text-slate-400 py-4 text-center">
+                          Left side se dishes aur cold drinks add karein.
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex justify-between text-xs pt-2 border-t border-white/10">
+                      <span className="text-slate-400">Combined Items Value:</span>
+                      <span className="font-bold text-slate-200">
+                        {formatRs(dealOriginalTotal)}
+                      </span>
+                    </div>
+
+                    <input
+                      required
+                      value={dealName}
+                      onChange={(e) => setDealName(e.target.value)}
+                      placeholder="Deal Title (e.g. Family Shinwari Combo)"
+                      className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                    />
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <input
+                        type="number"
+                        required
+                        value={dealPrice}
+                        onChange={(e) => setDealPrice(Number(e.target.value))}
+                        placeholder="Deal Price (Rs.)"
+                        className="rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-xs"
+                      />
+                      <input
+                        value={dealBadge}
+                        onChange={(e) => setDealBadge(e.target.value)}
+                        placeholder="Badge (COMBO DEAL)"
+                        className="rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-xs"
+                      />
+                    </div>
+
+                    <select
+                      value={dealCategoryId}
+                      onChange={(e) => setDealCategoryId(e.target.value)}
+                      className="w-full rounded-xl bg-zinc-900 border border-white/15 px-3 py-2.5 text-xs"
+                    >
+                      <option value="">Category (Optional)</option>
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    <div className="flex gap-2">
+                      <input
+                        value={dealImageUrl}
+                        onChange={(e) => setDealImageUrl(e.target.value)}
+                        placeholder="Deal Image URL (Optional)"
+                        className="flex-1 rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                      />
+                      <label className="inline-flex items-center gap-1 rounded-xl bg-white/10 hover:bg-white/20 px-3 py-2 text-xs font-bold cursor-pointer">
+                        <Upload className="h-3.5 w-3.5" />
+                        Upload
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleImageUpload(f, (url) => setDealImageUrl(url));
+                          }}
+                        />
+                      </label>
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="w-full rounded-xl bg-gold hover:bg-amber-300 py-3 text-xs font-extrabold text-zinc-950"
+                    >
+                      Publish Combo Deal
+                    </button>
+                  </form>
+                </div>
+              )}
+
+              {dealsSubTab === "existing" && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {allDealsProducts.map((d) => (
+                    <div
+                      key={d.id}
+                      className="glass-panel rounded-3xl p-4 flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
+                            {d.deal_badge || "DEAL"}
+                          </span>
+                          <span className="font-bold text-sm text-goldSoft">
+                            {formatRs(d.base_price)}
+                          </span>
+                        </div>
+                        <div className="font-bold text-sm text-white">{d.name}</div>
+                        <div className="text-xs text-slate-400">{d.description}</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await supabase
+                            .from("products")
+                            .update({ is_deal: false })
+                            .eq("id", d.id);
+                          loadAll();
+                        }}
+                        className="rounded-xl bg-red-500/15 hover:bg-red-500/25 py-2 text-xs font-bold text-red-300"
+                      >
+                        Remove from All Deals
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 4. TODAY'S LIVE DEALS */}
+          {tab === "live_deals" && (
+            <div className="glass-panel rounded-3xl p-6 space-y-5 max-w-3xl">
+              <div>
+                <h1 className="font-display text-2xl font-extrabold flex items-center gap-2">
+                  <Flame className="h-6 w-6 text-amber-400" />
+                  Today&apos;s Live Deals Scheduler
+                </h1>
+                <p className="text-xs text-slate-400 mt-1">
+                  Yahan se select ki hui deals sirf sticky Live Deals button aur drawer mein limited time ke liye chalengi.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-3">
                 <select
                   value={liveDealProductId}
                   onChange={(e) => setLiveDealProductId(e.target.value)}
-                  className="rounded-xl bg-zinc-900 border border-white/15 px-3.5 py-2.5 text-sm"
+                  className="flex-1 min-w-[220px] rounded-xl bg-zinc-900 border border-white/15 px-3.5 py-2.5 text-xs"
                 >
-                  <option value="">Select Deal / Dish for Live Deal...</option>
+                  <option value="">Select Deal or Dish...</option>
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name} ({formatRs(p.base_price)})
                     </option>
                   ))}
                 </select>
-
                 <select
                   value={liveDealDays}
                   onChange={(e) => setLiveDealDays(Number(e.target.value))}
-                  className="rounded-xl bg-zinc-900 border border-white/15 px-3.5 py-2.5 text-sm"
+                  className="rounded-xl bg-zinc-900 border border-white/15 px-3.5 py-2.5 text-xs"
                 >
                   <option value={1}>1 Day (Today Only)</option>
                   <option value={2}>2 Days</option>
                   <option value={3}>3 Days</option>
                   <option value={7}>7 Days (1 Week)</option>
                 </select>
-
                 <button
                   type="button"
                   onClick={handleActivateLiveDeal}
-                  disabled={!liveDealProductId}
-                  className="rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 px-4 py-2.5 text-xs font-extrabold text-zinc-950"
+                  className="rounded-xl bg-gold hover:bg-amber-300 px-5 py-2.5 text-xs font-extrabold text-zinc-950"
                 >
-                  Activate in Live Deals
+                  Activate Live Deal
                 </button>
               </div>
 
-              {activeLiveDeals.length > 0 && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-                  {activeLiveDeals.map((ld) => {
-                    const p = products.find((x) => x.id === ld.product_id);
-                    const expired = new Date(ld.expires_at).getTime() <= Date.now();
-                    return (
-                      <div
-                        key={ld.product_id}
-                        className="rounded-2xl bg-black/35 border border-white/10 p-3 flex items-center justify-between gap-3"
-                      >
-                        <div>
-                          <div className="font-bold text-sm">{p?.name || "Dish"}</div>
-                          <div className="text-[11px] text-emerald-300 flex items-center gap-1">
-                            <Clock className="h-3 w-3" />
-                            {expired
-                              ? "Expired"
-                              : `${ld.duration_days} Day(s) • Ends ${new Date(
-                                  ld.expires_at
-                                ).toLocaleDateString()}`}
-                          </div>
+              <div className="space-y-2.5">
+                {activeLiveDeals.map((ld) => {
+                  const prod = products.find((p) => p.id === ld.product_id);
+                  const expired = new Date(ld.expires_at).getTime() < Date.now();
+                  return (
+                    <div
+                      key={ld.product_id}
+                      className="rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-3 flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div>
+                        <div className="font-bold text-white">
+                          {prod?.name || "Removed Product"}
                         </div>
-                        <button
-                          onClick={() => handleRemoveLiveDeal(ld.product_id)}
-                          className="rounded-full bg-red-500/20 px-3 py-1 text-xs font-bold text-red-300"
-                        >
-                          Remove
-                        </button>
+                        <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
+                          <Clock className="h-3 w-3" />
+                          {ld.duration_days}d • Expires{" "}
+                          {new Date(ld.expires_at).toLocaleDateString()}
+                          {expired && (
+                            <span className="text-red-300 font-bold">(Expired)</span>
+                          )}
+                        </div>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            <form onSubmit={handleAddCategory} className="glass-panel rounded-3xl p-5 flex gap-3">
-              <input
-                value={newCatName}
-                onChange={(e) => setNewCatName(e.target.value)}
-                placeholder="New Category Name (e.g. Combo Deals, Mutton Karahi)"
-                className="flex-1 rounded-xl bg-white/10 border border-white/15 px-4 py-2.5 text-sm"
-              />
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gold px-5 py-2.5 text-xs font-extrabold text-zinc-950"
-              >
-                <Plus className="h-4 w-4" />
-                Add Category
-              </button>
-            </form>
-
-            <form onSubmit={handleAddProduct} className="glass-panel rounded-3xl p-6 space-y-4">
-              <h2 className="font-display text-xl font-bold">Add New Dish or Overall Combo Deal</h2>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <input
-                  required
-                  value={prodForm.name}
-                  onChange={(e) => setProdForm({ ...prodForm, name: e.target.value })}
-                  placeholder="Dish or Deal Package Name"
-                  className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-                />
-                <input
-                  type="number"
-                  required
-                  value={prodForm.base_price}
-                  onChange={(e) =>
-                    setProdForm({ ...prodForm, base_price: Number(e.target.value) })
-                  }
-                  placeholder="Base Price (Rs)"
-                  className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-                />
-                <select
-                  value={prodForm.category_id}
-                  onChange={(e) => setProdForm({ ...prodForm, category_id: e.target.value })}
-                  className="rounded-xl bg-zinc-900 border border-white/15 px-3.5 py-2.5 text-sm"
-                >
-                  <option value="">Select Category</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveLiveDeal(ld.product_id)}
+                        className="rounded-lg bg-red-500/20 px-3 py-1.5 font-bold text-red-300"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  );
+                })}
+                {activeLiveDeals.length === 0 && (
+                  <p className="text-xs text-slate-400 py-4 text-center">
+                    Abhi koi Today&apos;s Live Deal active nahi hai.
+                  </p>
+                )}
               </div>
-              <textarea
-                value={prodForm.description}
-                onChange={(e) => setProdForm({ ...prodForm, description: e.target.value })}
-                placeholder="Description (e.g. 1kg Karahi + 4 Naan + 1.5L Drink)"
-                className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-              />
-              <div className="flex flex-wrap items-center gap-3">
+            </div>
+          )}
+
+          {/* 5. HERO, VIDEO & BRAND */}
+          {tab === "media" && (
+            <div className="glass-panel rounded-3xl p-6 space-y-5 max-w-3xl">
+              <div className="flex items-center justify-between">
+                <h1 className="font-display text-2xl font-extrabold">
+                  Hero, Video &amp; Brand CMS
+                </h1>
+                <button
+                  type="button"
+                  onClick={() => saveCmsSettings()}
+                  className="inline-flex items-center gap-2 rounded-xl bg-gold hover:bg-amber-300 px-5 py-2.5 text-xs font-extrabold text-zinc-950"
+                >
+                  <Save className="h-4 w-4" />
+                  Save Changes
+                </button>
+              </div>
+
+              <label className="flex items-center justify-between rounded-2xl bg-white/[0.04] border border-white/10 p-4 cursor-pointer">
+                <div>
+                  <div className="text-sm font-bold">Kitchen Store Status</div>
+                  <div className="text-xs text-slate-400">
+                    Off karne par naye orders band ho jayenge.
+                  </div>
+                </div>
                 <input
-                  value={prodForm.image_url}
-                  onChange={(e) => setProdForm({ ...prodForm, image_url: e.target.value })}
-                  placeholder="Dish Image URL"
-                  className="flex-1 rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
+                  type="checkbox"
+                  checked={settings.is_store_open}
+                  onChange={(e) =>
+                    setSettings({ ...settings, is_store_open: e.target.checked })
+                  }
+                  className="h-5 w-5"
                 />
-                <label className="inline-flex items-center gap-2 rounded-xl bg-white/15 px-4 py-2.5 text-xs font-bold cursor-pointer">
-                  <Upload className="h-4 w-4" />
-                  Upload Photo
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <input
+                  value={settings.hotel_name}
+                  onChange={(e) =>
+                    setSettings({ ...settings, hotel_name: e.target.value })
+                  }
+                  placeholder="Hotel Name"
+                  className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                />
+                <input
+                  value={settings.location_label}
+                  onChange={(e) =>
+                    setSettings({ ...settings, location_label: e.target.value })
+                  }
+                  placeholder="Location Label"
+                  className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                />
+              </div>
+
+              <input
+                value={settings.sections.hero.title}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    sections: {
+                      ...settings.sections,
+                      hero: { ...settings.sections.hero, title: e.target.value },
+                    },
+                  })
+                }
+                placeholder="Hero Headline"
+                className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+              />
+
+              <textarea
+                rows={2}
+                value={settings.sections.hero.subtitle}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    sections: {
+                      ...settings.sections,
+                      hero: { ...settings.sections.hero, subtitle: e.target.value },
+                    },
+                  })
+                }
+                placeholder="Hero Subtitle"
+                className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+              />
+
+              <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-goldSoft">
+                    Hero Background Mode
+                  </span>
+                  <select
+                    value={settings.sections.hero.media_mode}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        sections: {
+                          ...settings.sections,
+                          hero: {
+                            ...settings.sections.hero,
+                            media_mode: e.target.value as "carousel" | "video",
+                          },
+                        },
+                      })
+                    }
+                    className="rounded-lg bg-zinc-900 border border-white/15 px-3 py-1.5 text-xs"
+                  >
+                    <option value="carousel">Image Carousel</option>
+                    <option value="video">Background Video</option>
+                  </select>
+                </div>
+
+                <label className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2.5 text-xs font-bold cursor-pointer">
+                  <Video className="h-4 w-4 text-goldSoft" />
+                  {uploadingVideo ? "Uploading Video..." : "Upload Hero Video (MP4)"}
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="video/*"
                     className="hidden"
                     onChange={(e) => {
                       const f = e.target.files?.[0];
-                      if (f) handleImageUpload(f, (url) => setProdForm({ ...prodForm, image_url: url }));
+                      if (f) handleHeroVideoUpload(f);
                     }}
                   />
                 </label>
-              </div>
 
-              <div className="flex flex-wrap gap-4 text-xs">
-                <label className="inline-flex items-center gap-2">
+                <div className="flex gap-2">
                   <input
-                    type="checkbox"
-                    checked={prodForm.is_deal}
-                    onChange={(e) => setProdForm({ ...prodForm, is_deal: e.target.checked })}
+                    value={newHeroImgUrl}
+                    onChange={(e) => setNewHeroImgUrl(e.target.value)}
+                    placeholder="Add Carousel Image URL"
+                    className="flex-1 rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
                   />
-                  Show in All Deals Section (Overall Combo Deal)
-                </label>
-                <label className="inline-flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={prodForm.is_special}
-                    onChange={(e) => setProdForm({ ...prodForm, is_special: e.target.checked })}
-                  />
-                  Chef&apos;s Signature Cut
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setEnableVariations((v) => !v)}
-                  className={`rounded-full px-3 py-1 font-bold ${
-                    enableVariations ? "bg-gold text-zinc-950" : "bg-white/10"
-                  }`}
-                >
-                  Variations: {enableVariations ? "ON" : "OFF"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEnableAddons((v) => !v)}
-                  className={`rounded-full px-3 py-1 font-bold ${
-                    enableAddons ? "bg-gold text-zinc-950" : "bg-white/10"
-                  }`}
-                >
-                  Add-ons: {enableAddons ? "ON" : "OFF"}
-                </button>
-              </div>
-
-              {enableVariations && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {variationsList.map((v, idx) => (
-                    <div key={idx} className="flex gap-2">
-                      <input
-                        value={v.label}
-                        onChange={(e) => {
-                          const next = [...variationsList];
-                          next[idx].label = e.target.value;
-                          setVariationsList(next);
-                        }}
-                        className="flex-1 rounded-xl bg-white/10 px-3 py-1.5 text-xs"
-                      />
-                      <input
-                        type="number"
-                        value={v.price}
-                        onChange={(e) => {
-                          const next = [...variationsList];
-                          next[idx].price = Number(e.target.value);
-                          setVariationsList(next);
-                        }}
-                        className="w-24 rounded-xl bg-white/10 px-3 py-1.5 text-xs"
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {enableAddons && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {addonsList.map((a, idx) => (
-                    <div key={idx} className="flex gap-2">
-                      <input
-                        value={a.label}
-                        onChange={(e) => {
-                          const next = [...addonsList];
-                          next[idx].label = e.target.value;
-                          setAddonsList(next);
-                        }}
-                        className="flex-1 rounded-xl bg-white/10 px-3 py-1.5 text-xs"
-                      />
-                      <input
-                        type="number"
-                        value={a.price}
-                        onChange={(e) => {
-                          const next = [...addonsList];
-                          next[idx].price = Number(e.target.value);
-                          setAddonsList(next);
-                        }}
-                        className="w-24 rounded-xl bg-white/10 px-3 py-1.5 text-xs"
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                className="rounded-full bg-gold hover:bg-amber-300 px-6 py-2.5 text-xs font-extrabold text-zinc-950"
-              >
-                Add to Menu / All Deals
-              </button>
-            </form>
-
-            <div className="glass-panel rounded-3xl p-6 space-y-3">
-              <h3 className="font-display text-lg font-bold">Existing Dishes &amp; Deals ({products.length})</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {products.map((p) => (
-                  <div
-                    key={p.id}
-                    className="rounded-2xl bg-white/[0.05] border border-white/10 p-3.5 flex items-center justify-between gap-3"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!newHeroImgUrl.trim()) return;
+                      setSettings({
+                        ...settings,
+                        sections: {
+                          ...settings.sections,
+                          hero: {
+                            ...settings.sections.hero,
+                            images: [
+                              ...settings.sections.hero.images,
+                              newHeroImgUrl.trim(),
+                            ],
+                          },
+                        },
+                      });
+                      setNewHeroImgUrl("");
+                    }}
+                    className="rounded-xl bg-gold px-4 py-2 text-xs font-extrabold text-zinc-950"
                   >
-                    <div className="min-w-0">
-                      <div className="font-bold text-sm truncate">
-                        {p.name}{" "}
-                        {p.is_deal && (
-                          <span className="ml-1.5 text-[10px] text-goldSoft uppercase">
-                            [All Deals]
-                          </span>
-                        )}
+                    Add
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                <input
+                  value={navCfg.menu_label || "Menu"}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      sections: {
+                        ...settings.sections,
+                        navbar: { ...navCfg, menu_label: e.target.value },
+                      },
+                    })
+                  }
+                  placeholder="Nav: Menu"
+                  className="rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                />
+                <input
+                  value={navCfg.deals_label || "Deals"}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      sections: {
+                        ...settings.sections,
+                        navbar: { ...navCfg, deals_label: e.target.value },
+                      },
+                    })
+                  }
+                  placeholder="Nav: Deals"
+                  className="rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                />
+                <input
+                  value={navCfg.track_label || "Track"}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      sections: {
+                        ...settings.sections,
+                        navbar: { ...navCfg, track_label: e.target.value },
+                      },
+                    })
+                  }
+                  placeholder="Nav: Track"
+                  className="rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* 6. SLA & DELIVERY RULES */}
+          {tab === "sla" && (
+            <div className="glass-panel rounded-3xl p-6 space-y-5 max-w-2xl">
+              <div className="flex items-center justify-between">
+                <h1 className="font-display text-2xl font-extrabold">
+                  35-Min SLA &amp; Delivery Rules
+                </h1>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await saveSlaSettings();
+                    await saveCmsSettings();
+                  }}
+                  className="inline-flex items-center gap-2 rounded-xl bg-gold px-5 py-2.5 text-xs font-extrabold text-zinc-950"
+                >
+                  <Save className="h-4 w-4" />
+                  Save Rules
+                </button>
+              </div>
+
+              <label className="flex items-center justify-between rounded-2xl bg-white/[0.04] border border-white/10 p-4 cursor-pointer">
+                <span className="text-sm font-bold">On-Time Guarantee Enabled</span>
+                <input
+                  type="checkbox"
+                  checked={sla.guarantee_enabled}
+                  onChange={(e) =>
+                    setSla({ ...sla, guarantee_enabled: e.target.checked })
+                  }
+                  className="h-5 w-5"
+                />
+              </label>
+
+              <input
+                value={sla.off_banner_message}
+                onChange={(e) =>
+                  setSla({ ...sla, off_banner_message: e.target.value })
+                }
+                placeholder="Banner message when SLA is OFF"
+                className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+              />
+
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label className="text-slate-400">Promised Minutes</label>
+                  <input
+                    type="number"
+                    value={sla.promised_minutes}
+                    onChange={(e) =>
+                      setSla({ ...sla, promised_minutes: Number(e.target.value) })
+                    }
+                    className="mt-1 w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400">Max Radius (km)</label>
+                  <input
+                    type="number"
+                    value={sla.max_radius_km}
+                    onChange={(e) =>
+                      setSla({ ...sla, max_radius_km: Number(e.target.value) })
+                    }
+                    className="mt-1 w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400">Delivery Base Fee</label>
+                  <input
+                    type="number"
+                    value={settings.delivery_base_fee}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        delivery_base_fee: Number(e.target.value),
+                      })
+                    }
+                    className="mt-1 w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400">Free Delivery Above</label>
+                  <input
+                    type="number"
+                    value={settings.free_delivery_above}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        free_delivery_above: Number(e.target.value),
+                      })
+                    }
+                    className="mt-1 w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 7. LOCATION, MAP & FOOTER */}
+          {tab === "footer" && (
+            <div className="glass-panel rounded-3xl p-6 space-y-4 max-w-2xl">
+              <div className="flex items-center justify-between">
+                <h1 className="font-display text-2xl font-extrabold">
+                  Location, Map &amp; Footer
+                </h1>
+                <button
+                  type="button"
+                  onClick={() => saveCmsSettings()}
+                  className="inline-flex items-center gap-2 rounded-xl bg-gold px-5 py-2.5 text-xs font-extrabold text-zinc-950"
+                >
+                  <Save className="h-4 w-4" />
+                  Save Footer
+                </button>
+              </div>
+
+              <input
+                value={settings.phone_number}
+                onChange={(e) =>
+                  setSettings({ ...settings, phone_number: e.target.value })
+                }
+                placeholder="Phone Number"
+                className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+              />
+              <input
+                value={footerCfg.whatsapp_number || ""}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    sections: {
+                      ...settings.sections,
+                      footer: { ...footerCfg, whatsapp_number: e.target.value },
+                    },
+                  })
+                }
+                placeholder="WhatsApp Number"
+                className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+              />
+              <input
+                value={footerCfg.map_link || ""}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    sections: {
+                      ...settings.sections,
+                      footer: { ...footerCfg, map_link: e.target.value },
+                    },
+                  })
+                }
+                placeholder="Google Maps Link"
+                className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+              />
+              <input
+                value={footerCfg.hours_label || ""}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    sections: {
+                      ...settings.sections,
+                      footer: { ...footerCfg, hours_label: e.target.value },
+                    },
+                  })
+                }
+                placeholder="Opening Hours (e.g. 12:00 PM - 2:00 AM)"
+                className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+              />
+            </div>
+          )}
+
+          {/* 8. RIDERS & STAFF */}
+          {tab === "riders" && (
+            <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6 items-start">
+              <form
+                onSubmit={handleAddRider}
+                className="glass-panel rounded-3xl p-5 space-y-3.5"
+              >
+                <h2 className="font-display text-lg font-bold">Add Delivery Rider</h2>
+                <input
+                  required
+                  value={riderForm.name}
+                  onChange={(e) => setRiderForm({ ...riderForm, name: e.target.value })}
+                  placeholder="Rider Name"
+                  className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                />
+                <input
+                  required
+                  value={riderForm.phone}
+                  onChange={(e) => setRiderForm({ ...riderForm, phone: e.target.value })}
+                  placeholder="Phone Number"
+                  className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                />
+                <input
+                  required
+                  value={riderForm.pin_code}
+                  onChange={(e) =>
+                    setRiderForm({ ...riderForm, pin_code: e.target.value })
+                  }
+                  placeholder="4-Digit Rider PIN"
+                  className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                />
+                <button
+                  type="submit"
+                  className="w-full rounded-xl bg-gold py-2.5 text-xs font-extrabold text-zinc-950"
+                >
+                  Save Rider
+                </button>
+              </form>
+
+              <div className="glass-panel rounded-3xl p-5 space-y-3">
+                <h2 className="font-display text-lg font-bold">
+                  Active Riders ({riders.length})
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {riders.map((r) => (
+                    <div
+                      key={r.id}
+                      className="rounded-2xl bg-white/[0.04] border border-white/10 p-3.5 flex items-center justify-between text-xs"
+                    >
+                      <div>
+                        <div className="font-bold text-white">{r.name}</div>
+                        <div className="text-slate-400">
+                          {r.phone} • PIN: {r.pin_code}
+                        </div>
                       </div>
-                      <div className="text-xs text-goldSoft">{formatRs(p.base_price)}</div>
-                    </div>
-                    <div className="flex items-center gap-2">
                       <button
+                        type="button"
                         onClick={async () => {
-                          await supabase
-                            .from("products")
-                            .update({ is_available: !p.is_available })
-                            .eq("id", p.id);
+                          await supabase.from("riders").delete().eq("id", r.id);
                           loadAll();
                         }}
-                        className={`rounded-full px-3 py-1 text-[11px] font-bold ${
-                          p.is_available
-                            ? "bg-emerald-500/20 text-emerald-300"
-                            : "bg-zinc-700 text-zinc-300"
-                        }`}
-                      >
-                        {p.is_available ? "Available" : "Off"}
-                      </button>
-                      <button
-                        onClick={async () => {
-                          await supabase.from("products").delete().eq("id", p.id);
-                          loadAll();
-                        }}
-                        className="p-1.5 rounded-full bg-red-500/20 text-red-300"
+                        className="p-1.5 rounded-lg bg-red-500/15 text-red-300"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {tab === "sla" && (
-          <div className="glass-panel rounded-3xl p-6 space-y-5">
-            <div className="flex items-center justify-between flex-wrap gap-3">
-              <h2 className="font-display text-xl font-bold">On-Time Guarantee SLA Control</h2>
-              <button
-                onClick={() => setSla({ ...sla, guarantee_enabled: !sla.guarantee_enabled })}
-                className={`rounded-full px-5 py-2 text-xs font-extrabold ${
-                  sla.guarantee_enabled
-                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
-                    : "bg-amber-500/20 text-amber-300 border border-amber-400/40"
-                }`}
-              >
-                {sla.guarantee_enabled ? "GUARANTEE ACTIVE" : "GUARANTEE PAUSED (OFF)"}
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-slate-300">
-                Custom Message When Guarantee is OFF (Peak Rush / Weather Notice)
-              </label>
-              <input
-                value={sla.off_banner_message}
-                onChange={(e) => setSla({ ...sla, off_banner_message: e.target.value })}
-                placeholder="e.g. Peak Rush Hours: Delivery may take 45-55 mins"
-                className="w-full rounded-xl bg-white/10 border border-white/15 px-4 py-2.5 text-sm"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="text-xs text-slate-400">Promised Minutes</label>
-                <input
-                  type="number"
-                  value={sla.promised_minutes}
-                  onChange={(e) =>
-                    setSla({ ...sla, promised_minutes: Number(e.target.value) })
-                  }
-                  className="mt-1 w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-xs text-slate-400">Max Radius (km)</label>
-                <input
-                  type="number"
-                  value={sla.max_radius_km}
-                  onChange={(e) => setSla({ ...sla, max_radius_km: Number(e.target.value) })}
-                  className="mt-1 w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-xs text-slate-400">Max Order Cap (Rs.)</label>
-                <input
-                  type="number"
-                  value={sla.max_order_cap}
-                  onChange={(e) => setSla({ ...sla, max_order_cap: Number(e.target.value) })}
-                  className="mt-1 w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-                />
-              </div>
-            </div>
-
-            <button
-              onClick={saveSlaSettings}
-              className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-6 py-3 text-xs font-extrabold text-zinc-950"
-            >
-              <Save className="h-4 w-4" />
-              Save SLA Rules
-            </button>
-          </div>
-        )}
-
-        {tab === "riders" && (
-          <div className="space-y-6">
-            <form onSubmit={handleAddRider} className="glass-panel rounded-3xl p-6 grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <input
-                required
-                value={riderForm.name}
-                onChange={(e) => setRiderForm({ ...riderForm, name: e.target.value })}
-                placeholder="Rider Name"
-                className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-              />
-              <input
-                required
-                value={riderForm.phone}
-                onChange={(e) => setRiderForm({ ...riderForm, phone: e.target.value })}
-                placeholder="Phone"
-                className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-              />
-              <input
-                required
-                value={riderForm.pin_code}
-                onChange={(e) => setRiderForm({ ...riderForm, pin_code: e.target.value })}
-                placeholder="4-Digit PIN"
-                className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-              />
-              <button
-                type="submit"
-                className="rounded-xl bg-gold hover:bg-amber-300 text-xs font-extrabold text-zinc-950 py-2.5"
-              >
-                Add Rider
-              </button>
-            </form>
-
-            <div className="glass-panel rounded-3xl p-6 space-y-3">
-              {riders.map((r) => (
-                <div
-                  key={r.id}
-                  className="rounded-2xl bg-white/[0.05] border border-white/10 p-4 flex flex-wrap items-center justify-between gap-3"
-                >
-                  <div>
-                    <div className="font-bold text-sm">{r.name}</div>
-                    <div className="text-xs text-slate-400">{r.phone}</div>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={async () => {
-                        await supabase
-                          .from("riders")
-                          .update({ active_session_token: null })
-                          .eq("id", r.id);
-                        showToast(`Session reset for ${r.name}`);
-                      }}
-                      className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold"
-                    >
-                      Reset Login
-                    </button>
-                    <button
-                      onClick={async () => {
-                        await supabase
-                          .from("riders")
-                          .update({ is_active: !r.is_active })
-                          .eq("id", r.id);
-                        loadAll();
-                      }}
-                      className={`rounded-full px-3 py-1.5 text-xs font-bold ${
-                        r.is_active ? "bg-emerald-500/20 text-emerald-300" : "bg-zinc-700"
-                      }`}
-                    >
-                      {r.is_active ? "Active" : "Disabled"}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {tab === "reports" && (
-          <div className="glass-panel rounded-3xl p-6 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h2 className="font-display text-xl font-bold flex items-center gap-2">
-                  <Calendar className="h-5 w-5 text-goldSoft" />
-                  Day-Wise Billing &amp; Z-Report
-                </h2>
-                <p className="text-xs text-slate-400">
-                  Har din ka hisaab 0 se start hota hai — date select karke daily report dekhein.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  onClick={() => setSelectedDate(todayIsoDate())}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                    selectedDate === todayIsoDate() ? "bg-gold text-zinc-950" : "bg-white/10"
-                  }`}
-                >
-                  Today
-                </button>
-                <button
-                  onClick={() => setSelectedDate("")}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                    selectedDate === "" ? "bg-gold text-zinc-950" : "bg-white/10"
-                  }`}
-                >
-                  All Dates
-                </button>
-                <input
-                  type="date"
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  className="rounded-xl bg-white/10 border border-white/15 px-3 py-1.5 text-xs text-white"
-                />
-                <button
-                  onClick={exportCsv}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-4 py-1.5 text-xs font-bold text-emerald-300"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Export CSV
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="rounded-2xl bg-white/[0.05] border border-white/10 p-4">
-                <div className="text-xs text-slate-400">Day Net Collected Sales</div>
-                <div className="text-2xl font-extrabold text-goldSoft mt-1">
-                  {formatRs(reportMetrics.sales)}
-                </div>
-              </div>
-              <div className="rounded-2xl bg-white/[0.05] border border-white/10 p-4">
-                <div className="text-xs text-slate-400">Delivered Orders</div>
-                <div className="text-2xl font-extrabold text-emerald-400 mt-1">
-                  {reportMetrics.delivered}
-                </div>
-              </div>
-              <div className="rounded-2xl bg-white/[0.05] border border-white/10 p-4">
-                <div className="text-xs text-slate-400">Late-Free Orders</div>
-                <div className="text-2xl font-extrabold text-amber-300 mt-1">
-                  {reportMetrics.lateFree}
+                  ))}
                 </div>
               </div>
             </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="text-slate-400 border-b border-white/10">
-                  <tr>
-                    <th className="py-2.5 pr-4">Order #</th>
-                    <th className="py-2.5 pr-4">Time</th>
-                    <th className="py-2.5 pr-4">Customer</th>
-                    <th className="py-2.5 pr-4">Type</th>
-                    <th className="py-2.5 pr-4">Status</th>
-                    <th className="py-2.5 text-right">Amount</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {dayOrders.map((o) => {
-                    const inv = Array.isArray(o.invoices) ? o.invoices[0] : o.invoices;
-                    return (
-                      <tr key={o.id}>
-                        <td className="py-2.5 pr-4 font-bold">#{o.order_number}</td>
-                        <td className="py-2.5 pr-4 text-slate-400">
-                          {new Date(o.ordered_at).toLocaleTimeString()}
-                        </td>
-                        <td className="py-2.5 pr-4">{o.customer_name}</td>
-                        <td className="py-2.5 pr-4 uppercase">{o.order_type}</td>
-                        <td className="py-2.5 pr-4 capitalize">{o.status.replace(/_/g, " ")}</td>
-                        <td className="py-2.5 text-right font-bold text-goldSoft">
-                          {formatRs(inv?.grand_total || 0)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+          )}
+        </main>
       </div>
     </div>
   );
