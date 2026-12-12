@@ -607,16 +607,45 @@ $$;
 -- ============================================================================
 -- RPC 4: RIDER REACHED GATE (Freezes SLA Timer)
 -- ============================================================================
-CREATE OR REPLACE FUNCTION public.rider_reached_gate(p_order_id UUID, p_rider_id UUID, p_pin TEXT)
+CREATE OR REPLACE FUNCTION public.rider_reached_gate(
+  p_order_id UUID,
+  p_rider_id UUID,
+  p_pin TEXT,
+  p_rider_lat DOUBLE PRECISION DEFAULT NULL,
+  p_rider_lng DOUBLE PRECISION DEFAULT NULL
+)
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 AS $$
 DECLARE
   v_valid BOOLEAN;
+  v_order RECORD;
+  v_dist_km DOUBLE PRECISION;
 BEGIN
   SELECT EXISTS(SELECT 1 FROM public.riders WHERE id = p_rider_id AND pin_code = p_pin AND is_active = true) INTO v_valid;
   IF NOT v_valid THEN RAISE EXCEPTION 'Unauthorized'; END IF;
+
+  IF p_rider_lat IS NULL OR p_rider_lng IS NULL THEN
+    RAISE EXCEPTION 'Rider GPS location is required to mark Reached Gate.';
+  END IF;
+
+  SELECT delivery_lat, delivery_lng INTO v_order
+  FROM public.orders
+  WHERE id = p_order_id AND rider_id = p_rider_id;
+
+  IF v_order.delivery_lat IS NOT NULL AND v_order.delivery_lng IS NOT NULL THEN
+    v_dist_km := 6371.0 * acos(
+      LEAST(1.0, GREATEST(-1.0,
+        cos(radians(p_rider_lat)) * cos(radians(v_order.delivery_lat)) *
+        cos(radians(v_order.delivery_lng) - radians(p_rider_lng)) +
+        sin(radians(p_rider_lat)) * sin(radians(v_order.delivery_lat))
+      ))
+    );
+    IF v_dist_km > 0.25 THEN
+      RAISE EXCEPTION 'Rider is %.2f km away from customer location (must be within 250m).', v_dist_km;
+    END IF;
+  END IF;
 
   UPDATE public.orders
   SET status = 'arrived',
@@ -624,7 +653,12 @@ BEGIN
   WHERE id = p_order_id AND rider_id = p_rider_id AND status = 'out_for_delivery';
 
   INSERT INTO public.order_logs (order_id, actor, action, details)
-  VALUES (p_order_id, 'rider:' || p_rider_id::text, 'arrived_at_gate', 'SLA timer frozen at doorstep');
+  VALUES (
+    p_order_id,
+    'rider:' || p_rider_id::text,
+    'arrived_at_gate',
+    'SLA timer frozen at doorstep (Rider GPS: ' || p_rider_lat::text || ',' || p_rider_lng::text || ')'
+  );
 
   RETURN jsonb_build_object('success', true, 'arrived_at', NOW());
 END;

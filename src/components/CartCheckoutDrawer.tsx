@@ -47,8 +47,11 @@ export default function CartCheckoutDrawer({
   const [notes, setNotes] = useState("");
   const [lat, setLat] = useState<number | null>(null);
   const [lng, setLng] = useState<number | null>(null);
+  const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
+  const [mapLinkInput, setMapLinkInput] = useState("");
   const [showGpsPrompt, setShowGpsPrompt] = useState(false);
   const [gpsStatus, setGpsStatus] = useState<string>("");
+  const [locating, setLocating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -68,26 +71,63 @@ export default function CartCheckoutDrawer({
   const taxAmount = Math.round((subtotal * settings.gst_percent) / 100);
   const grandTotal = subtotal + deliveryFee + taxAmount;
 
+  const parseGoogleMapsUrl = (url: string) => {
+    setMapLinkInput(url);
+    const atMatch = url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+    const qMatch = url.match(/[?&](?:q|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/);
+    const match = atMatch || qMatch;
+    if (match) {
+      const parsedLat = parseFloat(match[1]);
+      const parsedLng = parseFloat(match[2]);
+      setLat(parsedLat);
+      setLng(parsedLng);
+      setGpsAccuracy(15);
+      setGpsStatus("Pin extracted from Google Maps link!");
+    }
+  };
+
   const requestNativeGps = () => {
-    setGpsStatus("Locating your exact pin...");
+    setShowGpsPrompt(false);
     if (!navigator.geolocation) {
-      setGpsStatus("GPS not supported on this browser.");
-      setShowGpsPrompt(false);
+      setGpsStatus("GPS not supported on this browser. Paste a Google Maps link below.");
       return;
     }
-    navigator.geolocation.getCurrentPosition(
+    setLocating(true);
+    setGpsStatus("Refining exact GPS signal (please wait 3-5 seconds)...");
+    let bestAcc = Infinity;
+    let watchId: number | null = null;
+
+    const finish = () => {
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      setLocating(false);
+    };
+
+    watchId = navigator.geolocation.watchPosition(
       (pos) => {
-        setLat(pos.coords.latitude);
-        setLng(pos.coords.longitude);
-        setGpsStatus("Exact GPS Location Locked!");
-        setShowGpsPrompt(false);
+        const acc = Math.round(pos.coords.accuracy);
+        if (acc < bestAcc) {
+          bestAcc = acc;
+          setLat(pos.coords.latitude);
+          setLng(pos.coords.longitude);
+          setGpsAccuracy(acc);
+          if (acc <= 150) {
+            setGpsStatus(`Exact GPS Locked (±${acc}m accuracy)`);
+            finish();
+          } else {
+            setGpsStatus(
+              `Approximate PC/Wi-Fi location (±${(acc / 1000).toFixed(1)} km). Check map preview below or paste Google Maps link for exact pin.`
+            );
+          }
+        }
       },
       () => {
-        setGpsStatus("Location permission skipped — please write full address.");
-        setShowGpsPrompt(false);
+        setGpsStatus("Location permission denied — please write full address or paste Google Maps link.");
+        finish();
       },
-      { enableHighAccuracy: true, timeout: 10000 }
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 }
     );
+
+    setTimeout(finish, 7000);
   };
 
   const handleCheckout = async (e: React.FormEvent) => {
@@ -316,11 +356,13 @@ export default function CartCheckoutDrawer({
                           />
                         </div>
 
-                        {/* Spacious 2-Step Custom GPS Pre-Permission Card */}
+                        {/* Spacious 2-Step Custom GPS Pre-Permission Card + Map Preview */}
                         <div
-                          className={`rounded-2xl p-4 border transition-all ${
-                            lat && lng
+                          className={`rounded-2xl p-4 border space-y-3 transition-all ${
+                            lat && lng && (gpsAccuracy ?? 9999) <= 200
                               ? "border-emerald-500/40 bg-emerald-500/10"
+                              : lat && lng
+                              ? "border-amber-500/40 bg-amber-500/10"
                               : "border-goldSoft/30 bg-gold/10"
                           }`}
                         >
@@ -333,17 +375,20 @@ export default function CartCheckoutDrawer({
                                   <Navigation className="h-4 w-4 text-goldSoft" />
                                 )}
                                 {lat && lng
-                                  ? "Live GPS Pin Attached!"
+                                  ? (gpsAccuracy ?? 9999) <= 200
+                                    ? "Exact GPS Pin Locked!"
+                                    : "Approximate Location Detected"
                                   : "Pin Live Location (Recommended)"}
                               </div>
                               <p className="text-xs text-zinc-300 mt-0.5">
                                 {lat && lng
-                                  ? `Coordinates locked (${lat.toFixed(4)}, ${lng.toFixed(4)})`
-                                  : "Rider ko ghar dhundne mein asani hogi"}
+                                  ? `Pin: ${lat.toFixed(5)}, ${lng.toFixed(5)}`
+                                  : "Use mobile GPS or paste Google Maps pin link"}
                               </p>
                             </div>
                             <button
                               type="button"
+                              disabled={locating}
                               onClick={() => setShowGpsPrompt(true)}
                               className={`shrink-0 rounded-xl px-4 py-2.5 text-xs font-bold transition-all ${
                                 lat && lng
@@ -351,12 +396,38 @@ export default function CartCheckoutDrawer({
                                   : "bg-ember hover:bg-emberHover text-white"
                               }`}
                             >
-                              {lat && lng ? "Update Pin" : "Share Location"}
+                              {locating
+                                ? "Locating..."
+                                : lat && lng
+                                ? "Refresh GPS"
+                                : "Share Location"}
                             </button>
                           </div>
+
                           {gpsStatus && (
-                            <p className="text-xs text-zinc-300 mt-2">{gpsStatus}</p>
+                            <p className="text-xs text-amber-200">{gpsStatus}</p>
                           )}
+
+                          {lat && lng && (
+                            <div className="overflow-hidden rounded-xl border border-white/15 bg-black/40">
+                              <iframe
+                                title="Selected Delivery Pin"
+                                width="100%"
+                                height="160"
+                                loading="lazy"
+                                src={`https://maps.google.com/maps?q=${lat},${lng}&z=16&output=embed`}
+                                className="border-0 w-full"
+                              />
+                            </div>
+                          )}
+
+                          <input
+                            type="text"
+                            value={mapLinkInput}
+                            onChange={(e) => parseGoogleMapsUrl(e.target.value)}
+                            placeholder="Or paste Google Maps link here (if on PC/laptop)"
+                            className="w-full rounded-xl bg-black/30 border border-white/15 px-3 py-2 text-xs text-white placeholder-zinc-400 focus:outline-none focus:border-goldSoft"
+                          />
                         </div>
                       </div>
                     )}

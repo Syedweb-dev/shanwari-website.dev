@@ -23,8 +23,25 @@ interface RiderSession {
   pin: string;
 }
 
+function calcDistanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371000;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLng / 2) *
+      Math.sin(dLng / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 export default function RiderPortalPage() {
   const [session, setSession] = useState<RiderSession | null>(null);
+  const [riderLat, setRiderLat] = useState<number | null>(null);
+  const [riderLng, setRiderLng] = useState<number | null>(null);
+  const [riderAcc, setRiderAcc] = useState<number | null>(null);
+  const [gpsError, setGpsError] = useState<string>("");
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
   const [loginError, setLoginError] = useState("");
@@ -55,11 +72,39 @@ export default function RiderPortalPage() {
     }
   };
 
+  const startRiderGps = () => {
+    if (!navigator.geolocation) {
+      setGpsError("GPS is not supported on this device/browser.");
+      return;
+    }
+    setGpsError("");
+    return navigator.geolocation.watchPosition(
+      (pos) => {
+        setRiderLat(pos.coords.latitude);
+        setRiderLng(pos.coords.longitude);
+        setRiderAcc(Math.round(pos.coords.accuracy));
+        setGpsError("");
+      },
+      (err) => {
+        setGpsError(
+          err.code === 1
+            ? "Location permission denied! Enable GPS in browser settings to mark Reached Gate."
+            : "Waiting for GPS signal..."
+        );
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+    );
+  };
+
   useEffect(() => {
     if (!session) return;
     loadAssignedOrders(session);
     const poll = setInterval(() => loadAssignedOrders(session), 8000);
-    return () => clearInterval(poll);
+    const watchId = startRiderGps();
+    return () => {
+      clearInterval(poll);
+      if (typeof watchId === "number") navigator.geolocation.clearWatch(watchId);
+    };
   }, [session]);
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -83,13 +128,34 @@ export default function RiderPortalPage() {
     setSession(newSession);
   };
 
-  const handleReachedGate = async (orderId: string) => {
+  const handleReachedGate = async (order: OrderRecord) => {
     if (!session) return;
     setActionMsg("");
+    if (riderLat === null || riderLng === null) {
+      setActionMsg("Please enable your Rider GPS first before marking Reached Gate.");
+      startRiderGps();
+      return;
+    }
+    if (order.delivery_lat && order.delivery_lng) {
+      const dist = calcDistanceMeters(
+        riderLat,
+        riderLng,
+        order.delivery_lat,
+        order.delivery_lng
+      );
+      if (dist > 250) {
+        setActionMsg(
+          `You are ${(dist / 1000).toFixed(2)} km away from customer gate. Reach within 250m first.`
+        );
+        return;
+      }
+    }
     const { error } = await supabase.rpc("rider_reached_gate", {
-      p_order_id: orderId,
+      p_order_id: order.id,
       p_rider_id: session.id,
       p_pin: session.pin,
+      p_rider_lat: riderLat,
+      p_rider_lng: riderLng,
     });
     if (error) setActionMsg(error.message);
     else loadAssignedOrders(session);
@@ -195,6 +261,33 @@ export default function RiderPortalPage() {
           </button>
         </div>
 
+        {/* Live Rider GPS Bar */}
+        <div
+          className={`rounded-2xl px-4 py-3 border flex flex-wrap items-center justify-between gap-2 text-xs ${
+            riderLat && riderLng
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+              : "border-amber-500/40 bg-amber-500/10 text-amber-200"
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            <Navigation className="h-4 w-4 shrink-0" />
+            <span>
+              {riderLat && riderLng
+                ? `Live Rider GPS Active (±${riderAcc ?? 0}m)`
+                : gpsError || "Rider GPS not active — allow location to unlock Reached Gate"}
+            </span>
+          </div>
+          {(!riderLat || !riderLng) && (
+            <button
+              type="button"
+              onClick={() => startRiderGps()}
+              className="rounded-lg bg-amber-500 text-black font-bold px-3 py-1.5 text-[11px]"
+            >
+              Enable Rider GPS
+            </button>
+          )}
+        </div>
+
         {actionMsg && (
           <div className="rounded-xl bg-red-500/15 border border-red-500/30 p-3 text-xs text-red-300">
             {actionMsg}
@@ -215,10 +308,28 @@ export default function RiderPortalPage() {
               const isExpanded = expandedId === order.id;
               const mapsUrl =
                 order.delivery_lat && order.delivery_lng
-                  ? `https://www.google.com/maps?q=${order.delivery_lat},${order.delivery_lng}`
+                  ? `https://www.google.com/maps/dir/?api=1&destination=${order.delivery_lat},${order.delivery_lng}`
                   : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
                       order.delivery_address
                     )}`;
+              const distanceMeters =
+                riderLat !== null &&
+                riderLng !== null &&
+                order.delivery_lat &&
+                order.delivery_lng
+                  ? Math.round(
+                      calcDistanceMeters(
+                        riderLat,
+                        riderLng,
+                        order.delivery_lat,
+                        order.delivery_lng
+                      )
+                    )
+                  : null;
+              const isWithinGate =
+                riderLat !== null &&
+                riderLng !== null &&
+                (distanceMeters === null || distanceMeters <= 250);
 
               return (
                 <div
@@ -244,6 +355,17 @@ export default function RiderPortalPage() {
                         <MapPin className="h-3.5 w-3.5 text-goldSoft shrink-0 mt-0.5" />
                         <span>{order.delivery_address}</span>
                       </p>
+                      {distanceMeters !== null && (
+                        <p
+                          className={`text-[11px] font-semibold mt-1 ${
+                            distanceMeters <= 250 ? "text-emerald-400" : "text-amber-300"
+                          }`}
+                        >
+                          {distanceMeters <= 250
+                            ? `At Customer Gate (${distanceMeters}m away)`
+                            : `Distance to Customer: ${(distanceMeters / 1000).toFixed(2)} km`}
+                        </p>
+                      )}
                     </div>
                     <div className="text-right shrink-0">
                       <div className="text-sm font-bold text-goldSoft">
@@ -316,12 +438,23 @@ export default function RiderPortalPage() {
                     </a>
                     <button
                       type="button"
-                      disabled={order.status === "arrived"}
-                      onClick={() => handleReachedGate(order.id)}
-                      className="rounded-xl bg-amber-600/80 hover:bg-amber-600 disabled:opacity-50 py-2.5 px-3 text-xs font-semibold text-white"
+                      disabled={order.status === "arrived" || !isWithinGate}
+                      onClick={() => handleReachedGate(order)}
+                      title={
+                        !riderLat
+                          ? "Enable Rider GPS first"
+                          : !isWithinGate
+                          ? "Reach within 250m of customer pin first"
+                          : ""
+                      }
+                      className="rounded-xl bg-amber-600/80 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed py-2.5 px-3 text-xs font-semibold text-white"
                     >
                       {order.status === "arrived"
                         ? "Timer Frozen"
+                        : !riderLat
+                        ? "GPS Required"
+                        : !isWithinGate && distanceMeters !== null
+                        ? `${(distanceMeters / 1000).toFixed(1)} km Away`
                         : "Reached Gate"}
                     </button>
                     <button
