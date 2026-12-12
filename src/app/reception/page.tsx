@@ -58,6 +58,8 @@ export default function ReceptionLiveDeskPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [activeTab, setActiveTab] = useState<string>("pending");
   const [selectedRiders, setSelectedRiders] = useState<Record<string, string>>({});
+  const [takeawayOtpInputs, setTakeawayOtpInputs] = useState<Record<string, string>>({});
+  const [takeawayOtpErrors, setTakeawayOtpErrors] = useState<Record<string, string>>({});
   const [soundEnabled, setSoundEnabled] = useState(false);
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
@@ -361,7 +363,7 @@ export default function ReceptionLiveDeskPage() {
           >
             <div className="flex items-center gap-2 text-xs font-bold text-goldSoft shrink-0">
               <QrCode className="h-4 w-4" />
-              <span>Takeaway / Dine-In Check-In:</span>
+              <span>Takeaway OTP / QR Check-In:</span>
             </div>
             <div className="relative flex-1">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -479,7 +481,7 @@ export default function ReceptionLiveDeskPage() {
                       #{o.order_number}
                     </span>
                     <div className="flex items-center gap-1.5">
-                      {(o.order_type === "takeaway" || o.order_type === "dine_in") && (
+                      {(o.order_type === "takeaway") && (
                         <span className="rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-300">
                           OTP: {pickupCode}
                         </span>
@@ -586,7 +588,56 @@ export default function ReceptionLiveDeskPage() {
                     </button>
                   )}
 
-                  {(o.status === "cooking" || o.status === "ready") && (
+                  {(o.status === "cooking" || o.status === "ready") && o.order_type === "takeaway" && (
+                    <div className="space-y-2 rounded-2xl bg-amber-500/10 border border-amber-400/30 p-3">
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                        Verify Customer 5-Digit OTP / QR before Payment
+                      </label>
+                      <input
+                        value={takeawayOtpInputs[o.id] || ""}
+                        onChange={(e) => {
+                          setTakeawayOtpInputs({ ...takeawayOtpInputs, [o.id]: e.target.value });
+                          setTakeawayOtpErrors({ ...takeawayOtpErrors, [o.id]: "" });
+                        }}
+                        placeholder="Enter 5-digit OTP or scan QR..."
+                        className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 font-mono text-xs text-white placeholder:text-slate-400"
+                      />
+                      {takeawayOtpErrors[o.id] && (
+                        <p className="text-[11px] font-semibold text-red-300">
+                          {takeawayOtpErrors[o.id]}
+                        </p>
+                      )}
+                      <button
+                        onClick={async () => {
+                          const entered = (takeawayOtpInputs[o.id] || "").trim().toLowerCase();
+                          const expected = pickupCode.toLowerCase();
+                          const matched =
+                            entered === expected ||
+                            entered.includes(`code:${expected}`);
+                          if (!matched) {
+                            setTakeawayOtpErrors({
+                              ...takeawayOtpErrors,
+                              [o.id]: "OTP match nahi hua — customer ka sahi 5-digit OTP ya QR code enter karein!",
+                            });
+                            return;
+                          }
+                          await supabase
+                            .from("invoices")
+                            .update({ billing_status: "paid" })
+                            .eq("order_id", o.id);
+                          await updateOrderStatus(o.id, "delivered", {
+                            delivered_at: new Date().toISOString(),
+                          });
+                        }}
+                        className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 py-2.5 text-xs font-extrabold text-zinc-950 transition"
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        Verify OTP &amp; Complete Payment
+                      </button>
+                    </div>
+                  )}
+
+                  {(o.status === "cooking" || o.status === "ready") && o.order_type !== "takeaway" && (
                     <button
                       onClick={async () => {
                         await supabase

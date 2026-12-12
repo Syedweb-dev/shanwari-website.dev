@@ -1,22 +1,26 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
 import {
-  X,
-  Trash2,
-  MapPin,
-  Navigation,
-  Truck,
-  ShoppingBag,
-  Utensils,
   CheckCircle2,
-  Loader2,
+  KeyRound,
+  MapPin,
+  Phone,
+  QrCode,
+  ShoppingBag,
+  Trash2,
+  Truck,
+  User,
+  X,
 } from "lucide-react";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { CartItem, SiteSettings, SlaSettings } from "@/lib/types";
 import { formatRs } from "@/lib/utils";
-import { supabase } from "@/lib/supabase";
+import {
+  getDeterministicOtp,
+  readStoredActiveOrders,
+  StoredActiveOrder,
+} from "@/components/LiveTrackModal";
 
 interface CartCheckoutDrawerProps {
   isOpen: boolean;
@@ -37,514 +41,376 @@ export default function CartCheckoutDrawer({
   settings,
   sla,
 }: CartCheckoutDrawerProps) {
-  const router = useRouter();
-  const [orderType, setOrderType] = useState<"delivery" | "takeaway" | "dine_in">(
-    "delivery"
-  );
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
-  const [notes, setNotes] = useState("");
-  const [lat, setLat] = useState<number | null>(null);
-  const [lng, setLng] = useState<number | null>(null);
-  const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
-  const [mapLinkInput, setMapLinkInput] = useState("");
-  const [showGpsPrompt, setShowGpsPrompt] = useState(false);
-  const [gpsStatus, setGpsStatus] = useState<string>("");
-  const [locating, setLocating] = useState(false);
+  const [orderType, setOrderType] = useState<"delivery" | "takeaway">("delivery");
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [cookingNotes, setCookingNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [confirmedOrder, setConfirmedOrder] = useState<StoredActiveOrder | null>(
+    null
+  );
+
+  if (!isOpen) return null;
 
   const subtotal = cart.reduce((sum, item) => {
-    const addonsSum = item.selectedAddons.reduce(
-      (a, b) => a + Number(b.price),
-      0
-    );
-    return sum + (item.unitBasePrice + addonsSum) * item.quantity;
+    const addonTotal = item.selectedAddons.reduce((a, b) => a + b.price, 0);
+    return sum + (item.unitBasePrice + addonTotal) * item.quantity;
   }, 0);
 
   const deliveryFee =
-    orderType === "delivery" && subtotal < settings.free_delivery_above
-      ? settings.delivery_base_fee
+    orderType === "delivery" &&
+    sla.delivery_fee > 0 &&
+    (sla.free_delivery_over <= 0 || subtotal < sla.free_delivery_over)
+      ? sla.delivery_fee
       : 0;
 
-  const taxAmount = Math.round((subtotal * settings.gst_percent) / 100);
-  const grandTotal = subtotal + deliveryFee + taxAmount;
+  const grandTotal = subtotal + deliveryFee;
 
-  const parseGoogleMapsUrl = (url: string) => {
-    setMapLinkInput(url);
-    const atMatch = url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
-    const qMatch = url.match(/[?&](?:q|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/);
-    const match = atMatch || qMatch;
-    if (match) {
-      const parsedLat = parseFloat(match[1]);
-      const parsedLng = parseFloat(match[2]);
-      setLat(parsedLat);
-      setLng(parsedLng);
-      setGpsAccuracy(15);
-      setGpsStatus("Pin extracted from Google Maps link!");
-    }
-  };
-
-  const requestNativeGps = () => {
-    setShowGpsPrompt(false);
-    if (!navigator.geolocation) {
-      setGpsStatus("GPS not supported on this browser. Paste a Google Maps link below.");
-      return;
-    }
-    setLocating(true);
-    setGpsStatus("Refining exact GPS signal (please wait 3-5 seconds)...");
-    let bestAcc = Infinity;
-    let watchId: number | null = null;
-
-    const finish = () => {
-      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-      setLocating(false);
-    };
-
-    watchId = navigator.geolocation.watchPosition(
-      (pos) => {
-        const acc = Math.round(pos.coords.accuracy);
-        if (acc < bestAcc) {
-          bestAcc = acc;
-          setLat(pos.coords.latitude);
-          setLng(pos.coords.longitude);
-          setGpsAccuracy(acc);
-          if (acc <= 150) {
-            setGpsStatus(`Exact GPS Locked (±${acc}m accuracy)`);
-            finish();
-          } else {
-            setGpsStatus(
-              `Approximate PC/Wi-Fi location (±${(acc / 1000).toFixed(1)} km). Check map preview below or paste Google Maps link for exact pin.`
-            );
-          }
-        }
-      },
-      () => {
-        setGpsStatus("Location permission denied — please write full address or paste Google Maps link.");
-        finish();
-      },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 }
-    );
-
-    setTimeout(finish, 7000);
-  };
-
-  const handleCheckout = async (e: React.FormEvent) => {
+  const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
 
-    if (cart.length === 0) return;
-    if (!name.trim() || !phone.trim()) {
-      setErrorMsg("Please enter your name and mobile number.");
+    if (!isSupabaseConfigured) {
+      setErrorMsg("Backend configured nahi hai.");
       return;
     }
-    if (orderType === "delivery" && !address.trim()) {
-      setErrorMsg("Please enter your delivery address.");
+    if (cart.length === 0) {
+      setErrorMsg("Aapka order bag khali hai.");
       return;
     }
-    if (
-      orderType === "delivery" &&
-      subtotal < settings.min_delivery_order
-    ) {
-      setErrorMsg(
-        `Minimum Home Delivery order is ${formatRs(settings.min_delivery_order)}.`
-      );
+    if (!customerName.trim() || !customerPhone.trim()) {
+      setErrorMsg("Apna naam aur phone number darj karein.");
+      return;
+    }
+    if (orderType === "delivery" && !deliveryAddress.trim()) {
+      setErrorMsg("Delivery address darj karein.");
       return;
     }
 
     setSubmitting(true);
-    try {
-      const idempotencyKey = `${phone.trim()}-${Date.now()}-${Math.random()
-        .toString(36)
-        .slice(2, 8)}`;
 
-      const itemsPayload = cart.map((item) => ({
+    const itemsPayload = cart.map((item) => {
+      const addonTotal = item.selectedAddons.reduce((a, b) => a + b.price, 0);
+      const unitPrice = item.unitBasePrice + addonTotal;
+      return {
         product_id: item.product.id,
-        variation_label: item.variationLabel,
+        name: item.product.name,
+        variation: item.variationLabel,
         addons: item.selectedAddons,
+        unit_price: unitPrice,
         quantity: item.quantity,
-      }));
+      };
+    });
 
-      const { data, error } = await supabase.rpc("create_order", {
-        p_idempotency_key: idempotencyKey,
-        p_order_type: orderType,
-        p_customer_name: name.trim(),
-        p_customer_phone: phone.trim(),
-        p_delivery_address: address.trim(),
-        p_delivery_lat: lat,
-        p_delivery_lng: lng,
-        p_cooking_notes: notes.trim(),
-        p_items: itemsPayload,
-      });
+    const { data, error } = await supabase.rpc("create_order", {
+      p_idempotency_key: `web-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      p_order_type: orderType,
+      p_customer_name: customerName.trim(),
+      p_customer_phone: customerPhone.trim(),
+      p_delivery_address:
+        orderType === "takeaway"
+          ? "Takeaway Counter Pickup"
+          : deliveryAddress.trim(),
+      p_cooking_notes: cookingNotes.trim(),
+      p_items: itemsPayload,
+    });
 
-      if (error) throw error;
+    setSubmitting(false);
 
-      localStorage.setItem(
-        "shinwari_active_order",
-        JSON.stringify({
-          orderId: data.order_id,
-          trackingToken: data.tracking_token,
-          orderNumber: data.order_number,
-        })
-      );
-      onClearCart();
-      onClose();
-      router.push(
-        `/track?id=${data.order_id}&token=${data.tracking_token}`
-      );
-    } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Order could not be placed.";
-      setErrorMsg(message);
-    } finally {
-      setSubmitting(false);
+    if (error || !data) {
+      setErrorMsg(error?.message || "Order place karne mein masla aya. Dobara koshish karein.");
+      return;
     }
+
+    const rec = data as Record<string, unknown>;
+    const orderId = String(rec.id || rec.order_id || "");
+    const orderNumber = Number(rec.order_number || 1000);
+    const token = String(rec.tracking_token || "");
+    const otp = getDeterministicOtp(
+      orderNumber,
+      rec.delivery_otp ? String(rec.delivery_otp) : ""
+    );
+
+    const storedEntry: StoredActiveOrder = {
+      orderId,
+      orderNumber,
+      token,
+      otp,
+      orderType,
+      customerName: customerName.trim(),
+      customerPhone: customerPhone.trim(),
+      grandTotal,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+      items: itemsPayload.map((it) => ({
+        name: it.name,
+        variation: it.variation,
+        quantity: it.quantity,
+        unit_price: it.unit_price,
+        line_total: it.unit_price * it.quantity,
+      })),
+    };
+
+    try {
+      const existing = readStoredActiveOrders().filter(
+        (o) => o.orderId !== storedEntry.orderId
+      );
+      const updated = [storedEntry, ...existing].slice(0, 10);
+      localStorage.setItem("shinwari_active_orders", JSON.stringify(updated));
+      localStorage.setItem("shinwari_active_order", JSON.stringify(storedEntry));
+      window.dispatchEvent(new Event("shinwari_order_updated"));
+    } catch {
+      // ignore storage errors
+    }
+
+    setConfirmedOrder(storedEntry);
+    onClearCart();
+  };
+
+  const resetAndClose = () => {
+    setConfirmedOrder(null);
+    setErrorMsg("");
+    onClose();
   };
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-sm">
-          <motion.div
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ type: "spring", damping: 28, stiffness: 260 }}
-            className="bg-white text-zinc-900 w-full max-w-xl h-full flex flex-col border-l border-zinc-200 shadow-2xl"
+    <div
+      className="fixed inset-0 z-[85] bg-black/75 backdrop-blur-sm flex justify-end"
+      onClick={resetAndClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md h-full bg-[#0f131c] text-white border-l border-white/15 flex flex-col shadow-2xl"
+      >
+        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-amber-300">
+              {settings.hotel_name}
+            </p>
+            <h2 className="font-display text-lg font-extrabold">
+              {confirmedOrder ? "Order Confirmed & OTP Pass" : "Your Order Bag"}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={resetAndClose}
+            aria-label="Close"
+            className="h-9 w-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center"
           >
-            {/* Header */}
-            <div className="px-6 py-5 border-b border-zinc-200 flex items-center justify-between">
-              <div>
-                <h3 className="font-display text-xl font-bold text-zinc-950">
-                  Your Kitchen Order
-                </h3>
-                <p className="text-xs text-zinc-500">
-                  {sla.guarantee_enabled
-                    ? `${sla.promised_minutes}-Min On-Time Guarantee`
-                    : "Standard Live Kitchen Prep"}
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          {confirmedOrder ? (
+            <div className="space-y-5">
+              <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-4 flex items-center gap-3">
+                <CheckCircle2 className="h-6 w-6 text-emerald-300 shrink-0" />
+                <div>
+                  <div className="text-sm font-extrabold text-white">
+                    Order #{confirmedOrder.orderNumber} Confirmed!
+                  </div>
+                  <div className="text-xs text-emerald-200">
+                    {confirmedOrder.orderType === "takeaway"
+                      ? "Takeaway Counter Pickup • Pay & Verify OTP at Counter"
+                      : "Home Delivery • Share OTP with Rider at Handover"}
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-gradient-to-br from-amber-500/15 via-white/[0.04] to-amber-500/10 border border-amber-400/35 p-5 text-center space-y-3">
+                <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-300">
+                  <KeyRound className="h-4 w-4" />
+                  Your 5-Digit Verification OTP
+                </div>
+                <div className="font-mono text-4xl font-black tracking-[0.28em] text-white">
+                  {confirmedOrder.otp}
+                </div>
+                <div className="mx-auto w-36 h-36 bg-white rounded-2xl p-2.5 flex items-center justify-center">
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(
+                      `SHINWARI|ORD:${confirmedOrder.orderNumber}|CODE:${confirmedOrder.otp}`
+                    )}`}
+                    alt="Order QR"
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+                <p className="text-[11px] text-slate-300 flex items-center justify-center gap-1">
+                  <QrCode className="h-3.5 w-3.5 text-amber-300" />
+                  Aap yeh pass upar header ke Track button se kisi bhi waqt dekh sakte hain.
                 </p>
               </div>
+
               <button
-                onClick={onClose}
-                className="h-9 w-9 rounded-full bg-zinc-100 hover:bg-zinc-950 hover:text-white flex items-center justify-center text-zinc-700 transition-colors"
+                type="button"
+                onClick={resetAndClose}
+                className="w-full rounded-full bg-amber-400 hover:bg-amber-300 py-3 text-xs font-extrabold text-zinc-950"
               >
-                <X className="h-4 w-4" />
+                Done &amp; Continue
               </button>
             </div>
-
-            {/* Body */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-6">
-              {cart.length === 0 ? (
-                <div className="py-20 text-center text-zinc-500 text-sm">
-                  Your order tray is empty. Select a sizzling dish from the menu!
-                </div>
-              ) : (
-                <>
-                  {/* Cart Items */}
-                  <div className="space-y-3">
-                    {cart.map((item) => {
-                      const addonsSum = item.selectedAddons.reduce(
-                        (a, b) => a + Number(b.price),
-                        0
-                      );
-                      const lineTotal =
-                        (item.unitBasePrice + addonsSum) * item.quantity;
-                      return (
-                        <div
-                          key={item.cartId}
-                          className="rounded-2xl bg-zinc-50 border border-zinc-200 p-3.5 flex items-start justify-between gap-3"
-                        >
-                          <div>
-                            <div className="font-semibold text-sm text-zinc-950">
-                              {item.quantity}x {item.product.name}
-                            </div>
-                            <div className="text-xs text-zinc-500">
-                              {item.variationLabel}
-                              {item.selectedAddons.length > 0 &&
-                                ` • + ${item.selectedAddons
-                                  .map((a) => a.label)
-                                  .join(", ")}`}
-                            </div>
-                            <div className="mt-1 text-xs font-bold text-amber-700">
-                              {formatRs(lineTotal)}
-                            </div>
-                          </div>
-                          <button
-                            onClick={() => onRemoveItem(item.cartId)}
-                            className="p-1.5 text-zinc-500 hover:text-red-400"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Order Mode Selector */}
-                  <div>
-                    <div className="text-xs font-bold uppercase tracking-wider text-zinc-500 mb-2">
-                      Order Mode
-                    </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      {[
-                        { id: "delivery", label: "Delivery", icon: Truck },
-                        { id: "takeaway", label: "Takeaway", icon: ShoppingBag },
-                        { id: "dine_in", label: "Dine-In", icon: Utensils },
-                      ].map((mode) => {
-                        const Icon = mode.icon;
-                        const active = orderType === mode.id;
-                        return (
-                          <button
-                            key={mode.id}
-                            type="button"
-                            onClick={() =>
-                              setOrderType(
-                                mode.id as "delivery" | "takeaway" | "dine_in"
-                              )
-                            }
-                            className={`rounded-xl py-2.5 px-2 flex flex-col items-center gap-1 border text-xs font-semibold transition-all ${
-                              active
-                                ? "border-zinc-950 bg-zinc-950 text-white shadow-md"
-                                : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-400"
-                            }`}
-                          >
-                            <Icon className="h-4 w-4" />
-                            <span>{mode.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Checkout Form */}
-                  <form id="checkout-form" onSubmit={handleCheckout} className="space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      <div>
-                        <label className="block text-xs font-bold text-zinc-700 mb-1.5">
-                          Full Name *
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          placeholder="e.g. Ahmed Khan"
-                          value={name}
-                          onChange={(e) => setName(e.target.value)}
-                          className="w-full rounded-2xl bg-zinc-50 border border-zinc-300 px-4 py-3.5 text-base text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-950"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-zinc-700 mb-1.5">
-                          Mobile Number *
-                        </label>
-                        <input
-                          type="tel"
-                          required
-                          placeholder="03001234567"
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          className="w-full rounded-2xl bg-zinc-50 border border-zinc-300 px-4 py-3.5 text-base text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-950"
-                        />
-                      </div>
-                    </div>
-
-                    {orderType === "delivery" && (
-                      <div className="space-y-3">
-                        <div>
-                          <label className="block text-xs font-bold text-zinc-700 mb-1.5">
-                            Complete Delivery Address *
-                          </label>
-                          <textarea
-                            required
-                            rows={3}
-                            placeholder="House #, Street #, Sector / Mohalla, Rawalpindi"
-                            value={address}
-                            onChange={(e) => setAddress(e.target.value)}
-                            className="w-full rounded-2xl bg-zinc-50 border border-zinc-300 px-4 py-3.5 text-base text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-950"
-                          />
-                        </div>
-
-                        {/* Spacious 2-Step Custom GPS Pre-Permission Card + Map Preview */}
-                        <div
-                          className={`rounded-2xl p-4 border space-y-3 transition-all ${
-                            lat && lng && (gpsAccuracy ?? 9999) <= 200
-                              ? "border-emerald-300 bg-emerald-50"
-                              : lat && lng
-                              ? "border-amber-300 bg-amber-50"
-                              : "border-amber-300 bg-amber-50/70"
-                          }`}
-                        >
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div>
-                              <div className="text-sm font-bold text-zinc-900 flex items-center gap-2">
-                                {lat && lng ? (
-                                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                                ) : (
-                                  <Navigation className="h-4 w-4 text-zinc-950" />
-                                )}
-                                {lat && lng
-                                  ? (gpsAccuracy ?? 9999) <= 200
-                                    ? "Exact GPS Pin Locked!"
-                                    : "Approximate Location Detected"
-                                  : "Pin Live Location (Recommended)"}
-                              </div>
-                              <p className="text-xs text-zinc-600 mt-0.5">
-                                {lat && lng
-                                  ? `Pin: ${lat.toFixed(5)}, ${lng.toFixed(5)}`
-                                  : "Use mobile GPS or paste Google Maps pin link"}
-                              </p>
-                            </div>
-                            <button
-                              type="button"
-                              disabled={locating}
-                              onClick={() => setShowGpsPrompt(true)}
-                              className={`shrink-0 rounded-xl px-4 py-2.5 text-xs font-bold transition-all ${
-                                lat && lng
-                                  ? "bg-emerald-600 text-white"
-                                  : "bg-ember hover:bg-emberHover text-white"
-                              }`}
-                            >
-                              {locating
-                                ? "Locating..."
-                                : lat && lng
-                                ? "Refresh GPS"
-                                : "Share Location"}
-                            </button>
-                          </div>
-
-                          {gpsStatus && (
-                            <p className="text-xs text-amber-800 font-medium">{gpsStatus}</p>
-                          )}
-
-                          {lat && lng && (
-                            <div className="overflow-hidden rounded-xl border border-white/15 bg-black/40">
-                              <iframe
-                                title="Selected Delivery Pin"
-                                width="100%"
-                                height="160"
-                                loading="lazy"
-                                src={`https://maps.google.com/maps?q=${lat},${lng}&z=16&output=embed`}
-                                className="border-0 w-full"
-                              />
-                            </div>
-                          )}
-
-                          <input
-                            type="text"
-                            value={mapLinkInput}
-                            onChange={(e) => parseGoogleMapsUrl(e.target.value)}
-                            placeholder="Or paste Google Maps link here (if on PC/laptop)"
-                            className="w-full rounded-xl bg-white border border-zinc-300 px-3 py-2 text-xs text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-950"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    <div>
-                      <label className="block text-xs font-bold text-zinc-700 mb-1.5">
-                        Cooking Notes (Optional)
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Kam mirch, extra ginger, spicy"
-                        value={notes}
-                        onChange={(e) => setNotes(e.target.value)}
-                        className="w-full rounded-2xl bg-zinc-50 border border-zinc-300 px-4 py-3.5 text-base text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-950"
-                      />
-                    </div>
-
-                    {errorMsg && (
-                      <div className="rounded-xl bg-red-500/15 border border-red-500/30 p-3 text-xs text-red-300">
-                        {errorMsg}
-                      </div>
-                    )}
-                  </form>
-
-                  {/* Summary */}
-                  <div className="rounded-2xl bg-zinc-50 border border-zinc-200 p-4 space-y-2 text-sm">
-                    <div className="flex justify-between text-zinc-600">
-                      <span>Subtotal</span>
-                      <span>{formatRs(subtotal)}</span>
-                    </div>
-                    {orderType === "delivery" && (
-                      <div className="flex justify-between text-zinc-600">
-                        <span>Delivery Fee</span>
-                        <span>
-                          {deliveryFee === 0 ? "FREE" : formatRs(deliveryFee)}
-                        </span>
-                      </div>
-                    )}
-                    {taxAmount > 0 && (
-                      <div className="flex justify-between text-zinc-600">
-                        <span>GST ({settings.gst_percent}%)</span>
-                        <span>{formatRs(taxAmount)}</span>
-                      </div>
-                    )}
-                    <div className="pt-2 border-t border-zinc-200 flex justify-between font-bold text-zinc-950 text-base">
-                      <span>Grand Total</span>
-                      <span className="text-zinc-950">{formatRs(grandTotal)}</span>
-                    </div>
-                  </div>
-                </>
-              )}
+          ) : cart.length === 0 ? (
+            <div className="py-16 text-center space-y-3">
+              <ShoppingBag className="h-10 w-10 text-amber-300 mx-auto opacity-80" />
+              <p className="text-sm font-bold text-white">Your order bag is empty</p>
+              <p className="text-xs text-slate-400">
+                Menu se apni pasandida Karahi, BBQ ya Deal add karein.
+              </p>
             </div>
-
-            {/* Footer Submit */}
-            {cart.length > 0 && (
-              <div className="p-6 border-t border-zinc-200">
+          ) : (
+            <form onSubmit={handlePlaceOrder} className="space-y-4">
+              {/* Order Type Toggle: Delivery vs Takeaway ONLY (No Dine-In) */}
+              <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-white/5 border border-white/10">
                 <button
-                  type="submit"
-                  form="checkout-form"
-                  disabled={submitting}
-                  className="w-full rounded-2xl bg-zinc-950 hover:bg-black border border-gold/50 disabled:opacity-60 text-white font-semibold py-4 flex items-center justify-center gap-2 transition-all shadow-xl"
+                  type="button"
+                  onClick={() => setOrderType("delivery")}
+                  className={`inline-flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-extrabold transition ${
+                    orderType === "delivery"
+                      ? "bg-amber-400 text-zinc-950 shadow"
+                      : "text-slate-300 hover:text-white"
+                  }`}
                 >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Sending to Kitchen...</span>
-                    </>
-                  ) : (
-                    <span>Place Live Order • {formatRs(grandTotal)}</span>
-                  )}
+                  <Truck className="h-4 w-4" />
+                  Online Delivery
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrderType("takeaway")}
+                  className={`inline-flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-extrabold transition ${
+                    orderType === "takeaway"
+                      ? "bg-amber-400 text-zinc-950 shadow"
+                      : "text-slate-300 hover:text-white"
+                  }`}
+                >
+                  <ShoppingBag className="h-4 w-4" />
+                  Takeaway Pickup
                 </button>
               </div>
-            )}
-          </motion.div>
 
-          {/* Custom 2-Step GPS Pre-Permission Modal */}
-          {showGpsPrompt && (
-            <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/80">
-              <div className="bg-white text-zinc-900 border border-zinc-200 max-w-sm w-full rounded-3xl p-6 text-center space-y-4 shadow-2xl">
-                <div className="mx-auto h-12 w-12 rounded-2xl bg-ember/20 border border-ember/40 flex items-center justify-center">
-                  <Navigation className="h-6 w-6 text-ember" />
+              {/* Cart Items */}
+              <div className="space-y-2.5">
+                {cart.map((item) => {
+                  const addonSum = item.selectedAddons.reduce(
+                    (a, b) => a + b.price,
+                    0
+                  );
+                  const lineTotal =
+                    (item.unitBasePrice + addonSum) * item.quantity;
+                  return (
+                    <div
+                      key={item.cartId}
+                      className="rounded-2xl bg-white/[0.04] border border-white/10 p-3 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-white truncate">
+                          {item.quantity}x {item.product.name}
+                        </div>
+                        <div className="text-[11px] text-slate-400">
+                          {item.variationLabel}
+                          {item.selectedAddons.length > 0
+                            ? ` + ${item.selectedAddons.map((a) => a.label).join(", ")}`
+                            : ""}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-xs font-extrabold text-amber-300">
+                          {formatRs(lineTotal)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onRemoveItem(item.cartId)}
+                          className="p-1.5 rounded-lg bg-red-500/15 text-red-300 hover:bg-red-500/25"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Customer Inputs */}
+              <div className="space-y-3 pt-2 border-t border-white/10">
+                <div className="relative">
+                  <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                  <input
+                    required
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Your Full Name"
+                    className="w-full rounded-xl bg-white/10 border border-white/15 pl-10 pr-3.5 py-2.5 text-xs text-white placeholder:text-slate-400"
+                  />
                 </div>
-                <h4 className="font-display text-xl font-bold text-zinc-950">
-                  Share Exact Delivery Location
-                </h4>
-                <p className="text-sm text-zinc-600 leading-relaxed">
-                  To help our rider reach your doorstep without calling for directions and activate our On-Time Guarantee, allow your browser to attach your GPS pin.
-                </p>
-                <div className="flex gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowGpsPrompt(false)}
-                    className="flex-1 rounded-xl bg-zinc-100 hover:bg-zinc-200 py-3 text-sm font-medium text-zinc-800"
-                  >
-                    Not Now
-                  </button>
-                  <button
-                    type="button"
-                    onClick={requestNativeGps}
-                    className="flex-1 rounded-xl bg-ember hover:bg-emberHover py-3 text-sm font-semibold text-white"
-                  >
-                    Allow Location
-                  </button>
+                <div className="relative">
+                  <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                  <input
+                    required
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    placeholder="Mobile Number (03xx-xxxxxxx)"
+                    className="w-full rounded-xl bg-white/10 border border-white/15 pl-10 pr-3.5 py-2.5 text-xs text-white placeholder:text-slate-400"
+                  />
+                </div>
+                {orderType === "delivery" && (
+                  <div className="relative">
+                    <MapPin className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+                    <textarea
+                      required
+                      rows={2}
+                      value={deliveryAddress}
+                      onChange={(e) => setDeliveryAddress(e.target.value)}
+                      placeholder="Complete Delivery Address (House, Street, Sector)"
+                      className="w-full rounded-xl bg-white/10 border border-white/15 pl-10 pr-3.5 py-2.5 text-xs text-white placeholder:text-slate-400"
+                    />
+                  </div>
+                )}
+                <input
+                  value={cookingNotes}
+                  onChange={(e) => setCookingNotes(e.target.value)}
+                  placeholder="Special Kitchen Note (Optional)"
+                  className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs text-white placeholder:text-slate-400"
+                />
+              </div>
+
+              {/* Totals */}
+              <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-1.5 text-xs">
+                <div className="flex justify-between text-slate-300">
+                  <span>Subtotal</span>
+                  <span>{formatRs(subtotal)}</span>
+                </div>
+                {orderType === "delivery" && (
+                  <div className="flex justify-between text-slate-300">
+                    <span>Delivery Fee</span>
+                    <span>{deliveryFee > 0 ? formatRs(deliveryFee) : "Free"}</span>
+                  </div>
+                )}
+                <div className="flex justify-between pt-2 border-t border-white/10 text-sm font-extrabold text-amber-300">
+                  <span>Grand Total</span>
+                  <span>{formatRs(grandTotal)}</span>
                 </div>
               </div>
-            </div>
+
+              {errorMsg && (
+                <div className="rounded-xl bg-red-500/20 border border-red-400/40 p-3 text-xs text-red-200">
+                  {errorMsg}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full rounded-full bg-amber-400 hover:bg-amber-300 disabled:opacity-50 py-3.5 text-xs font-extrabold text-zinc-950 shadow-lg"
+              >
+                {submitting
+                  ? "Confirming Order..."
+                  : `Confirm ${orderType === "takeaway" ? "Takeaway" : "Delivery"} Order • ${formatRs(grandTotal)}`}
+              </button>
+            </form>
           )}
         </div>
-      )}
-    </AnimatePresence>
+      </div>
+    </div>
   );
 }

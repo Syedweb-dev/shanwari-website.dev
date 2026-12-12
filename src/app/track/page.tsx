@@ -72,7 +72,34 @@ function TrackOrderContent() {
   }, [paramId, paramToken]);
 
   const fetchOrder = useCallback(async () => {
-    if (!isSupabaseConfigured || !orderId || !token) {
+    if (!orderId) {
+      setLoading(false);
+      return;
+    }
+    if (!isSupabaseConfigured || !token) {
+      try {
+        const raw = localStorage.getItem("shinwari_active_order");
+        if (raw) {
+          const p = JSON.parse(raw);
+          setOrder({
+            id: p.orderId || p.id || orderId,
+            order_number: Number(p.orderNumber || p.order_number || 1000),
+            tracking_token: p.token || p.tracking_token || "",
+            order_type: p.orderType || p.order_type || "delivery",
+            status: p.status || "pending",
+            customer_name: p.customerName || "",
+            customer_phone: p.customerPhone || "",
+            delivery_address: "",
+            cooking_notes: "",
+            delivery_otp: p.otp || p.delivery_otp || "",
+            sla_eligible: false,
+            sla_promised_minutes: 35,
+            created_at: p.createdAt || new Date().toISOString(),
+          } as OrderRecord);
+        }
+      } catch {
+        // ignore
+      }
       setLoading(false);
       return;
     }
@@ -135,7 +162,7 @@ function TrackOrderContent() {
   }
 
   const isPickupOrDineIn =
-    order.order_type === "takeaway" || order.order_type === "dine_in";
+    order.order_type === "takeaway";
 
   const steps = isPickupOrDineIn
     ? [
@@ -290,7 +317,7 @@ function TrackOrderContent() {
               </div>
             )}
 
-          {/* Takeaway & Dine-In Identity Pass (QR Code + 5-Digit OTP + Order/Bill ID) */}
+          {/* Takeaway Pickup Identity Pass (QR Code + 5-Digit OTP + Order/Bill ID) */}
           {isPickupOrDineIn &&
             order.status !== "delivered" &&
             order.status !== "cancelled" && (
