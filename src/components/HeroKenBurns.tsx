@@ -38,12 +38,11 @@ export default function HeroKenBurns({
     return () => clearInterval(timer);
   }, [images.length, isVideoMode]);
 
-  // Alternate smooth Zoom-In and Zoom-Out per slide for dynamic Ken Burns motion
   const isZoomIn = index % 2 === 0;
 
   return (
     <section className="relative min-h-[92vh] flex items-center overflow-hidden pt-28 pb-16">
-      {/* Bright Full-Bleed Animated Slideshow OR Video Background */}
+      {/* Full-Bleed Animated Slideshow OR Video Background */}
       <div className="absolute inset-0 z-0">
         {isVideoMode ? (
           <video
@@ -73,28 +72,22 @@ export default function HeroKenBurns({
           </AnimatePresence>
         )}
 
-        {/* Ultra-Light Scrim Behind Text Only — Zero Muddy Black Coating */}
-        <div className="absolute inset-0 bg-gradient-to-r from-black/40 via-black/10 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#F8F9FB] to-transparent" />
+        {/* Luminous Soft Scrim & Adaptive Bottom Blend */}
+        <div className="absolute inset-0 bg-gradient-to-r from-black/55 via-black/20 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[var(--bg-page)] via-[var(--bg-page)]/50 to-transparent" />
       </div>
 
-      {/* Left-Aligned Gen Z Editorial + Apple Liquid Glass Foreground */}
+      {/* Left-Aligned Editorial + Borderless Frosted Glass Foreground */}
       <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6">
         <div className="max-w-2xl space-y-6">
-          {/* Minimal Live Guarantee Status Pill */}
+          {/* Borderless Guarantee Pill */}
           <motion.div
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="inline-flex items-center gap-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/20 px-4 py-1.5 text-xs font-medium text-white shadow-lg"
+            className="inline-flex items-center gap-2.5 rounded-full bg-black/55 backdrop-blur-xl px-4 py-1.5 text-xs font-medium text-white shadow-lg"
           >
-            <span
-              className={`h-2 w-2 rounded-full ${
-                sla.guarantee_enabled
-                  ? "bg-emerald-400 shadow-[0_0_8px_#34d399]"
-                  : "bg-amber-400"
-              }`}
-            />
+            <span className="h-2 w-2 rounded-full bg-goldSoft shadow-[0_0_8px_#f6d365]" />
             <span>
               {sla.guarantee_enabled
                 ? `${sla.promised_minutes}m Guarantee • ${settings.location_label}`
@@ -122,7 +115,7 @@ export default function HeroKenBurns({
             {hero.subheadline}
           </motion.p>
 
-          {/* Formal Luxury Obsidian + Gold Hairline Buttons with 3D Hover Lift */}
+          {/* Borderless Gold & Frosted Glass CTA Buttons */}
           <motion.div
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
@@ -131,17 +124,17 @@ export default function HeroKenBurns({
           >
             <a
               href={hero.primary_cta_url || "#menu"}
-              className="group inline-flex items-center gap-2.5 rounded-full bg-[#0B0E13]/95 hover:bg-black border border-gold/60 hover:border-gold text-white font-semibold px-6 py-3.5 text-sm sm:text-base transition-all duration-200 hover:-translate-y-1 shadow-[0_10px_28px_rgba(0,0,0,0.5)] hover:shadow-[0_14px_34px_rgba(212,175,55,0.28)] active:scale-95"
+              className="group inline-flex items-center gap-2.5 rounded-full bg-gold hover:bg-amber-300 text-zinc-950 font-bold px-6 py-3.5 text-sm sm:text-base transition-all duration-200 hover:-translate-y-1 shadow-[0_12px_32px_rgba(212,175,55,0.35)] active:scale-95"
             >
-              <Bike className="h-4 w-4 text-goldSoft transition-transform group-hover:translate-x-0.5" />
+              <Bike className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
               <span>{hero.primary_cta_label}</span>
-              <ArrowRight className="h-4 w-4 text-goldSoft transition-transform group-hover:translate-x-1" />
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </a>
 
             <button
               type="button"
               onClick={onOpenDealsDrawer}
-              className="inline-flex items-center gap-2 rounded-full bg-white/12 hover:bg-black/85 backdrop-blur-xl border border-white/30 hover:border-white/50 text-white font-semibold px-6 py-3.5 text-sm sm:text-base transition-all duration-200 hover:-translate-y-1 shadow-lg active:scale-95"
+              className="inline-flex items-center gap-2 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-xl text-white font-semibold px-6 py-3.5 text-sm sm:text-base transition-all duration-200 hover:-translate-y-1 shadow-lg active:scale-95"
             >
               <Sparkles className="h-4 w-4 text-goldSoft" />
               <span>{hero.secondary_cta_label || "Live Deals"}</span>

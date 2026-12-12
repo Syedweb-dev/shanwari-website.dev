@@ -43,3 +43,10 @@ Use this file together with the GitHub repository (`https://github.com/Syedweb-d
 - **Full Menu View All + Dedicated `/menu` Page + PDF/Card Download**: Homepage `Full Menu` has a `View All` stacked-grid toggle, a dedicated `/menu` route (`src/app/menu/page.tsx`), and a `Download Menu` / `Save / Print PDF` button (supporting Admin-uploaded menu card/PDF URL via `sections.menu_download_url` in `/admin` CMS).
 - **Animated 3-Slide Delivery Guarantee Section**: `src/components/DeliveryGuaranteeShowcase.tsx` sits between `Chef's Signature Cuts` and `Full Menu` with 3 editorial photos (`step-order.jpg`, `step-delivery.jpg`, `step-free.jpg`), alternating zoom-in/zoom-out transitions, and synced live `sla.promised_minutes` copy.
 - **MANTO-Style 3D Takeaway Bag Drop-In Animation**: `src/components/BagDropAnimation.tsx` drops the ordered dish card into a 3D branded Shinwari kitchen bag and flies it to the Navbar `Order` button.
+
+## Latest Update (v8 Polish)
+- **Bright Black Default + Black/White Theme Switcher**: Default theme is luminous Bright Black (`#111318`) with soft white ambient blur glows between sections and from the sides; users can toggle between Black and White anytime via `FloatingThemeSwitcher` (`src/components/ThemeToggle.tsx`).
+- **Zero Outline Borders & Champagne Gold Accent**: Removed all outline/border rings on the header pill, logo, and glass buttons; replaced red/green customer accents with Champagne Gold (`#D4AF37`).
+- **Seamless Marquee Loop**: Updated `src/components/MarqueeRow.tsx` to repeat half-tracks 4x so even 1–3 items loop continuously with zero gaps or jumps.
+- **Live Charcoal Kitchen Dispatch Animation**: Replaced shopping bag animation with `src/components/KitchenDispatchAnimation.tsx` showing the ordered dish entering the live charcoal kitchen pass before flying to the `Order` button.
+- **Scroll Reveal Animations**: Added `framer-motion` `whileInView` entrance animations across all homepage sections.

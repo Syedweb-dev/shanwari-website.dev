@@ -16,12 +16,14 @@ interface ProductModalProps {
     selectedAddons: ProductOption[],
     quantity: number
   ) => void;
+  theme?: "dark" | "light";
 }
 
 export default function ProductModal({
   product,
   onClose,
   onAddToCart,
+  theme = "dark",
 }: ProductModalProps) {
   const [selectedVariation, setSelectedVariation] = useState<ProductOption | null>(
     null
@@ -30,6 +32,8 @@ export default function ProductModal({
   const [quantity, setQuantity] = useState(1);
 
   if (!product) return null;
+
+  const isDark = theme === "dark";
 
   const activeVar =
     selectedVariation ||
@@ -51,15 +55,19 @@ export default function ProductModal({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm">
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: 16 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 16 }}
-          className="bg-white text-zinc-900 border border-zinc-200 w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl"
+          className={`w-full max-w-lg rounded-3xl overflow-hidden shadow-2xl ${
+            isDark
+              ? "bg-[#171B24] text-white"
+              : "bg-white text-zinc-900"
+          }`}
         >
-          {/* Bright Image Header — Zero Black Coating */}
-          <div className="relative h-56 bg-zinc-100">
+          {/* Clean Image Header */}
+          <div className="relative h-56 bg-zinc-900">
             {product.image_url ? (
               <img
                 src={product.image_url}
@@ -67,14 +75,14 @@ export default function ProductModal({
                 className="h-full w-full object-cover"
               />
             ) : (
-              <div className="h-full w-full flex items-center justify-center bg-zinc-100">
-                <Flame className="h-12 w-12 text-amber-500/60" />
+              <div className="h-full w-full flex items-center justify-center bg-zinc-900">
+                <Flame className="h-12 w-12 text-goldSoft/60" />
               </div>
             )}
             <button
               onClick={onClose}
               aria-label="Close modal"
-              className="absolute top-4 right-4 h-9 w-9 rounded-full bg-white/95 hover:bg-black hover:text-white text-zinc-900 shadow-md flex items-center justify-center transition-colors"
+              className="absolute top-4 right-4 h-9 w-9 rounded-full bg-black/65 hover:bg-black text-white backdrop-blur-md shadow-md flex items-center justify-center transition-colors"
             >
               <X className="h-4 w-4" />
             </button>
@@ -82,11 +90,19 @@ export default function ProductModal({
 
           <div className="p-6 space-y-5 max-h-[65vh] overflow-y-auto">
             <div>
-              <h3 className="font-display text-2xl font-bold text-zinc-950">
+              <h3
+                className={`font-display text-2xl font-bold ${
+                  isDark ? "text-white" : "text-zinc-950"
+                }`}
+              >
                 {product.name}
               </h3>
               {product.description && (
-                <p className="mt-1.5 text-sm text-zinc-600">
+                <p
+                  className={`mt-1.5 text-sm ${
+                    isDark ? "text-zinc-300" : "text-zinc-600"
+                  }`}
+                >
                   {product.description}
                 </p>
               )}
@@ -95,7 +111,11 @@ export default function ProductModal({
             {/* Variations */}
             {product.variations && product.variations.length > 0 && (
               <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-zinc-500 mb-2.5">
+                <div
+                  className={`text-xs font-bold uppercase tracking-wider mb-2.5 ${
+                    isDark ? "text-zinc-400" : "text-zinc-500"
+                  }`}
+                >
                   Select Portion / Weight
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
@@ -106,16 +126,22 @@ export default function ProductModal({
                         key={v.label}
                         type="button"
                         onClick={() => setSelectedVariation(v)}
-                        className={`rounded-2xl px-4 py-3 text-left border transition-all ${
+                        className={`rounded-2xl px-4 py-3 text-left transition-all ${
                           active
-                            ? "border-zinc-950 bg-zinc-950 text-white shadow-md"
-                            : "border-zinc-200 bg-zinc-50 text-zinc-900 hover:border-zinc-400"
+                            ? "bg-gold text-zinc-950 shadow-md"
+                            : isDark
+                            ? "bg-white/[0.06] text-white hover:bg-white/[0.12]"
+                            : "bg-zinc-100 text-zinc-900 hover:bg-zinc-200"
                         }`}
                       >
-                        <div className="text-sm font-semibold">{v.label}</div>
+                        <div className="text-sm font-bold">{v.label}</div>
                         <div
-                          className={`text-xs font-bold mt-0.5 ${
-                            active ? "text-goldSoft" : "text-zinc-600"
+                          className={`text-xs font-semibold mt-0.5 ${
+                            active
+                              ? "text-zinc-900"
+                              : isDark
+                              ? "text-goldSoft"
+                              : "text-zinc-600"
                           }`}
                         >
                           {formatRs(v.price)}
@@ -127,11 +153,15 @@ export default function ProductModal({
               </div>
             )}
 
-            {/* Optional Add-ons with Explicit + Add / Added Button */}
+            {/* Optional Add-ons (No Red, No Green — Champagne Gold & Ivory Contrast) */}
             {product.addons && product.addons.length > 0 && (
               <div>
                 <div className="flex items-center justify-between mb-2.5">
-                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                  <span
+                    className={`text-xs font-bold uppercase tracking-wider ${
+                      isDark ? "text-zinc-400" : "text-zinc-500"
+                    }`}
+                  >
                     Optional Add-ons
                   </span>
                   <span className="text-[11px] text-zinc-400">
@@ -147,17 +177,29 @@ export default function ProductModal({
                       <div
                         key={addon.label}
                         onClick={() => toggleAddon(addon)}
-                        className={`w-full cursor-pointer flex items-center justify-between rounded-2xl px-4 py-3 border transition-all ${
+                        className={`w-full cursor-pointer flex items-center justify-between rounded-2xl px-4 py-3 transition-all ${
                           checked
-                            ? "border-zinc-950 bg-amber-50/70"
-                            : "border-zinc-200 bg-zinc-50 hover:border-zinc-300"
+                            ? isDark
+                              ? "bg-gold/15"
+                              : "bg-amber-50"
+                            : isDark
+                            ? "bg-white/[0.05] hover:bg-white/[0.09]"
+                            : "bg-zinc-100 hover:bg-zinc-200/70"
                         }`}
                       >
                         <div>
-                          <div className="text-sm font-semibold text-zinc-900">
+                          <div
+                            className={`text-sm font-semibold ${
+                              isDark ? "text-white" : "text-zinc-900"
+                            }`}
+                          >
                             {addon.label}
                           </div>
-                          <div className="text-xs font-semibold text-zinc-500">
+                          <div
+                            className={`text-xs font-semibold ${
+                              isDark ? "text-zinc-400" : "text-zinc-500"
+                            }`}
+                          >
                             + {formatRs(addon.price)}
                           </div>
                         </div>
@@ -169,7 +211,9 @@ export default function ProductModal({
                           }}
                           className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all ${
                             checked
-                              ? "bg-emerald-600 text-white shadow-sm"
+                              ? "bg-gold text-zinc-950 shadow-sm"
+                              : isDark
+                              ? "bg-white/15 hover:bg-white/25 text-white"
                               : "bg-zinc-950 hover:bg-black text-white"
                           }`}
                         >
@@ -191,22 +235,42 @@ export default function ProductModal({
             )}
 
             {/* Quantity & Add to Order */}
-            <div className="pt-3 flex items-center justify-between gap-4 border-t border-zinc-200">
-              <div className="inline-flex items-center gap-3 rounded-full bg-zinc-100 border border-zinc-200 px-3 py-2">
+            <div
+              className={`pt-3 flex items-center justify-between gap-4 border-t ${
+                isDark ? "border-white/10" : "border-zinc-200"
+              }`}
+            >
+              <div
+                className={`inline-flex items-center gap-3 rounded-full px-3 py-2 ${
+                  isDark ? "bg-white/[0.07]" : "bg-zinc-100"
+                }`}
+              >
                 <button
                   type="button"
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  className="p-1 text-zinc-700 hover:text-black"
+                  className={`p-1 ${
+                    isDark
+                      ? "text-zinc-300 hover:text-white"
+                      : "text-zinc-700 hover:text-black"
+                  }`}
                 >
                   <Minus className="h-4 w-4" />
                 </button>
-                <span className="w-6 text-center font-bold text-zinc-950">
+                <span
+                  className={`w-6 text-center font-bold ${
+                    isDark ? "text-white" : "text-zinc-950"
+                  }`}
+                >
                   {quantity}
                 </span>
                 <button
                   type="button"
                   onClick={() => setQuantity((q) => q + 1)}
-                  className="p-1 text-zinc-700 hover:text-black"
+                  className={`p-1 ${
+                    isDark
+                      ? "text-zinc-300 hover:text-white"
+                      : "text-zinc-700 hover:text-black"
+                  }`}
                 >
                   <Plus className="h-4 w-4" />
                 </button>
@@ -224,7 +288,7 @@ export default function ProductModal({
                   );
                   onClose();
                 }}
-                className="flex-1 rounded-full bg-zinc-950 hover:bg-black border border-gold/50 text-white font-semibold py-3.5 px-5 transition-all shadow-lg hover:-translate-y-0.5 active:scale-95"
+                className="flex-1 rounded-full bg-gold hover:bg-amber-300 text-zinc-950 font-bold py-3.5 px-5 transition-all shadow-lg hover:-translate-y-0.5 active:scale-95"
               >
                 Add to Order • {formatRs(grandLine)}
               </button>

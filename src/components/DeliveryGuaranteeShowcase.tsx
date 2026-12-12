@@ -7,12 +7,15 @@ import { SlaSettings } from "@/lib/types";
 
 interface DeliveryGuaranteeShowcaseProps {
   sla: SlaSettings;
+  theme?: "dark" | "light";
 }
 
 export default function DeliveryGuaranteeShowcase({
   sla,
+  theme = "dark",
 }: DeliveryGuaranteeShowcaseProps) {
   const [step, setStep] = useState(0);
+  const isDark = theme === "dark";
 
   const slides = [
     {
@@ -52,10 +55,16 @@ export default function DeliveryGuaranteeShowcase({
   const isZoomIn = step % 2 === 0;
 
   return (
-    <section className="py-16 px-4 sm:px-6 mx-auto max-w-7xl border-t border-zinc-200/80">
-      <div className="glass-light rounded-3xl p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center overflow-hidden">
+    <motion.section
+      initial={{ opacity: 0, y: 28 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{ duration: 0.6 }}
+      className="py-16 px-4 sm:px-6 mx-auto max-w-7xl"
+    >
+      <div className="glass-adaptive rounded-3xl p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center overflow-hidden">
         {/* Left: Animated Zoom-In / Zoom-Out 3-Image Slideshow */}
-        <div className="relative h-72 sm:h-96 rounded-2xl overflow-hidden bg-zinc-100 shadow-lg">
+        <div className="relative h-72 sm:h-96 rounded-2xl overflow-hidden bg-zinc-900 shadow-lg">
           <AnimatePresence mode="sync">
             <motion.img
               key={current.image}
@@ -84,16 +93,24 @@ export default function DeliveryGuaranteeShowcase({
               transition={{ duration: 0.4 }}
               className="space-y-4"
             >
-              <div className="inline-flex items-center gap-2 rounded-full bg-zinc-950 text-white px-4 py-1.5 text-xs font-semibold tracking-wider uppercase">
-                <Icon className="h-3.5 w-3.5 text-goldSoft" />
+              <div className="inline-flex items-center gap-2 rounded-full bg-gold text-zinc-950 px-4 py-1.5 text-xs font-bold tracking-wider uppercase shadow-sm">
+                <Icon className="h-3.5 w-3.5" />
                 <span>{current.badge}</span>
               </div>
 
-              <h2 className="font-display text-3xl sm:text-4xl font-bold text-zinc-950 leading-tight">
+              <h2
+                className={`font-display text-3xl sm:text-4xl font-bold leading-tight ${
+                  isDark ? "text-white" : "text-zinc-950"
+                }`}
+              >
                 {current.title}
               </h2>
 
-              <p className="text-base text-zinc-600 leading-relaxed">
+              <p
+                className={`text-base leading-relaxed ${
+                  isDark ? "text-zinc-300" : "text-zinc-600"
+                }`}
+              >
                 {current.description}
               </p>
             </motion.div>
@@ -107,7 +124,11 @@ export default function DeliveryGuaranteeShowcase({
                 type="button"
                 onClick={() => setStep(idx)}
                 className={`h-2 rounded-full transition-all duration-300 ${
-                  idx === step ? "w-10 bg-zinc-950" : "w-3 bg-zinc-300 hover:bg-zinc-400"
+                  idx === step
+                    ? "w-10 bg-gold"
+                    : isDark
+                    ? "w-3 bg-white/20 hover:bg-white/40"
+                    : "w-3 bg-zinc-300 hover:bg-zinc-400"
                 }`}
                 aria-label={`Slide ${idx + 1}`}
               />
@@ -115,6 +136,6 @@ export default function DeliveryGuaranteeShowcase({
           </div>
         </div>
       </div>
-    </section>
+    </motion.section>
   );
 }

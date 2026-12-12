@@ -30,9 +30,18 @@ import Navbar from "@/components/Navbar";
 import ProductModal from "@/components/ProductModal";
 import CartCheckoutDrawer from "@/components/CartCheckoutDrawer";
 import Footer from "@/components/Footer";
-import BagDropAnimation, { BagDropPayload } from "@/components/BagDropAnimation";
+import KitchenDispatchAnimation, {
+  KitchenDispatchPayload,
+} from "@/components/KitchenDispatchAnimation";
+import {
+  useShinwariTheme,
+  FloatingThemeSwitcher,
+} from "@/components/ThemeToggle";
 
 export default function FullMenuPage() {
+  const { theme, toggleTheme } = useShinwariTheme();
+  const isDark = theme === "dark";
+
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [sla, setSla] = useState<SlaSettings>(DEFAULT_SLA_SETTINGS);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -42,7 +51,8 @@ export default function FullMenuPage() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
-  const [bagDrop, setBagDrop] = useState<BagDropPayload | null>(null);
+  const [kitchenDispatch, setKitchenDispatch] =
+    useState<KitchenDispatchPayload | null>(null);
   const cartBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -95,12 +105,12 @@ export default function FullMenuPage() {
     }
   }, [products]);
 
-  const triggerBagDrop = (product: Product) => {
+  const triggerKitchenDispatch = (product: Product) => {
     const id = Date.now();
-    setBagDrop({ id, image: product.image_url, name: product.name });
+    setKitchenDispatch({ id, image: product.image_url, name: product.name });
     setTimeout(() => {
-      setBagDrop((curr) => (curr?.id === id ? null : curr));
-    }, 1300);
+      setKitchenDispatch((curr) => (curr?.id === id ? null : curr));
+    }, 1400);
   };
 
   const handleAddToCart = (
@@ -134,7 +144,7 @@ export default function FullMenuPage() {
         },
       ];
     });
-    triggerBagDrop(product);
+    triggerKitchenDispatch(product);
   };
 
   const filteredMenu = products.filter((p) => {
@@ -152,7 +162,11 @@ export default function FullMenuPage() {
   const menuDownloadUrl = settings.sections.menu_download_url?.trim();
 
   return (
-    <div className="min-h-screen bg-[#F8F9FB] text-zinc-900">
+    <div
+      className={`min-h-screen transition-colors duration-300 ${
+        isDark ? "bg-[#111318] text-white" : "bg-[#F8F9FB] text-zinc-900"
+      }`}
+    >
       <Navbar
         settings={settings}
         cartCount={totalCartItems}
@@ -160,26 +174,36 @@ export default function FullMenuPage() {
         cartIconRef={cartBtnRef}
       />
 
-      <BagDropAnimation
-        activeDrop={bagDrop}
+      <KitchenDispatchAnimation
+        activeDispatch={kitchenDispatch}
         targetRect={cartRect}
         hotelName={settings.hotel_name}
       />
+
+      <FloatingThemeSwitcher theme={theme} onToggle={toggleTheme} />
 
       <main className="pt-28 pb-20 px-4 sm:px-6 mx-auto max-w-7xl">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
           <div>
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-zinc-950 mb-3"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-goldSoft hover:underline mb-3"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Back to Home
             </Link>
-            <h1 className="font-display text-4xl sm:text-5xl font-bold text-zinc-950">
+            <h1
+              className={`font-display text-4xl sm:text-5xl font-bold ${
+                isDark ? "text-white" : "text-zinc-950"
+              }`}
+            >
               Complete Kitchen Menu
             </h1>
-            <p className="mt-2 text-sm text-zinc-600">
+            <p
+              className={`mt-2 text-sm ${
+                isDark ? "text-zinc-400" : "text-zinc-600"
+              }`}
+            >
               {settings.hotel_name} • {settings.location_label}
             </p>
           </div>
@@ -192,7 +216,11 @@ export default function FullMenuPage() {
                 placeholder="Search dishes..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-xl bg-white border border-zinc-200 pl-10 pr-4 py-2.5 text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-950 shadow-sm"
+                className={`w-full rounded-full pl-10 pr-4 py-2.5 text-sm focus:outline-none shadow-sm ${
+                  isDark
+                    ? "bg-white/[0.08] text-white placeholder-zinc-400"
+                    : "bg-white text-zinc-900 placeholder-zinc-400"
+                }`}
               />
             </div>
 
@@ -202,9 +230,9 @@ export default function FullMenuPage() {
                 target="_blank"
                 rel="noopener noreferrer"
                 download
-                className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-950 hover:bg-black px-4 py-2.5 text-xs font-semibold text-white shadow-sm"
+                className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-amber-300 px-4 py-2.5 text-xs font-bold text-zinc-950 shadow-sm"
               >
-                <Download className="h-3.5 w-3.5 text-goldSoft" />
+                <Download className="h-3.5 w-3.5" />
                 <span>Download Menu Card</span>
               </a>
             )}
@@ -212,7 +240,11 @@ export default function FullMenuPage() {
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-zinc-300 hover:bg-zinc-950 hover:text-white px-4 py-2.5 text-xs font-semibold text-zinc-900 shadow-sm transition-colors"
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold shadow-sm transition-colors ${
+                isDark
+                  ? "bg-white/[0.08] hover:bg-white/[0.16] text-white"
+                  : "bg-white hover:bg-zinc-950 hover:text-white text-zinc-900"
+              }`}
             >
               <Printer className="h-3.5 w-3.5" />
               <span>Save / Print PDF</span>
@@ -225,10 +257,12 @@ export default function FullMenuPage() {
           <div className="flex items-center gap-2.5 overflow-x-auto pb-4 mb-8">
             <button
               onClick={() => setActiveCategory("all")}
-              className={`shrink-0 rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
+              className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition-all ${
                 activeCategory === "all"
-                  ? "bg-zinc-950 text-white shadow-md"
-                  : "bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-950 hover:text-white"
+                  ? "bg-gold text-zinc-950 shadow-md"
+                  : isDark
+                  ? "bg-white/[0.08] text-zinc-200 hover:bg-white/[0.16]"
+                  : "bg-white text-zinc-700 hover:bg-zinc-950 hover:text-white"
               }`}
             >
               All Dishes
@@ -237,10 +271,12 @@ export default function FullMenuPage() {
               <button
                 key={cat.id}
                 onClick={() => setActiveCategory(cat.id)}
-                className={`shrink-0 rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
+                className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition-all ${
                   activeCategory === cat.id
-                    ? "bg-zinc-950 text-white shadow-md"
-                    : "bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-950 hover:text-white"
+                    ? "bg-gold text-zinc-950 shadow-md"
+                    : isDark
+                    ? "bg-white/[0.08] text-zinc-200 hover:bg-white/[0.16]"
+                    : "bg-white text-zinc-700 hover:bg-zinc-950 hover:text-white"
                 }`}
               >
                 {cat.name}
@@ -250,12 +286,20 @@ export default function FullMenuPage() {
         )}
 
         {filteredMenu.length === 0 ? (
-          <div className="bg-white rounded-3xl p-14 text-center border border-dashed border-zinc-300 shadow-sm">
-            <UtensilsCrossed className="h-10 w-10 text-ember mx-auto mb-4 opacity-80" />
-            <h3 className="font-display text-2xl font-bold text-zinc-950">
+          <div className="glass-adaptive rounded-3xl p-14 text-center">
+            <UtensilsCrossed className="h-10 w-10 text-goldSoft mx-auto mb-4 opacity-80" />
+            <h3
+              className={`font-display text-2xl font-bold ${
+                isDark ? "text-white" : "text-zinc-950"
+              }`}
+            >
               No Dishes Found
             </h3>
-            <p className="mt-2 text-sm text-zinc-600 max-w-md mx-auto">
+            <p
+              className={`mt-2 text-sm max-w-md mx-auto ${
+                isDark ? "text-zinc-400" : "text-zinc-600"
+              }`}
+            >
               Try clearing your search filter or add dishes from the Admin Panel.
             </p>
           </div>
@@ -264,11 +308,14 @@ export default function FullMenuPage() {
             {filteredMenu.map((item) => (
               <motion.div
                 key={item.id}
-                whileHover={{ y: -3 }}
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                whileHover={{ y: -4 }}
                 onClick={() => setSelectedProduct(item)}
-                className="glass-light rounded-3xl overflow-hidden group cursor-pointer flex flex-col hover:shadow-xl transition-shadow"
+                className="glass-adaptive rounded-3xl overflow-hidden group cursor-pointer flex flex-col hover:shadow-2xl transition-shadow"
               >
-                <div className="relative h-48 bg-zinc-100 overflow-hidden">
+                <div className="relative h-48 bg-zinc-900 overflow-hidden">
                   {item.image_url ? (
                     <img
                       src={item.image_url}
@@ -277,27 +324,47 @@ export default function FullMenuPage() {
                     />
                   ) : (
                     <div className="h-full w-full flex items-center justify-center">
-                      <Flame className="h-10 w-10 text-ember/35" />
+                      <Flame className="h-10 w-10 text-goldSoft/40" />
                     </div>
                   )}
                 </div>
                 <div className="p-5 flex-1 flex flex-col justify-between">
                   <div>
-                    <h3 className="font-display text-xl font-bold text-zinc-950">
+                    <h3
+                      className={`font-display text-xl font-bold ${
+                        isDark ? "text-white" : "text-zinc-950"
+                      }`}
+                    >
                       {item.name}
                     </h3>
                     {item.description && (
-                      <p className="mt-1.5 text-xs sm:text-sm text-zinc-600 line-clamp-2">
+                      <p
+                        className={`mt-1.5 text-xs sm:text-sm line-clamp-2 ${
+                          isDark ? "text-zinc-400" : "text-zinc-600"
+                        }`}
+                      >
                         {item.description}
                       </p>
                     )}
                   </div>
-                  <div className="mt-5 pt-3 border-t border-zinc-100 flex items-center justify-between">
+                  <div
+                    className={`mt-5 pt-3 border-t flex items-center justify-between ${
+                      isDark ? "border-white/10" : "border-zinc-200/70"
+                    }`}
+                  >
                     <div>
-                      <span className="text-[11px] text-zinc-500 block">
+                      <span
+                        className={`text-[11px] block ${
+                          isDark ? "text-zinc-400" : "text-zinc-500"
+                        }`}
+                      >
                         Starting from
                       </span>
-                      <span className="text-base font-bold text-zinc-950">
+                      <span
+                        className={`text-base font-bold ${
+                          isDark ? "text-goldSoft" : "text-zinc-950"
+                        }`}
+                      >
                         {formatRs(item.base_price)}
                       </span>
                     </div>
@@ -307,7 +374,7 @@ export default function FullMenuPage() {
                         e.stopPropagation();
                         setSelectedProduct(item);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-950 hover:bg-black border border-gold/40 px-4 py-2 text-xs font-semibold text-white transition-all active:scale-95"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-bold text-zinc-950 transition-all active:scale-95 shadow-md"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Order
@@ -320,7 +387,7 @@ export default function FullMenuPage() {
         )}
       </main>
 
-      {/* Clean Printable Menu PDF Area (Hidden on screen, formatted for A4/PDF on print) */}
+      {/* Clean Printable Menu PDF Area */}
       <div id="printable-menu-area" className="hidden print:block">
         <div className="border-b-2 border-zinc-900 pb-4 mb-6 flex items-end justify-between">
           <div>
@@ -377,12 +444,13 @@ export default function FullMenuPage() {
         </div>
       </div>
 
-      <Footer settings={settings} />
+      <Footer settings={settings} theme={theme} />
 
       <ProductModal
         product={selectedProduct}
         onClose={() => setSelectedProduct(null)}
         onAddToCart={handleAddToCart}
+        theme={theme}
       />
 
       <CartCheckoutDrawer

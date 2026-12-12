@@ -21,18 +21,19 @@ export default function Navbar({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navLinkCls =
-    "rounded-full px-3.5 py-1.5 text-sm font-medium text-white/90 hover:bg-black hover:text-white hover:-translate-y-0.5 hover:shadow-[0_6px_18px_rgba(0,0,0,0.45)] transition-all duration-200";
+    "rounded-full px-3.5 py-1.5 text-sm font-medium text-white/90 hover:bg-black/80 hover:text-goldSoft hover:-translate-y-0.5 transition-all duration-200";
 
   return (
     <header className="fixed top-0 inset-x-0 z-50 transition-all duration-300">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-3.5">
-        <div className="rounded-full bg-white/[0.08] backdrop-blur-2xl border border-white/20 shadow-[0_10px_40px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.22)] px-4 sm:px-5 py-2.5 flex items-center justify-between gap-4">
-          {/* Brand / Editable 3D Logo */}
+        {/* Pure Borderless Frosted Glass Header Pill */}
+        <div className="rounded-full bg-black/45 backdrop-blur-2xl shadow-[0_14px_44px_rgba(0,0,0,0.42)] px-4 sm:px-5 py-2.5 flex items-center justify-between gap-4">
+          {/* Brand / Borderless 3D Logo */}
           <Link href="/" className="flex items-center gap-3 group shrink-0">
             <img
               src={settings.logo_url || "/images/shinwari-logo.jpg"}
               alt={settings.hotel_name}
-              className="h-10 w-10 rounded-full object-cover border border-gold/40 shadow-md group-hover:scale-105 transition-transform"
+              className="h-10 w-10 rounded-full object-cover shadow-md group-hover:scale-105 transition-transform"
             />
             <div className="leading-tight">
               <div className="font-display text-base sm:text-lg font-bold tracking-wider uppercase text-white group-hover:text-goldSoft transition-colors">
@@ -44,7 +45,7 @@ export default function Navbar({
             </div>
           </Link>
 
-          {/* Center Nav — Black Pill Hover Elevation (Text Never Disappears) */}
+          {/* Center Nav */}
           <nav className="hidden lg:flex items-center gap-1.5">
             <a href="/#menu" className={navLinkCls}>
               Menu
@@ -60,13 +61,13 @@ export default function Navbar({
             </Link>
           </nav>
 
-          {/* Right Formal Obsidian-Glass Actions */}
+          {/* Right Borderless Obsidian + Champagne Gold Actions */}
           <div className="flex items-center gap-2.5">
             <a
               href={`tel:${settings.phone_number.replace(/\s+/g, "")}`}
-              className="hidden sm:inline-flex items-center gap-2 rounded-full bg-black/45 hover:bg-black hover:-translate-y-0.5 border border-white/20 hover:border-white/40 text-white text-xs font-semibold px-4 py-2 transition-all duration-200 shadow-sm hover:shadow-lg"
+              className="hidden sm:inline-flex items-center gap-2 rounded-full bg-white/10 hover:bg-black/80 hover:-translate-y-0.5 text-white text-xs font-semibold px-4 py-2 transition-all duration-200 shadow-sm hover:shadow-lg"
             >
-              <Phone className="h-3.5 w-3.5 text-emerald-400" />
+              <Phone className="h-3.5 w-3.5 text-goldSoft" />
               <span>{settings.phone_number}</span>
             </a>
 
@@ -74,13 +75,13 @@ export default function Navbar({
               ref={cartIconRef}
               onClick={onOpenCart}
               aria-label="Open Order Cart"
-              className="relative inline-flex items-center gap-2 rounded-full bg-[#0B0E13]/95 hover:bg-black hover:-translate-y-0.5 border border-gold/50 hover:border-gold text-white text-xs sm:text-sm font-semibold px-4 py-2 transition-all duration-200 shadow-md hover:shadow-[0_10px_25px_rgba(212,175,55,0.25)] active:scale-95"
+              className="relative inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 hover:-translate-y-0.5 text-zinc-950 text-xs sm:text-sm font-bold px-4 py-2 transition-all duration-200 shadow-[0_8px_24px_rgba(212,175,55,0.3)] active:scale-95"
             >
-              <ShoppingBag className="h-3.5 w-3.5 text-goldSoft sm:hidden" />
+              <ShoppingBag className="h-3.5 w-3.5 sm:hidden" />
               <span className="hidden sm:inline">Order</span>
-              <ArrowRight className="h-3.5 w-3.5 text-goldSoft hidden sm:inline" />
+              <ArrowRight className="h-3.5 w-3.5 hidden sm:inline" />
               {cartCount > 0 && (
-                <span className="ml-0.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-gold text-black px-1.5 text-[11px] font-extrabold">
+                <span className="ml-0.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-zinc-950 text-goldSoft px-1.5 text-[11px] font-extrabold">
                   {cartCount}
                 </span>
               )}
@@ -89,7 +90,7 @@ export default function Navbar({
             <button
               onClick={() => setMobileOpen((v) => !v)}
               aria-label="Toggle Menu"
-              className="lg:hidden inline-flex items-center justify-center rounded-full bg-black/50 border border-white/20 p-2 text-white"
+              className="lg:hidden inline-flex items-center justify-center rounded-full bg-white/10 p-2 text-white"
             >
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -98,7 +99,7 @@ export default function Navbar({
 
         {/* Mobile Menu Drawer */}
         {mobileOpen && (
-          <div className="lg:hidden mt-2 rounded-3xl bg-black/85 backdrop-blur-2xl border border-white/15 p-4 flex flex-col gap-2 text-sm font-medium shadow-2xl">
+          <div className="lg:hidden mt-2 rounded-3xl bg-[#151821]/95 backdrop-blur-2xl p-4 flex flex-col gap-2 text-sm font-medium shadow-2xl">
             <a
               href="/#menu"
               onClick={() => setMobileOpen(false)}
@@ -129,9 +130,9 @@ export default function Navbar({
             </Link>
             <a
               href={`tel:${settings.phone_number.replace(/\s+/g, "")}`}
-              className="mt-1 inline-flex items-center justify-center gap-2 rounded-full bg-[#0B0E13] border border-gold/50 text-white py-2.5 font-semibold"
+              className="mt-1 inline-flex items-center justify-center gap-2 rounded-full bg-gold text-zinc-950 py-2.5 font-bold"
             >
-              <Phone className="h-4 w-4 text-emerald-400" />
+              <Phone className="h-4 w-4" />
               <span>Call {settings.phone_number}</span>
             </a>
           </div>
