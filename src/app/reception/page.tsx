@@ -56,6 +56,7 @@ export default function ReceptionPage() {
   const [riders, setRiders] = useState<Rider[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [activeTab, setActiveTab] = useState<string>("pending");
+  const [selectedRiders, setSelectedRiders] = useState<Record<string, string>>({});
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [printData, setPrintData] = useState<{
     mode: "kot" | "bill";
@@ -237,15 +238,11 @@ export default function ReceptionPage() {
     { id: "pending", label: `New (${pendingCount})` },
     {
       id: "cooking",
-      label: `Cooking (${orders.filter((o) => o.status === "cooking").length})`,
-    },
-    {
-      id: "ready",
-      label: `Ready (${orders.filter((o) => o.status === "ready").length})`,
+      label: `Accepted (${orders.filter((o) => o.status === "cooking" || o.status === "ready").length})`,
     },
     {
       id: "out_for_delivery",
-      label: `On Way (${
+      label: `With Rider (${
         orders.filter(
           (o) => o.status === "out_for_delivery" || o.status === "arrived"
         ).length
@@ -257,6 +254,8 @@ export default function ReceptionPage() {
   const visibleOrders = orders.filter((o) =>
     activeTab === "out_for_delivery"
       ? o.status === "out_for_delivery" || o.status === "arrived"
+      : activeTab === "cooking"
+      ? o.status === "cooking" || o.status === "ready"
       : o.status === activeTab
   );
 
@@ -436,40 +435,65 @@ export default function ReceptionPage() {
                     </div>
 
                     {order.status === "pending" && (
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          onClick={() =>
-                            updateOrderStatus(order.id, "cooking", {
-                              accepted_at: new Date().toISOString(),
-                            })
-                          }
-                          className="rounded-xl bg-emerald-600 hover:bg-emerald-500 py-2.5 text-xs font-semibold text-white flex items-center justify-center gap-1"
-                        >
-                          <Check className="h-3.5 w-3.5" /> Accept & Cook
-                        </button>
-                        <button
-                          onClick={() =>
-                            updateOrderStatus(order.id, "cancelled", {
-                              cancel_reason: "Cancelled by Reception",
-                            })
-                          }
-                          className="rounded-xl bg-red-600/80 hover:bg-red-600 py-2.5 text-xs font-semibold text-white flex items-center justify-center gap-1"
-                        >
-                          <XCircle className="h-3.5 w-3.5" /> Cancel
-                        </button>
+                      <div className="space-y-2">
+                        {order.order_type === "delivery" && (
+                          <select
+                            value={selectedRiders[order.id] || ""}
+                            onChange={(e) =>
+                              setSelectedRiders((prev) => ({
+                                ...prev,
+                                [order.id]: e.target.value,
+                              }))
+                            }
+                            className="w-full rounded-xl bg-charcoal border border-white/15 px-3 py-2.5 text-xs text-white"
+                          >
+                            <option value="">Select Rider (Optional - Assign Now or Later)</option>
+                            {riders.map((r) => (
+                              <option key={r.id} value={r.id}>
+                                {r.name} ({r.phone})
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            onClick={() => {
+                              const chosenRider = selectedRiders[order.id];
+                              const now = new Date().toISOString();
+                              if (order.order_type === "delivery" && chosenRider) {
+                                updateOrderStatus(order.id, "out_for_delivery", {
+                                  accepted_at: now,
+                                  rider_id: chosenRider,
+                                  dispatched_at: now,
+                                });
+                              } else {
+                                updateOrderStatus(order.id, "cooking", {
+                                  accepted_at: now,
+                                });
+                              }
+                            }}
+                            className="rounded-xl bg-emerald-600 hover:bg-emerald-500 py-2.5 px-2 text-xs font-semibold text-white flex items-center justify-center gap-1"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            {order.order_type === "delivery" && selectedRiders[order.id]
+                              ? "Accept & Send Rider"
+                              : "Accept Order"}
+                          </button>
+                          <button
+                            onClick={() =>
+                              updateOrderStatus(order.id, "cancelled", {
+                                cancel_reason: "Cancelled by Reception",
+                              })
+                            }
+                            className="rounded-xl bg-red-600/80 hover:bg-red-600 py-2.5 text-xs font-semibold text-white flex items-center justify-center gap-1"
+                          >
+                            <XCircle className="h-3.5 w-3.5" /> Cancel
+                          </button>
+                        </div>
                       </div>
                     )}
 
-                    {order.status === "cooking" && (
-                      <button
-                        onClick={() => updateOrderStatus(order.id, "ready")}
-                        className="w-full rounded-xl bg-amber-600 hover:bg-amber-500 py-2.5 text-xs font-semibold text-white flex items-center justify-center gap-1.5"
-                      >
-                        <ChefHat className="h-4 w-4" /> Mark Ready
-                      </button>
-                    )}
-
-                    {order.status === "ready" &&
+                    {(order.status === "cooking" || order.status === "ready") &&
                       order.order_type === "delivery" && (
                         <div className="flex gap-2">
                           <select
@@ -481,7 +505,7 @@ export default function ReceptionPage() {
                                 dispatched_at: new Date().toISOString(),
                               });
                             }}
-                            className="flex-1 rounded-xl bg-charcoal border border-white/15 px-3 py-2.5 text-xs text-white"
+                            className="flex-1 rounded-xl bg-charcoal border border-emerald-500/40 px-3 py-2.5 text-xs font-semibold text-white"
                           >
                             <option value="">Assign Rider & Dispatch...</option>
                             {riders.map((r) => (
@@ -493,7 +517,7 @@ export default function ReceptionPage() {
                         </div>
                       )}
 
-                    {order.status === "ready" &&
+                    {(order.status === "cooking" || order.status === "ready") &&
                       order.order_type !== "delivery" && (
                         <button
                           onClick={() =>
@@ -501,7 +525,7 @@ export default function ReceptionPage() {
                               delivered_at: new Date().toISOString(),
                             })
                           }
-                          className="w-full rounded-xl bg-emerald-600 py-2.5 text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+                          className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 py-2.5 text-xs font-semibold text-white flex items-center justify-center gap-1.5"
                         >
                           <Truck className="h-4 w-4" /> Mark Picked Up / Served
                         </button>

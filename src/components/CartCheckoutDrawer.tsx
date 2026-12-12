@@ -163,7 +163,7 @@ export default function CartCheckoutDrawer({
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", damping: 28, stiffness: 260 }}
-            className="glass-panel w-full max-w-md h-full flex flex-col border-l border-white/15"
+            className="glass-panel w-full max-w-xl h-full flex flex-col border-l border-white/15"
           >
             {/* Header */}
             <div className="px-6 py-5 border-b border-white/10 flex items-center justify-between">
@@ -270,70 +270,109 @@ export default function CartCheckoutDrawer({
                   </div>
 
                   {/* Checkout Form */}
-                  <form id="checkout-form" onSubmit={handleCheckout} className="space-y-3.5">
-                    <input
-                      type="text"
-                      required
-                      placeholder="Full Name"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
-                    />
-                    <input
-                      type="tel"
-                      required
-                      placeholder="Mobile Number (e.g. 03001234567)"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
-                    />
+                  <form id="checkout-form" onSubmit={handleCheckout} className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                          Full Name *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g. Ahmed Khan"
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                          className="w-full rounded-2xl bg-white/5 border border-white/15 px-4 py-3.5 text-base text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                          Mobile Number *
+                        </label>
+                        <input
+                          type="tel"
+                          required
+                          placeholder="03001234567"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          className="w-full rounded-2xl bg-white/5 border border-white/15 px-4 py-3.5 text-base text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
+                        />
+                      </div>
+                    </div>
 
                     {orderType === "delivery" && (
-                      <div className="space-y-2.5">
-                        <textarea
-                          required
-                          rows={2}
-                          placeholder="Full Delivery Address (House, Street, Sector/Area)"
-                          value={address}
-                          onChange={(e) => setAddress(e.target.value)}
-                          className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
-                        />
+                      <div className="space-y-3">
+                        <div>
+                          <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                            Complete Delivery Address *
+                          </label>
+                          <textarea
+                            required
+                            rows={3}
+                            placeholder="House #, Street #, Sector / Mohalla, Rawalpindi"
+                            value={address}
+                            onChange={(e) => setAddress(e.target.value)}
+                            className="w-full rounded-2xl bg-white/5 border border-white/15 px-4 py-3.5 text-base text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
+                          />
+                        </div>
 
-                        {/* 2-Step Custom GPS Pre-Permission Trigger */}
-                        <button
-                          type="button"
-                          onClick={() => setShowGpsPrompt(true)}
-                          className={`w-full flex items-center justify-between rounded-xl px-4 py-2.5 text-xs font-semibold border transition-all ${
+                        {/* Spacious 2-Step Custom GPS Pre-Permission Card */}
+                        <div
+                          className={`rounded-2xl p-4 border transition-all ${
                             lat && lng
-                              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                              : "border-goldSoft/30 bg-gold/10 text-goldSoft hover:bg-gold/15"
+                              ? "border-emerald-500/40 bg-emerald-500/10"
+                              : "border-goldSoft/30 bg-gold/10"
                           }`}
                         >
-                          <span className="inline-flex items-center gap-2">
-                            {lat && lng ? (
-                              <CheckCircle2 className="h-4 w-4" />
-                            ) : (
-                              <Navigation className="h-4 w-4" />
-                            )}
-                            {lat && lng
-                              ? "Exact GPS Location Attached for Rider"
-                              : "Pin Exact GPS Location (Faster Delivery)"}
-                          </span>
-                          <MapPin className="h-3.5 w-3.5" />
-                        </button>
-                        {gpsStatus && (
-                          <p className="text-[11px] text-zinc-400">{gpsStatus}</p>
-                        )}
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                              <div className="text-sm font-semibold text-white flex items-center gap-2">
+                                {lat && lng ? (
+                                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                                ) : (
+                                  <Navigation className="h-4 w-4 text-goldSoft" />
+                                )}
+                                {lat && lng
+                                  ? "Live GPS Pin Attached!"
+                                  : "Pin Live Location (Recommended)"}
+                              </div>
+                              <p className="text-xs text-zinc-300 mt-0.5">
+                                {lat && lng
+                                  ? `Coordinates locked (${lat.toFixed(4)}, ${lng.toFixed(4)})`
+                                  : "Rider ko ghar dhundne mein asani hogi"}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setShowGpsPrompt(true)}
+                              className={`shrink-0 rounded-xl px-4 py-2.5 text-xs font-bold transition-all ${
+                                lat && lng
+                                  ? "bg-emerald-600 text-white"
+                                  : "bg-ember hover:bg-emberHover text-white"
+                              }`}
+                            >
+                              {lat && lng ? "Update Pin" : "Share Location"}
+                            </button>
+                          </div>
+                          {gpsStatus && (
+                            <p className="text-xs text-zinc-300 mt-2">{gpsStatus}</p>
+                          )}
+                        </div>
                       </div>
                     )}
 
-                    <input
-                      type="text"
-                      placeholder="Cooking notes (e.g. Kam mirch, extra ginger)"
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                      className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
-                    />
+                    <div>
+                      <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                        Cooking Notes (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Kam mirch, extra ginger, spicy"
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        className="w-full rounded-2xl bg-white/5 border border-white/15 px-4 py-3.5 text-base text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
+                      />
+                    </div>
 
                     {errorMsg && (
                       <div className="rounded-xl bg-red-500/15 border border-red-500/30 p-3 text-xs text-red-300">

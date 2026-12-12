@@ -61,9 +61,16 @@ export default function AdminPage() {
     is_special: false,
     is_deal: false,
     deal_badge: "",
-    variationsText: "Half:1200, Full:2200",
-    addonsText: "Roghni Naan:80, Mint Raita:120, Cold Drink 1.5L:220",
   });
+  const [enableVariations, setEnableVariations] = useState(false);
+  const [variationsList, setVariationsList] = useState<ProductOption[]>([
+    { label: "Half", price: 0 },
+    { label: "Full", price: 0 },
+  ]);
+  const [enableAddons, setEnableAddons] = useState(false);
+  const [addonsList, setAddonsList] = useState<ProductOption[]>([
+    { label: "Roghni Naan", price: 80 },
+  ]);
 
   // New Rider Form
   const [riderForm, setRiderForm] = useState({
@@ -174,6 +181,12 @@ export default function AdminPage() {
   const handleAddProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!prodForm.name.trim() || !prodForm.base_price) return;
+    const cleanVariations = enableVariations
+      ? variationsList.filter((v) => v.label.trim() && Number(v.price) > 0)
+      : [];
+    const cleanAddons = enableAddons
+      ? addonsList.filter((a) => a.label.trim() && Number(a.price) >= 0)
+      : [];
     const { error } = await supabase.from("products").insert({
       name: prodForm.name.trim(),
       description: prodForm.description.trim(),
@@ -183,8 +196,8 @@ export default function AdminPage() {
       is_special: prodForm.is_special,
       is_deal: prodForm.is_deal,
       deal_badge: prodForm.deal_badge.trim(),
-      variations: parseOptions(prodForm.variationsText),
-      addons: parseOptions(prodForm.addonsText),
+      variations: cleanVariations,
+      addons: cleanAddons,
       is_available: true,
     });
     if (error) notify(error.message);
@@ -607,30 +620,152 @@ export default function AdminPage() {
                 </label>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-[11px] text-zinc-400">
-                    Variations (Label:Price, comma separated)
-                  </label>
-                  <input
-                    value={prodForm.variationsText}
-                    onChange={(e) =>
-                      setProdForm({ ...prodForm, variationsText: e.target.value })
-                    }
-                    className="mt-1 w-full rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-white"
-                  />
+              {/* Toggleable Variations & Add-ons Builders */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {/* Variations Toggle Card */}
+                <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="font-semibold text-white text-xs">
+                        Variations (Half / Full)
+                      </div>
+                      <div className="text-[11px] text-zinc-400">
+                        Optional size/portion rates for this dish
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEnableVariations((v) => !v)}
+                      className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                        enableVariations
+                          ? "bg-emerald-600 text-white"
+                          : "glass-pill text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      {enableVariations ? "ON" : "OFF"}
+                    </button>
+                  </div>
+
+                  {enableVariations && (
+                    <div className="space-y-2 pt-1">
+                      {variationsList.map((v, idx) => (
+                        <div key={idx} className="flex gap-2 items-center">
+                          <input
+                            value={v.label}
+                            onChange={(e) => {
+                              const next = [...variationsList];
+                              next[idx] = { ...next[idx], label: e.target.value };
+                              setVariationsList(next);
+                            }}
+                            placeholder="e.g. Half / 1 Kg"
+                            className="flex-1 rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-xs text-white"
+                          />
+                          <input
+                            type="number"
+                            value={v.price || ""}
+                            onChange={(e) => {
+                              const next = [...variationsList];
+                              next[idx] = { ...next[idx], price: Number(e.target.value) };
+                              setVariationsList(next);
+                            }}
+                            placeholder="Rs."
+                            className="w-24 rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-xs text-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setVariationsList(variationsList.filter((_, i) => i !== idx))
+                            }
+                            className="p-2 text-zinc-400 hover:text-red-400"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setVariationsList([...variationsList, { label: "", price: 0 }])
+                        }
+                        className="inline-flex items-center gap-1 rounded-xl glass-pill px-3 py-1.5 text-[11px] font-semibold text-goldSoft hover:bg-white/10"
+                      >
+                        <Plus className="h-3 w-3" /> Add Variation
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <div>
-                  <label className="text-[11px] text-zinc-400">
-                    Add-ons (Label:Price, comma separated)
-                  </label>
-                  <input
-                    value={prodForm.addonsText}
-                    onChange={(e) =>
-                      setProdForm({ ...prodForm, addonsText: e.target.value })
-                    }
-                    className="mt-1 w-full rounded-xl bg-white/5 border border-white/10 px-4 py-2.5 text-white"
-                  />
+
+                {/* Add-ons Toggle Card */}
+                <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="font-semibold text-white text-xs">
+                        Extra Add-ons (Naan / Raita / Drinks)
+                      </div>
+                      <div className="text-[11px] text-zinc-400">
+                        Turn ON only if this dish needs extra items
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEnableAddons((v) => !v)}
+                      className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                        enableAddons
+                          ? "bg-emerald-600 text-white"
+                          : "glass-pill text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      {enableAddons ? "ON" : "OFF"}
+                    </button>
+                  </div>
+
+                  {enableAddons && (
+                    <div className="space-y-2 pt-1">
+                      {addonsList.map((a, idx) => (
+                        <div key={idx} className="flex gap-2 items-center">
+                          <input
+                            value={a.label}
+                            onChange={(e) => {
+                              const next = [...addonsList];
+                              next[idx] = { ...next[idx], label: e.target.value };
+                              setAddonsList(next);
+                            }}
+                            placeholder="e.g. Roghni Naan"
+                            className="flex-1 rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-xs text-white"
+                          />
+                          <input
+                            type="number"
+                            value={a.price || ""}
+                            onChange={(e) => {
+                              const next = [...addonsList];
+                              next[idx] = { ...next[idx], price: Number(e.target.value) };
+                              setAddonsList(next);
+                            }}
+                            placeholder="Rs."
+                            className="w-24 rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-xs text-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAddonsList(addonsList.filter((_, i) => i !== idx))
+                            }
+                            className="p-2 text-zinc-400 hover:text-red-400"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAddonsList([...addonsList, { label: "", price: 0 }])
+                        }
+                        className="inline-flex items-center gap-1 rounded-xl glass-pill px-3 py-1.5 text-[11px] font-semibold text-goldSoft hover:bg-white/10"
+                      >
+                        <Plus className="h-3 w-3" /> Add Extra Item
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
