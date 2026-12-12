@@ -1,51 +1,51 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  MapPin,
-  Phone,
+  Bike,
   CheckCircle2,
-  Clock,
+  ChevronDown,
   KeyRound,
   LogOut,
-  ChevronDown,
-  ChevronUp,
+  MapPin,
   Navigation,
+  Phone,
+  ShieldAlert,
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { OrderRecord } from "@/lib/types";
-import { formatCountdown, formatRs } from "@/lib/utils";
+import { formatRs } from "@/lib/utils";
 
 interface RiderSession {
   id: string;
   name: string;
   phone: string;
   pin: string;
-  session_token?: string;
+  session_token: string;
 }
 
-function calcDistanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number) {
   const R = 6371000;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
   const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLng / 2) *
-      Math.sin(dLng / 2);
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
 export default function RiderPortalPage() {
   const [session, setSession] = useState<RiderSession | null>(null);
-  const [riderLat, setRiderLat] = useState<number | null>(null);
-  const [riderLng, setRiderLng] = useState<number | null>(null);
-  const [riderAcc, setRiderAcc] = useState<number | null>(null);
-  const [gpsError, setGpsError] = useState<string>("");
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
   const [loginError, setLoginError] = useState("");
+
+  const [riderLat, setRiderLat] = useState<number | null>(null);
+  const [riderLng, setRiderLng] = useState<number | null>(null);
+  const [riderAcc, setRiderAcc] = useState<number | null>(null);
+  const [gpsError, setGpsError] = useState("");
+
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [otpModalOrder, setOtpModalOrder] = useState<OrderRecord | null>(null);
@@ -53,67 +53,57 @@ export default function RiderPortalPage() {
   const [actionMsg, setActionMsg] = useState("");
 
   useEffect(() => {
-    const saved = localStorage.getItem("shinwari_rider_session");
-    if (saved) {
-      try {
-        setSession(JSON.parse(saved));
-      } catch {
-        // ignore
-      }
+    try {
+      const saved = localStorage.getItem("shinwari_rider_session");
+      if (saved) setSession(JSON.parse(saved));
+    } catch {
+      // ignore
     }
   }, []);
 
-  const loadAssignedOrders = async (s: RiderSession) => {
-    const { data, error } = await supabase.rpc("get_rider_orders", {
-      p_rider_id: s.id,
-      p_pin: s.pin,
-      p_session_token: s.session_token || null,
-    });
-    if (error && error.message.toLowerCase().includes("unauthorized")) {
-      localStorage.removeItem("shinwari_rider_session");
-      setSession(null);
-      setLoginError("Session ended or reset by Admin. Please sign in again.");
-      return;
-    }
-    if (!error && Array.isArray(data)) {
-      setOrders(data as OrderRecord[]);
-    }
-  };
-
-  const startRiderGps = () => {
+  const startGps = useCallback(() => {
     if (!navigator.geolocation) {
-      setGpsError("GPS is not supported on this device/browser.");
+      setGpsError("GPS not supported");
       return;
     }
-    setGpsError("");
-    return navigator.geolocation.watchPosition(
+    navigator.geolocation.watchPosition(
       (pos) => {
         setRiderLat(pos.coords.latitude);
         setRiderLng(pos.coords.longitude);
         setRiderAcc(Math.round(pos.coords.accuracy));
         setGpsError("");
       },
-      (err) => {
-        setGpsError(
-          err.code === 1
-            ? "Location permission denied! Enable GPS in browser settings to mark Reached Gate."
-            : "Waiting for GPS signal..."
-        );
-      },
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+      (err) => setGpsError(err.message),
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
     );
-  };
+  }, []);
 
   useEffect(() => {
-    if (!session) return;
-    loadAssignedOrders(session);
-    const poll = setInterval(() => loadAssignedOrders(session), 8000);
-    const watchId = startRiderGps();
-    return () => {
-      clearInterval(poll);
-      if (typeof watchId === "number") navigator.geolocation.clearWatch(watchId);
-    };
+    if (session) startGps();
+  }, [session, startGps]);
+
+  const fetchOrders = useCallback(async () => {
+    if (!isSupabaseConfigured || !session) return;
+    const { data, error } = await supabase.rpc("get_rider_orders", {
+      p_rider_id: session.id,
+      p_pin: session.pin,
+      p_session_token: session.session_token,
+    });
+    if (error) {
+      if (error.message.toLowerCase().includes("unauthorized")) {
+        localStorage.removeItem("shinwari_rider_session");
+        setSession(null);
+      }
+      return;
+    }
+    if (Array.isArray(data)) setOrders(data as OrderRecord[]);
   }, [session]);
+
+  useEffect(() => {
+    fetchOrders();
+    const poll = setInterval(fetchOrders, 8000);
+    return () => clearInterval(poll);
+  }, [fetchOrders]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -123,121 +113,112 @@ export default function RiderPortalPage() {
       p_pin: pin.trim(),
     });
     if (error || !data) {
-      setLoginError(error?.message || "Invalid phone or 4-digit PIN.");
+      setLoginError(error?.message || "Invalid phone or PIN");
       return;
     }
-    const newSession: RiderSession = {
+    const nextSession: RiderSession = {
       id: data.id,
       name: data.name,
       phone: data.phone,
       pin: pin.trim(),
       session_token: data.session_token,
     };
-    localStorage.setItem("shinwari_rider_session", JSON.stringify(newSession));
-    setSession(newSession);
+    localStorage.setItem("shinwari_rider_session", JSON.stringify(nextSession));
+    setSession(nextSession);
   };
 
-  const handleReachedGate = async (order: OrderRecord) => {
-    if (!session) return;
-    setActionMsg("");
-    if (riderLat === null || riderLng === null) {
-      setActionMsg("Please enable your Rider GPS first before marking Reached Gate.");
-      startRiderGps();
-      return;
+  const handleLogout = async () => {
+    if (session) {
+      await supabase.rpc("rider_logout", {
+        p_rider_id: session.id,
+        p_pin: session.pin,
+      });
     }
-    if (order.delivery_lat && order.delivery_lng) {
-      const dist = calcDistanceMeters(
-        riderLat,
-        riderLng,
-        order.delivery_lat,
-        order.delivery_lng
-      );
-      if (dist > 100) {
-        setActionMsg(
-          `You are ${Math.round(dist)}m away from customer gate. Reach within 100m first.`
-        );
-        return;
-      }
-    }
+    localStorage.removeItem("shinwari_rider_session");
+    setSession(null);
+  };
+
+  const handleReachedGate = async (o: OrderRecord) => {
+    if (!session || riderLat == null || riderLng == null) return;
     const { error } = await supabase.rpc("rider_reached_gate", {
-      p_order_id: order.id,
+      p_order_id: o.id,
       p_rider_id: session.id,
       p_pin: session.pin,
       p_rider_lat: riderLat,
       p_rider_lng: riderLng,
     });
     if (error) setActionMsg(error.message);
-    else loadAssignedOrders(session);
+    else {
+      setActionMsg("");
+      fetchOrders();
+    }
   };
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!session || !otpModalOrder) return;
-    setActionMsg("");
-    const { data, error } = await supabase.rpc("verify_delivery_otp", {
+    const { error } = await supabase.rpc("verify_delivery_otp", {
       p_order_id: otpModalOrder.id,
       p_rider_id: session.id,
       p_pin: session.pin,
       p_otp: otpInput.trim(),
     });
-    if (error) {
-      setActionMsg(error.message);
-      loadAssignedOrders(session);
-      return;
+    if (error) setActionMsg(error.message);
+    else {
+      setOtpModalOrder(null);
+      setOtpInput("");
+      setActionMsg("");
+      fetchOrders();
     }
-    setOtpModalOrder(null);
-    setOtpInput("");
-    if (data?.late_guarantee_triggered) {
-      alert("OTP Verified! Note: Order was late — Free Guarantee Applied.");
-    } else {
-      alert("OTP Verified! Order Delivered Successfully.");
-    }
-    loadAssignedOrders(session);
   };
 
   if (!session) {
     return (
-      <div className="min-h-screen bg-obsidian flex items-center justify-center p-4">
+      <div className="min-h-screen bg-[#0a0c10] text-white flex items-center justify-center p-4 relative overflow-hidden">
+        <div
+          className="fixed inset-0 bg-cover bg-center opacity-35"
+          style={{ backgroundImage: "url('/images/dashboard-bg.jpg')" }}
+        />
         <form
           onSubmit={handleLogin}
-          className="glass-panel max-w-sm w-full rounded-3xl p-7 space-y-5"
+          className="relative z-10 glass-panel rounded-3xl p-8 max-w-md w-full space-y-5"
         >
-          <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-goldSoft">
-              Shinwari Delivery Team
-            </span>
-            <h1 className="font-display text-2xl font-bold text-white mt-1">
-              Rider Login
-            </h1>
-            <p className="text-xs text-zinc-400 mt-1">
-              1-time login with your phone number and 4-digit staff PIN.
-            </p>
+          <div className="flex items-center gap-3">
+            <div className="h-11 w-11 rounded-2xl bg-gold/20 flex items-center justify-center text-goldSoft">
+              <Bike className="h-6 w-6" />
+            </div>
+            <div>
+              <span className="text-xs font-bold uppercase tracking-widest text-goldSoft">
+                Rider Cockpit
+              </span>
+              <h1 className="font-display text-2xl font-bold">Sign In to Rider Desk</h1>
+            </div>
           </div>
-          <input
-            type="tel"
-            required
-            placeholder="Phone Number"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white"
-          />
-          <input
-            type="password"
-            required
-            maxLength={4}
-            placeholder="4-Digit Staff PIN"
-            value={pin}
-            onChange={(e) => setPin(e.target.value)}
-            className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white tracking-[0.3em]"
-          />
+
           {loginError && (
-            <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl p-3">
+            <div className="rounded-xl bg-red-500/20 border border-red-400/40 p-3 text-xs text-red-200">
               {loginError}
             </div>
           )}
+
+          <input
+            required
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="Rider Phone"
+            className="w-full rounded-xl bg-white/10 border border-white/15 px-4 py-3 text-sm"
+          />
+          <input
+            required
+            type="password"
+            value={pin}
+            onChange={(e) => setPin(e.target.value)}
+            placeholder="4-Digit Staff PIN"
+            className="w-full rounded-xl bg-white/10 border border-white/15 px-4 py-3 text-sm"
+          />
           <button
             type="submit"
-            className="w-full rounded-xl bg-ember hover:bg-emberHover py-3.5 text-sm font-semibold text-white"
+            className="w-full rounded-xl bg-gold hover:bg-amber-300 py-3 text-sm font-extrabold text-zinc-950"
           >
             Sign In to Rider Desk
           </button>
@@ -247,293 +228,201 @@ export default function RiderPortalPage() {
   }
 
   return (
-    <div className="min-h-screen bg-obsidian text-zinc-100 p-4 sm:p-6">
-      <div className="mx-auto max-w-2xl space-y-6">
-        <div className="glass-panel rounded-2xl px-5 py-4 flex items-center justify-between">
+    <div className="min-h-screen bg-[#090b10] text-white relative">
+      <div
+        className="fixed inset-0 bg-cover bg-center opacity-25 pointer-events-none"
+        style={{ backgroundImage: "url('/images/dashboard-bg.jpg')" }}
+      />
+
+      <div className="relative z-10 mx-auto max-w-2xl px-4 py-6 space-y-5">
+        <header className="glass-panel rounded-3xl px-5 py-4 flex items-center justify-between">
           <div>
-            <div className="text-xs text-goldSoft font-semibold">
-              Rider Active
+            <div className="text-xs text-goldSoft font-bold uppercase tracking-wider">
+              Active Rider
             </div>
-            <div className="font-display text-lg font-bold text-white">
-              {session.name}
-            </div>
+            <div className="font-display text-lg font-extrabold">{session.name}</div>
           </div>
           <button
-            onClick={async () => {
-              if (session) {
-                await supabase.rpc("rider_logout", {
-                  p_rider_id: session.id,
-                  p_pin: session.pin,
-                });
-              }
-              localStorage.removeItem("shinwari_rider_session");
-              setSession(null);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl glass-pill px-3.5 py-2 text-xs text-zinc-300"
+            onClick={handleLogout}
+            className="inline-flex items-center gap-1.5 rounded-full bg-red-500/20 px-4 py-2 text-xs font-bold text-red-200"
           >
             <LogOut className="h-3.5 w-3.5" />
             Logout
           </button>
-        </div>
+        </header>
 
-        {/* Live Rider GPS Bar */}
-        <div
-          className={`rounded-2xl px-4 py-3 border flex flex-wrap items-center justify-between gap-2 text-xs ${
-            riderLat && riderLng
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-              : "border-amber-500/40 bg-amber-500/10 text-amber-200"
-          }`}
-        >
+        <div className="glass-panel rounded-2xl px-4 py-3 flex items-center justify-between text-xs">
           <div className="flex items-center gap-2">
-            <Navigation className="h-4 w-4 shrink-0" />
-            <span>
-              {riderLat && riderLng
-                ? `Live Rider GPS Active (±${riderAcc ?? 0}m)`
-                : gpsError || "Rider GPS not active — allow location to unlock Reached Gate"}
-            </span>
+            <MapPin className="h-4 w-4 text-emerald-400" />
+            {gpsError ? (
+              <span className="text-red-300">{gpsError}</span>
+            ) : riderLat ? (
+              <span className="text-emerald-300 font-semibold">
+                Live GPS Active (±{riderAcc}m)
+              </span>
+            ) : (
+              <span className="text-amber-300">Acquiring GPS...</span>
+            )}
           </div>
-          {(!riderLat || !riderLng) && (
-            <button
-              type="button"
-              onClick={() => startRiderGps()}
-              className="rounded-lg bg-amber-500 text-black font-bold px-3 py-1.5 text-[11px]"
-            >
-              Enable Rider GPS
-            </button>
-          )}
+          <button
+            onClick={startGps}
+            className="rounded-full bg-white/10 px-3 py-1 font-bold"
+          >
+            Enable Rider GPS
+          </button>
         </div>
 
         {actionMsg && (
-          <div className="rounded-xl bg-red-500/15 border border-red-500/30 p-3 text-xs text-red-300">
-            {actionMsg}
+          <div className="rounded-2xl bg-red-500/20 border border-red-400/40 p-3 text-xs text-red-200 flex items-center gap-2">
+            <ShieldAlert className="h-4 w-4 shrink-0" />
+            <span>{actionMsg}</span>
           </div>
         )}
 
-        {orders.length === 0 ? (
-          <div className="glass-panel rounded-3xl p-12 text-center text-zinc-400 text-sm">
-            No active orders assigned to you right now.
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {orders.map((order) => {
-              const countdown = formatCountdown(
-                order.deadline_at,
-                order.arrived_at
-              );
-              const isExpanded = expandedId === order.id;
-              const mapsUrl =
-                order.delivery_lat && order.delivery_lng
-                  ? `https://www.google.com/maps/dir/?api=1&destination=${order.delivery_lat},${order.delivery_lng}`
-                  : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                      order.delivery_address
-                    )}`;
-              const distanceMeters =
-                riderLat !== null &&
-                riderLng !== null &&
-                order.delivery_lat &&
-                order.delivery_lng
-                  ? Math.round(
-                      calcDistanceMeters(
-                        riderLat,
-                        riderLng,
-                        order.delivery_lat,
-                        order.delivery_lng
-                      )
-                    )
+        <div className="space-y-4">
+          {orders.length === 0 ? (
+            <div className="glass-panel rounded-3xl p-10 text-center text-sm text-slate-400">
+              No active delivery orders assigned yet.
+            </div>
+          ) : (
+            orders.map((o) => {
+              const distMeters =
+                riderLat != null &&
+                riderLng != null &&
+                o.delivery_lat != null &&
+                o.delivery_lng != null
+                  ? haversineMeters(riderLat, riderLng, o.delivery_lat, o.delivery_lng)
                   : null;
-              const isWithinGate =
-                riderLat !== null &&
-                riderLng !== null &&
-                (distanceMeters === null || distanceMeters <= 100);
+              const within100m = distMeters !== null && distMeters <= 100;
+              const inv = Array.isArray(o.invoices) ? o.invoices[0] : o.invoices;
+              const expanded = expandedId === o.id;
 
               return (
-                <div
-                  key={order.id}
-                  className="glass-panel rounded-3xl p-5 space-y-4 border border-white/15"
-                >
+                <div key={o.id} className="glass-panel rounded-3xl p-5 space-y-4">
                   <div
-                    onClick={() =>
-                      setExpandedId(isExpanded ? null : order.id)
-                    }
+                    onClick={() => setExpandedId(expanded ? null : o.id)}
                     className="flex items-start justify-between gap-3 cursor-pointer"
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold bg-ember/25 text-ember px-2.5 py-0.5 rounded-lg">
-                          #{order.order_number}
+                        <span className="font-display text-lg font-extrabold text-goldSoft">
+                          #{o.order_number}
                         </span>
-                        <span className="font-display text-lg font-bold text-white">
-                          {order.customer_name}
-                        </span>
+                        {distMeters !== null && (
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                              within100m
+                                ? "bg-emerald-500/20 text-emerald-300"
+                                : "bg-amber-500/20 text-amber-300"
+                            }`}
+                          >
+                            {distMeters}m away
+                          </span>
+                        )}
                       </div>
-                      <p className="text-xs text-zinc-300 mt-1.5 flex items-start gap-1.5">
-                        <MapPin className="h-3.5 w-3.5 text-goldSoft shrink-0 mt-0.5" />
-                        <span>{order.delivery_address}</span>
-                      </p>
-                      {distanceMeters !== null && (
-                        <p
-                          className={`text-[11px] font-semibold mt-1 ${
-                            distanceMeters <= 100 ? "text-emerald-400" : "text-amber-300"
-                          }`}
-                        >
-                          {distanceMeters <= 100
-                            ? `At Customer Gate (${distanceMeters}m away)`
-                            : `Distance to Customer: ${distanceMeters}m away`}
-                        </p>
-                      )}
+                      <div className="font-bold text-sm mt-1">{o.customer_name}</div>
+                      <div className="text-xs text-slate-400">{o.delivery_address}</div>
                     </div>
-                    <div className="text-right shrink-0">
-                      <div className="text-sm font-bold text-goldSoft">
-                        {formatRs(
-                          (order as unknown as { grand_total: number })
-                            .grand_total || 0
-                        )}
+                    <div className="text-right">
+                      <div className="font-bold text-sm text-goldSoft">
+                        {formatRs(inv?.grand_total || 0)}
                       </div>
-                      {order.sla_eligible && (
-                        <div className="text-[11px] font-mono text-emerald-400 mt-1 flex items-center justify-end gap-1">
-                          <Clock className="h-3 w-3" />
-                          {countdown.text}
-                        </div>
-                      )}
-                      <div className="mt-1 text-zinc-500 flex justify-end">
-                        {isExpanded ? (
-                          <ChevronUp className="h-4 w-4" />
-                        ) : (
-                          <ChevronDown className="h-4 w-4" />
-                        )}
-                      </div>
+                      <ChevronDown
+                        className={`h-4 w-4 ml-auto mt-2 transition-transform ${
+                          expanded ? "rotate-180" : ""
+                        }`}
+                      />
                     </div>
                   </div>
 
-                  {/* Expanded Order Details */}
-                  {isExpanded && (
-                    <div className="rounded-2xl bg-white/5 border border-white/10 p-4 text-xs space-y-2">
-                      <div className="font-semibold text-zinc-300">
-                        Order Items:
-                      </div>
-                      {((
-                        order as unknown as {
-                          items?: Array<{
-                            quantity: number;
-                            name: string;
-                            variation?: string;
-                          }>;
-                        }
-                      ).items || []).map((it, idx) => (
-                        <div key={idx} className="text-zinc-200">
-                          • {it.quantity}x {it.name}{" "}
-                          {it.variation ? `(${it.variation})` : ""}
+                  {expanded && (
+                    <div className="border-t border-white/10 pt-3 text-xs space-y-1 text-slate-300">
+                      {inv?.items_snapshot?.map((it, idx) => (
+                        <div key={idx}>
+                          {it.quantity}x {it.name}
                         </div>
                       ))}
-                      {order.cooking_notes && (
-                        <div className="text-amber-300 pt-1">
-                          Note: {order.cooking_notes}
-                        </div>
+                      {o.cooking_notes && (
+                        <div className="text-amber-300 pt-1">Note: {o.cooking_notes}</div>
                       )}
                     </div>
                   )}
 
-                  {/* Quick Action Row */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
                     <a
-                      href={mapsUrl}
+                      href={`https://www.google.com/maps/dir/?api=1&destination=${
+                        o.delivery_lat && o.delivery_lng
+                          ? `${o.delivery_lat},${o.delivery_lng}`
+                          : encodeURIComponent(o.delivery_address)
+                      }`}
                       target="_blank"
-                      rel="noreferrer"
-                      className="rounded-xl glass-pill hover:bg-white/10 py-2.5 px-3 text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2.5 text-xs font-bold"
                     >
-                      <Navigation className="h-3.5 w-3.5 text-goldSoft" />
+                      <Navigation className="h-3.5 w-3.5 text-sky-400" />
                       Maps
                     </a>
                     <a
-                      href={`tel:${order.customer_phone}`}
-                      className="rounded-xl glass-pill hover:bg-white/10 py-2.5 px-3 text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+                      href={`tel:${o.customer_phone}`}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2.5 text-xs font-bold"
                     >
                       <Phone className="h-3.5 w-3.5 text-emerald-400" />
                       Call
                     </a>
                     <button
-                      type="button"
-                      disabled={order.status === "arrived" || !isWithinGate}
-                      onClick={() => handleReachedGate(order)}
-                      title={
-                        !riderLat
-                          ? "Enable Rider GPS first"
-                          : !isWithinGate
-                          ? "Reach within 100m of customer pin first"
-                          : ""
-                      }
-                      className="rounded-xl bg-amber-600/80 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed py-2.5 px-3 text-xs font-semibold text-white"
-                    >
-                      {order.status === "arrived"
-                        ? "Timer Frozen"
-                        : !riderLat
-                        ? "GPS Required"
-                        : !isWithinGate && distanceMeters !== null
-                        ? `${distanceMeters}m Away`
-                        : "Reached Gate"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOtpModalOrder(order);
-                        setOtpInput("");
-                        setActionMsg("");
-                      }}
-                      className="rounded-xl bg-ember hover:bg-emberHover py-2.5 px-3 text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+                      disabled={!within100m || o.status === "arrived"}
+                      onClick={() => handleReachedGate(o)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-500/20 disabled:opacity-40 py-2.5 text-xs font-bold text-amber-200"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
+                      Reached Gate
+                    </button>
+                    <button
+                      onClick={() => setOtpModalOrder(o)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gold py-2.5 text-xs font-extrabold text-zinc-950"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
                       Delivered
                     </button>
                   </div>
                 </div>
               );
-            })}
-          </div>
-        )}
+            })
+          )}
+        </div>
       </div>
 
-      {/* 5-Digit OTP Modal */}
       {otpModalOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleVerifyOtp}
-            className="glass-panel max-w-sm w-full rounded-3xl p-6 space-y-4"
+            className="glass-panel rounded-3xl p-6 max-w-sm w-full space-y-4"
           >
-            <div className="flex items-center gap-2 text-goldSoft">
-              <KeyRound className="h-5 w-5" />
-              <h3 className="font-display text-xl font-bold text-white">
-                Verify 5-Digit OTP
-              </h3>
-            </div>
-            <p className="text-xs text-zinc-300">
-              Ask <strong>{otpModalOrder.customer_name}</strong> for their 5-digit OTP for Order #{otpModalOrder.order_number}.
-            </p>
+            <h2 className="font-display text-xl font-bold">
+              Verify 5-Digit OTP (#{otpModalOrder.order_number})
+            </h2>
             <input
-              type="text"
-              inputMode="numeric"
-              maxLength={5}
               required
-              placeholder="5-Digit OTP"
+              maxLength={5}
               value={otpInput}
               onChange={(e) => setOtpInput(e.target.value)}
-              className="w-full rounded-xl bg-white/5 border border-white/15 px-4 py-3.5 text-center font-mono text-2xl tracking-[0.35em] text-white"
+              placeholder="Enter 5-digit OTP"
+              className="w-full rounded-xl bg-white/10 border border-white/15 px-4 py-3 text-center font-mono text-xl tracking-[0.3em]"
             />
-            {actionMsg && (
-              <div className="text-xs text-red-400">{actionMsg}</div>
-            )}
-            <div className="flex gap-3">
+            {actionMsg && <div className="text-xs text-red-300">{actionMsg}</div>}
+            <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => setOtpModalOrder(null)}
-                className="flex-1 rounded-xl glass-pill py-3 text-xs font-semibold text-zinc-300"
+                className="flex-1 rounded-xl bg-white/10 py-2.5 text-xs font-bold"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 py-3 text-xs font-semibold text-white"
+                className="flex-1 rounded-xl bg-gold py-2.5 text-xs font-extrabold text-zinc-950"
               >
-                Verify & Close
+                Verify &amp; Close
               </button>
             </div>
           </form>

@@ -1,11 +1,12 @@
-// Client-side WebP compression + Cloudinary Free unsigned upload (No credit card required)
-
-export async function compressToWebP(file: File, maxWidth = 1200): Promise<Blob> {
+export async function compressToWebP(
+  file: File,
+  maxWidth = 1200
+): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    const objectUrl = URL.createObjectURL(file);
+    const url = URL.createObjectURL(file);
     img.onload = () => {
-      URL.revokeObjectURL(objectUrl);
+      URL.revokeObjectURL(url);
       const scale = Math.min(1, maxWidth / img.width);
       const canvas = document.createElement("canvas");
       canvas.width = Math.round(img.width * scale);
@@ -26,36 +27,66 @@ export async function compressToWebP(file: File, maxWidth = 1200): Promise<Blob>
       );
     };
     img.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
+      URL.revokeObjectURL(url);
       reject(new Error("Invalid image file"));
     };
-    img.src = objectUrl;
+    img.src = url;
   });
 }
 
 export async function uploadToCloudinary(file: File): Promise<string> {
   const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-  const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
+  const preset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
 
-  if (!cloudName || !uploadPreset) {
-    throw new Error(
-      "Cloudinary env variables missing. Paste an image URL directly or configure NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME."
-    );
+  if (!cloudName || !preset) {
+    throw new Error("Cloudinary environment variables are missing.");
   }
 
-  const compressedBlob = await compressToWebP(file);
+  const webpBlob = await compressToWebP(file);
   const formData = new FormData();
-  formData.append("file", compressedBlob, `${Date.now()}.webp`);
-  formData.append("upload_preset", uploadPreset);
+  formData.append("file", webpBlob, `${Date.now()}.webp`);
+  formData.append("upload_preset", preset);
 
   const res = await fetch(
     `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
-    { method: "POST", body: formData }
+    {
+      method: "POST",
+      body: formData,
+    }
   );
 
   if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err?.error?.message || "Cloudinary upload failed");
+    const errText = await res.text();
+    throw new Error(`Cloudinary upload failed: ${errText}`);
+  }
+
+  const data = await res.json();
+  return data.secure_url as string;
+}
+
+export async function uploadVideoToCloudinary(file: File): Promise<string> {
+  const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+  const preset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
+
+  if (!cloudName || !preset) {
+    throw new Error("Cloudinary environment variables are missing.");
+  }
+
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("upload_preset", preset);
+
+  const res = await fetch(
+    `https://api.cloudinary.com/v1_1/${cloudName}/video/upload`,
+    {
+      method: "POST",
+      body: formData,
+    }
+  );
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Cloudinary video upload failed: ${errText}`);
   }
 
   const data = await res.json();

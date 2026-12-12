@@ -5,25 +5,22 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Flame,
-  Sparkles,
-  Search,
+  LayoutGrid,
   Plus,
+  Search,
+  Sparkles,
+  UtensilsCrossed,
   X,
   ArrowRight,
-  Clock,
-  UtensilsCrossed,
-  Download,
-  LayoutGrid,
-  Layers,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import {
+  CartItem,
   Category,
   Product,
   ProductOption,
   SiteSettings,
   SlaSettings,
-  CartItem,
 } from "@/lib/types";
 import {
   DEFAULT_SITE_SETTINGS,
@@ -32,18 +29,37 @@ import {
 } from "@/lib/utils";
 import Navbar from "@/components/Navbar";
 import HeroKenBurns from "@/components/HeroKenBurns";
+import MarqueeRow from "@/components/MarqueeRow";
+import DeliveryGuaranteeShowcase from "@/components/DeliveryGuaranteeShowcase";
 import ProductModal from "@/components/ProductModal";
 import CartCheckoutDrawer from "@/components/CartCheckoutDrawer";
 import Footer from "@/components/Footer";
-import MarqueeRow from "@/components/MarqueeRow";
-import DeliveryGuaranteeShowcase from "@/components/DeliveryGuaranteeShowcase";
 import KitchenDispatchAnimation, {
   KitchenDispatchPayload,
 } from "@/components/KitchenDispatchAnimation";
+import LiveDealsButton from "@/components/LiveDealsButton";
 import {
   useShinwariTheme,
   FloatingThemeSwitcher,
 } from "@/components/ThemeToggle";
+
+function SectionAmbientGlow({ align = "left" }: { align?: "left" | "right" }) {
+  return (
+    <div className="relative h-14 w-full overflow-hidden pointer-events-none flex items-center justify-center">
+      <div
+        className={`shinwari-ambient-mist absolute top-1/2 -translate-y-1/2 h-44 w-[520px] rounded-full blur-[90px] transition-opacity duration-500 ${
+          align === "left" ? "-left-24" : "-right-24"
+        }`}
+      />
+      <div className="shinwari-ambient-mist absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-10 w-80 rounded-full blur-2xl" />
+      <div className="relative mx-auto w-full max-w-5xl h-[2px] overflow-hidden rounded-full">
+        <div className="shinwari-divider-track h-full w-full" />
+        <div className="animate-shine absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white to-transparent opacity-90" />
+      </div>
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-white shadow-[0_0_18px_4px_rgba(255,255,255,0.85)]" />
+    </div>
+  );
+}
 
 export default function HomePage() {
   const { theme, toggleTheme } = useShinwariTheme();
@@ -55,20 +71,15 @@ export default function HomePage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [menuViewMode, setMenuViewMode] = useState<"marquee" | "stacked">("marquee");
+  const [viewAllMenu, setViewAllMenu] = useState(false);
+
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [dealsDrawerOpen, setDealsDrawerOpen] = useState(false);
   const [kitchenDispatch, setKitchenDispatch] =
     useState<KitchenDispatchPayload | null>(null);
-  const [activeOrderBanner, setActiveOrderBanner] = useState<{
-    orderId: string;
-    trackingToken: string;
-    orderNumber: number;
-    status: string;
-    otp: string;
-  } | null>(null);
+
   const cartBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -77,7 +88,7 @@ export default function HomePage() {
       try {
         setCart(JSON.parse(saved));
       } catch {
-        // ignore invalid saved cart
+        // ignore
       }
     }
   }, []);
@@ -112,40 +123,6 @@ export default function HomePage() {
     };
 
     loadData();
-
-    const checkSavedOrder = async () => {
-      const raw = localStorage.getItem("shinwari_active_order");
-      if (!raw) {
-        setActiveOrderBanner(null);
-        return;
-      }
-      try {
-        const parsed = JSON.parse(raw);
-        if (!parsed.orderId || !parsed.trackingToken) return;
-        const { data } = await supabase.rpc("get_customer_order", {
-          p_order_id: parsed.orderId,
-          p_tracking_token: parsed.trackingToken,
-        });
-        if (!data || data.status === "delivered" || data.status === "cancelled") {
-          localStorage.removeItem("shinwari_active_order");
-          setActiveOrderBanner(null);
-        } else {
-          setActiveOrderBanner({
-            orderId: parsed.orderId,
-            trackingToken: parsed.trackingToken,
-            orderNumber: data.order_number,
-            status: data.status,
-            otp: data.delivery_otp,
-          });
-        }
-      } catch {
-        // ignore
-      }
-    };
-
-    checkSavedOrder();
-    const orderPoll = setInterval(checkSavedOrder, 12000);
-    return () => clearInterval(orderPoll);
   }, []);
 
   const triggerKitchenDispatch = (product: Product) => {
@@ -153,7 +130,7 @@ export default function HomePage() {
     setKitchenDispatch({ id, image: product.image_url, name: product.name });
     setTimeout(() => {
       setKitchenDispatch((curr) => (curr?.id === id ? null : curr));
-    }, 1400);
+    }, 3050);
   };
 
   const handleAddToCart = (
@@ -204,33 +181,14 @@ export default function HomePage() {
 
   const totalCartItems = cart.reduce((sum, i) => sum + i.quantity, 0);
   const cartRect = cartBtnRef.current?.getBoundingClientRect();
-  const menuDownloadUrl = settings.sections.menu_download_url?.trim();
 
-  // Soft white ambient glow divider between sections
-  const SectionAmbientGlow = ({ align = "left" }: { align?: "left" | "right" }) => (
-    <div className="relative h-6 w-full overflow-visible pointer-events-none">
-      <div
-        className={`absolute top-1/2 -translate-y-1/2 h-44 w-[420px] rounded-full blur-[95px] transition-opacity duration-500 ${
-          isDark ? "bg-white/[0.08]" : "bg-amber-200/30"
-        } ${align === "left" ? "-left-28" : "-right-28"}`}
-      />
-      <div
-        className={`mx-auto max-w-4xl h-px ${
-          isDark
-            ? "bg-gradient-to-r from-transparent via-white/20 to-transparent"
-            : "bg-gradient-to-r from-transparent via-zinc-300 to-transparent"
-        }`}
-      />
-    </div>
-  );
-
-  const renderMenuCard = (item: Product, isMarquee = false) => (
+  const renderProductCard = (item: Product, isMarquee = false) => (
     <motion.div
       key={item.id}
       whileHover={{ y: -4 }}
       onClick={() => setSelectedProduct(item)}
-      className={`glass-adaptive rounded-3xl overflow-hidden group cursor-pointer flex flex-col transition-shadow hover:shadow-2xl ${
-        isMarquee ? "w-[290px] sm:w-[320px] shrink-0" : ""
+      className={`glass-adaptive rounded-3xl overflow-hidden group cursor-pointer flex flex-col hover:shadow-2xl transition-shadow ${
+        isMarquee ? "w-[285px] sm:w-[310px] shrink-0" : "w-full"
       }`}
     >
       <div className="relative h-48 bg-zinc-900 overflow-hidden">
@@ -245,11 +203,17 @@ export default function HomePage() {
             <Flame className="h-10 w-10 text-goldSoft/40" />
           </div>
         )}
+        {item.is_deal && item.deal_badge && (
+          <span className="absolute top-3 left-3 rounded-full bg-gold px-3 py-1 text-[10px] font-extrabold tracking-wider uppercase text-zinc-950 shadow-md">
+            {item.deal_badge}
+          </span>
+        )}
       </div>
+
       <div className="p-5 flex-1 flex flex-col justify-between">
         <div>
           <h3
-            className={`font-display text-xl font-bold truncate ${
+            className={`font-display text-lg sm:text-xl font-bold ${
               isDark ? "text-white" : "text-zinc-950"
             }`}
           >
@@ -258,22 +222,23 @@ export default function HomePage() {
           {item.description && (
             <p
               className={`mt-1.5 text-xs sm:text-sm line-clamp-2 ${
-                isDark ? "text-zinc-400" : "text-zinc-600"
+                isDark ? "text-slate-300" : "text-zinc-600"
               }`}
             >
               {item.description}
             </p>
           )}
         </div>
+
         <div
           className={`mt-5 pt-3 border-t flex items-center justify-between ${
-            isDark ? "border-white/10" : "border-zinc-200/70"
+            isDark ? "border-white/15" : "border-zinc-200/80"
           }`}
         >
           <div>
             <span
               className={`text-[11px] block ${
-                isDark ? "text-zinc-400" : "text-zinc-500"
+                isDark ? "text-slate-300" : "text-zinc-500"
               }`}
             >
               Starting from
@@ -305,14 +270,13 @@ export default function HomePage() {
   return (
     <div
       className={`min-h-screen relative overflow-x-hidden transition-colors duration-300 ${
-        isDark ? "bg-[#111318] text-white" : "bg-[#F8F9FB] text-zinc-900"
+        isDark ? "bg-[#0F1218] text-white" : "bg-[#F5F7FB] text-zinc-900"
       }`}
     >
-      {/* Subtle Side White Lighting Mist for Bright Black Theme */}
       {isDark && (
         <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-          <div className="absolute top-[28%] -left-40 h-96 w-96 rounded-full bg-white/[0.045] blur-[120px]" />
-          <div className="absolute top-[62%] -right-40 h-96 w-96 rounded-full bg-white/[0.045] blur-[120px]" />
+          <div className="absolute top-[28%] -left-40 h-96 w-96 rounded-full bg-white/[0.05] blur-[120px]" />
+          <div className="absolute top-[62%] -right-40 h-96 w-96 rounded-full bg-white/[0.05] blur-[120px]" />
         </div>
       )}
 
@@ -323,60 +287,39 @@ export default function HomePage() {
         cartIconRef={cartBtnRef}
       />
 
-      {/* Live Charcoal Kitchen Dispatch Animation */}
       <KitchenDispatchAnimation
         activeDispatch={kitchenDispatch}
         targetRect={cartRect}
         hotelName={settings.hotel_name}
       />
 
-      {/* User Black / White Theme Switcher */}
       <FloatingThemeSwitcher theme={theme} onToggle={toggleTheme} />
+      <LiveDealsButton count={deals.length} onClick={() => setDealsDrawerOpen(true)} />
 
-      {/* Borderless Floating Side "Live Deals" Tab */}
-      <button
-        onClick={() => setDealsDrawerOpen(true)}
-        className={`fixed right-0 top-1/2 -translate-y-1/2 z-40 rounded-l-2xl px-3 py-4 flex flex-col items-center gap-2 transition-all group shadow-xl backdrop-blur-xl ${
-          isDark
-            ? "bg-white/10 hover:bg-gold text-white hover:text-zinc-950"
-            : "bg-white/90 hover:bg-zinc-950 text-zinc-900 hover:text-white"
-        }`}
-        aria-label="Open Today's Live Deals"
-      >
-        <Sparkles className="h-4 w-4 text-goldSoft group-hover:text-current animate-pulse" />
-        <span
-          className="text-[11px] font-bold tracking-[0.2em] uppercase"
-          style={{ writingMode: "vertical-rl" }}
-        >
-          Live Deals
-        </span>
-      </button>
-
-      {/* Hero Section */}
       <HeroKenBurns
         settings={settings}
         sla={sla}
-        onOpenDealsDrawer={() => setDealsDrawerOpen(true)}
+        onOpenDeals={() => setDealsDrawerOpen(true)}
       />
 
       <SectionAmbientGlow align="left" />
 
-      {/* Section 1: Today's Live Deals (Seamless Infinite Marquee) */}
+      {/* Section 1: Today's Live Deals */}
       <motion.section
         id="deals"
-        initial={{ opacity: 0, y: 28 }}
+        initial={{ opacity: 0, y: 24 }}
         whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.15 }}
-        transition={{ duration: 0.6 }}
+        viewport={{ once: true, amount: 0.12 }}
         className="relative z-10 py-16 px-4 sm:px-6 mx-auto max-w-7xl"
       >
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-[0.2em] text-goldSoft mb-1.5">
-              Limited Time Combos
-            </div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-goldSoft">
+              <Sparkles className="h-3.5 w-3.5" />
+              Live Charcoal Offers
+            </span>
             <h2
-              className={`font-display text-3xl sm:text-4xl font-bold ${
+              className={`mt-1 font-display text-3xl sm:text-4xl font-bold ${
                 isDark ? "text-white" : "text-zinc-950"
               }`}
             >
@@ -384,7 +327,7 @@ export default function HomePage() {
             </h2>
             <p
               className={`mt-1.5 text-sm ${
-                isDark ? "text-zinc-400" : "text-zinc-600"
+                isDark ? "text-slate-300" : "text-zinc-600"
               }`}
             >
               {settings.sections.deals.subtitle}
@@ -392,121 +335,40 @@ export default function HomePage() {
           </div>
           <Link
             href="/menu"
-            className={`inline-flex items-center gap-2 text-sm font-semibold transition-colors ${
-              isDark
-                ? "text-goldSoft hover:text-white"
-                : "text-zinc-900 hover:text-black"
-            }`}
+            className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-amber-300 px-5 py-2.5 text-xs font-extrabold text-zinc-950 shadow-md self-start sm:self-auto"
           >
-            <span>{settings.sections.deals.cta_label || "Explore Full Menu"}</span>
-            <ArrowRight className="h-4 w-4" />
+            <span>{settings.sections.deals.cta_label || "View Full Menu"}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
         {deals.length === 0 ? (
-          <div className="glass-adaptive rounded-3xl p-10 text-center">
-            <Clock className="h-8 w-8 text-goldSoft mx-auto mb-3 opacity-80" />
-            <h3
-              className={`font-display text-xl font-semibold ${
-                isDark ? "text-white" : "text-zinc-950"
-              }`}
-            >
-              Live Deals Coming Soon
-            </h3>
-            <p
-              className={`mt-1.5 text-sm max-w-md mx-auto ${
-                isDark ? "text-zinc-400" : "text-zinc-600"
-              }`}
-            >
-              Admin can mark any dish or platter as &ldquo;Today&apos;s Live Deal&rdquo; from the{" "}
-              <Link href="/admin" className="text-goldSoft font-semibold underline">
-                Admin Panel
-              </Link>{" "}
-              and it will appear here in a continuous loop.
-            </p>
+          <div className="glass-adaptive rounded-3xl p-10 text-center text-sm text-slate-400">
+            Live deals will appear here once added in the Admin Panel.
           </div>
         ) : (
-          <MarqueeRow speedSeconds={32}>
-            {deals.map((deal) => (
-              <motion.div
-                key={deal.id}
-                whileHover={{ y: -4 }}
-                className="w-[300px] sm:w-[330px] shrink-0 glass-adaptive rounded-3xl overflow-hidden group cursor-pointer flex flex-col hover:shadow-2xl transition-shadow"
-                onClick={() => setSelectedProduct(deal)}
-              >
-                <div className="relative h-48 bg-zinc-900 overflow-hidden">
-                  {deal.image_url ? (
-                    <img
-                      src={deal.image_url}
-                      alt={deal.name}
-                      className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                  ) : (
-                    <div className="h-full w-full flex items-center justify-center">
-                      <Flame className="h-10 w-10 text-goldSoft/40" />
-                    </div>
-                  )}
-                  {deal.deal_badge && (
-                    <span className="absolute top-4 left-4 rounded-full bg-gold px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-zinc-950 shadow-lg">
-                      {deal.deal_badge}
-                    </span>
-                  )}
-                </div>
-                <div className="p-5 flex-1 flex flex-col justify-between">
-                  <div>
-                    <h3
-                      className={`font-display text-xl font-bold truncate ${
-                        isDark ? "text-white" : "text-zinc-950"
-                      }`}
-                    >
-                      {deal.name}
-                    </h3>
-                    <p
-                      className={`mt-1 text-sm line-clamp-2 ${
-                        isDark ? "text-zinc-400" : "text-zinc-600"
-                      }`}
-                    >
-                      {deal.description}
-                    </p>
-                  </div>
-                  <div className="mt-4 flex items-center justify-between">
-                    <span
-                      className={`text-lg font-bold ${
-                        isDark ? "text-goldSoft" : "text-zinc-950"
-                      }`}
-                    >
-                      {formatRs(deal.base_price)}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-gold group-hover:bg-amber-300 px-4 py-2 text-xs font-bold text-zinc-950 transition-colors">
-                      <Plus className="h-3.5 w-3.5" />
-                      Order Now
-                    </span>
-                  </div>
-                </div>
-              </motion.div>
-            ))}
+          <MarqueeRow speedSeconds={34}>
+            {deals.map((d) => renderProductCard(d, true))}
           </MarqueeRow>
         )}
       </motion.section>
 
-      {/* Section 2: Chef's Signature Cuts (Seamless Infinite Marquee) */}
       {specials.length > 0 && (
         <>
           <SectionAmbientGlow align="right" />
           <motion.section
             id="specialties"
-            initial={{ opacity: 0, y: 28 }}
+            initial={{ opacity: 0, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.6 }}
+            viewport={{ once: true, amount: 0.12 }}
             className="relative z-10 py-16 px-4 sm:px-6 mx-auto max-w-7xl"
           >
             <div className="mb-8">
-              <div className="text-xs font-semibold uppercase tracking-[0.2em] text-goldSoft mb-1.5">
-                House Signatures
-              </div>
+              <span className="text-xs font-bold uppercase tracking-widest text-goldSoft">
+                Peshawari Tradition
+              </span>
               <h2
-                className={`font-display text-3xl sm:text-4xl font-bold ${
+                className={`mt-1 font-display text-3xl sm:text-4xl font-bold ${
                   isDark ? "text-white" : "text-zinc-950"
                 }`}
               >
@@ -514,64 +376,14 @@ export default function HomePage() {
               </h2>
               <p
                 className={`mt-1.5 text-sm ${
-                  isDark ? "text-zinc-400" : "text-zinc-600"
+                  isDark ? "text-slate-300" : "text-zinc-600"
                 }`}
               >
                 {settings.sections.specialties.subtitle}
               </p>
             </div>
-
-            <MarqueeRow speedSeconds={36}>
-              {specials.map((item) => (
-                <motion.div
-                  key={item.id}
-                  whileHover={{ y: -3 }}
-                  onClick={() => setSelectedProduct(item)}
-                  className="w-[320px] sm:w-[360px] shrink-0 glass-adaptive rounded-3xl p-5 flex items-center gap-4 cursor-pointer group hover:shadow-2xl transition-shadow"
-                >
-                  <div className="h-24 w-24 rounded-2xl overflow-hidden bg-zinc-900 shrink-0">
-                    {item.image_url ? (
-                      <img
-                        src={item.image_url}
-                        alt={item.name}
-                        className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                    ) : (
-                      <div className="h-full w-full flex items-center justify-center">
-                        <Flame className="h-7 w-7 text-goldSoft/40" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h3
-                      className={`font-display text-lg font-bold truncate ${
-                        isDark ? "text-white" : "text-zinc-950"
-                      }`}
-                    >
-                      {item.name}
-                    </h3>
-                    <p
-                      className={`text-xs line-clamp-2 mt-1 ${
-                        isDark ? "text-zinc-400" : "text-zinc-600"
-                      }`}
-                    >
-                      {item.description}
-                    </p>
-                    <div className="mt-2.5 flex items-center justify-between">
-                      <span
-                        className={`text-sm font-bold ${
-                          isDark ? "text-goldSoft" : "text-zinc-950"
-                        }`}
-                      >
-                        {formatRs(item.base_price)}
-                      </span>
-                      <span className="text-xs font-semibold text-goldSoft group-hover:underline">
-                        Order +
-                      </span>
-                    </div>
-                  </div>
-                </motion.div>
-              ))}
+            <MarqueeRow speedSeconds={38}>
+              {specials.map((s) => renderProductCard(s, true))}
             </MarqueeRow>
           </motion.section>
         </>
@@ -579,124 +391,79 @@ export default function HomePage() {
 
       <SectionAmbientGlow align="left" />
 
-      {/* Section 2.5: How On-Time Delivery Works */}
       <DeliveryGuaranteeShowcase sla={sla} theme={theme} />
 
       <SectionAmbientGlow align="right" />
 
-      {/* Section 3: Full Menu (Marquee by Default + View All Toggle + /menu + Download PDF/Card) */}
+      {/* Section 3: Full Menu */}
       <motion.section
         id="menu"
-        initial={{ opacity: 0, y: 28 }}
+        initial={{ opacity: 0, y: 24 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.1 }}
-        transition={{ duration: 0.6 }}
         className="relative z-10 py-16 px-4 sm:px-6 mx-auto max-w-7xl"
       >
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-8">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-[0.2em] text-goldSoft mb-1.5">
-              Freshly Prepared
-            </div>
+            <span className="text-xs font-bold uppercase tracking-widest text-goldSoft">
+              Fresh Off The Grill
+            </span>
             <h2
-              className={`font-display text-3xl sm:text-4xl font-bold ${
+              className={`mt-1 font-display text-3xl sm:text-4xl font-bold ${
                 isDark ? "text-white" : "text-zinc-950"
               }`}
             >
-              Full Menu
+              Full Kitchen Menu
             </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative w-full sm:w-64">
+            <div className="relative w-full sm:w-60">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
               <input
                 type="text"
-                placeholder="Search karahi, tikka, naan..."
+                placeholder="Search dishes..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className={`w-full rounded-full pl-10 pr-4 py-2.5 text-sm focus:outline-none shadow-sm ${
+                className={`w-full rounded-full pl-10 pr-4 py-2 text-xs sm:text-sm focus:outline-none ${
                   isDark
-                    ? "bg-white/[0.08] text-white placeholder-zinc-400"
-                    : "bg-white text-zinc-900 placeholder-zinc-400"
+                    ? "bg-white/[0.1] text-white placeholder-slate-400"
+                    : "bg-white text-zinc-900 placeholder-zinc-400 shadow-sm"
                 }`}
               />
             </div>
-
             <button
               type="button"
-              onClick={() =>
-                setMenuViewMode((m) => (m === "marquee" ? "stacked" : "marquee"))
-              }
-              className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-amber-300 px-4 py-2.5 text-xs font-bold text-zinc-950 transition-all shadow-sm"
-            >
-              {menuViewMode === "marquee" ? (
-                <>
-                  <LayoutGrid className="h-3.5 w-3.5" />
-                  <span>View All</span>
-                </>
-              ) : (
-                <>
-                  <Layers className="h-3.5 w-3.5" />
-                  <span>Marquee View</span>
-                </>
-              )}
-            </button>
-
-            <Link
-              href="/menu"
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold transition-all shadow-sm ${
+              onClick={() => setViewAllMenu((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
                 isDark
-                  ? "bg-white/[0.08] hover:bg-white/[0.16] text-white"
-                  : "bg-white hover:bg-zinc-950 hover:text-white text-zinc-900"
+                  ? "bg-white/[0.1] hover:bg-white/[0.18] text-white"
+                  : "bg-white hover:bg-zinc-950 hover:text-white text-zinc-900 shadow-sm"
               }`}
             >
-              <span>Full Page</span>
+              <LayoutGrid className="h-3.5 w-3.5" />
+              {viewAllMenu ? "Marquee View" : "View All"}
+            </button>
+            <Link
+              href="/menu"
+              className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-extrabold text-zinc-950 shadow-md"
+            >
+              Open Full Menu
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
-
-            {menuDownloadUrl ? (
-              <a
-                href={menuDownloadUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                download
-                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold transition-all shadow-sm ${
-                  isDark
-                    ? "bg-white/[0.08] hover:bg-white/[0.16] text-white"
-                    : "bg-white hover:bg-zinc-950 hover:text-white text-zinc-900"
-                }`}
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>Download Menu</span>
-              </a>
-            ) : (
-              <Link
-                href="/menu?print=1"
-                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold transition-all shadow-sm ${
-                  isDark
-                    ? "bg-white/[0.08] hover:bg-white/[0.16] text-white"
-                    : "bg-white hover:bg-zinc-950 hover:text-white text-zinc-900"
-                }`}
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>Download PDF</span>
-              </Link>
-            )}
           </div>
         </div>
 
-        {/* Borderless Category Filter Pills */}
         {categories.length > 0 && (
-          <div className="flex items-center gap-2.5 overflow-x-auto pb-4 mb-6">
+          <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-6">
             <button
               onClick={() => setActiveCategory("all")}
-              className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition-all ${
+              className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold ${
                 activeCategory === "all"
                   ? "bg-gold text-zinc-950 shadow-md"
                   : isDark
-                  ? "bg-white/[0.08] text-zinc-200 hover:bg-white/[0.16]"
-                  : "bg-white text-zinc-700 hover:bg-zinc-950 hover:text-white"
+                  ? "bg-white/[0.1] text-zinc-100"
+                  : "bg-white text-zinc-800 shadow-sm"
               }`}
             >
               All Dishes
@@ -705,12 +472,12 @@ export default function HomePage() {
               <button
                 key={cat.id}
                 onClick={() => setActiveCategory(cat.id)}
-                className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition-all ${
+                className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold ${
                   activeCategory === cat.id
                     ? "bg-gold text-zinc-950 shadow-md"
                     : isDark
-                    ? "bg-white/[0.08] text-zinc-200 hover:bg-white/[0.16]"
-                    : "bg-white text-zinc-700 hover:bg-zinc-950 hover:text-white"
+                    ? "bg-white/[0.1] text-zinc-100"
+                    : "bg-white text-zinc-800 shadow-sm"
                 }`}
               >
                 {cat.name}
@@ -720,53 +487,37 @@ export default function HomePage() {
         )}
 
         {filteredMenu.length === 0 ? (
-          <div className="glass-adaptive rounded-3xl p-14 text-center">
-            <UtensilsCrossed className="h-10 w-10 text-goldSoft mx-auto mb-4 opacity-80" />
-            <h3
-              className={`font-display text-2xl font-bold ${
-                isDark ? "text-white" : "text-zinc-950"
-              }`}
-            >
-              Menu Ready for Your Dishes
-            </h3>
-            <p
-              className={`mt-2 text-sm max-w-md mx-auto ${
-                isDark ? "text-zinc-400" : "text-zinc-600"
-              }`}
-            >
-              No dishes matched or added yet. Open the{" "}
-              <Link href="/admin" className="text-goldSoft font-semibold underline">
-                Admin Panel (/admin)
-              </Link>{" "}
-              to manage categories, dishes, variations, and add-ons.
+          <div className="glass-adaptive rounded-3xl p-12 text-center">
+            <UtensilsCrossed className="h-10 w-10 text-goldSoft mx-auto mb-3 opacity-80" />
+            <p className="text-sm text-slate-400">
+              No dishes found. Add dishes from the Admin Panel to populate the menu.
             </p>
           </div>
-        ) : menuViewMode === "marquee" && !searchQuery.trim() ? (
-          <MarqueeRow speedSeconds={40}>
-            {filteredMenu.map((item) => renderMenuCard(item, true))}
-          </MarqueeRow>
-        ) : (
+        ) : viewAllMenu ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredMenu.map((item) => renderMenuCard(item, false))}
+            {filteredMenu.map((item) => renderProductCard(item, false))}
           </div>
+        ) : (
+          <MarqueeRow speedSeconds={40}>
+            {filteredMenu.map((item) => renderProductCard(item, true))}
+          </MarqueeRow>
         )}
       </motion.section>
 
       <SectionAmbientGlow align="left" />
 
-      {/* Section 4: About Shinwari Preview */}
+      {/* Section 4: About */}
       <motion.section
-        initial={{ opacity: 0, y: 28 }}
+        initial={{ opacity: 0, y: 24 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.15 }}
-        transition={{ duration: 0.6 }}
         className="relative z-10 py-16 px-4 sm:px-6 mx-auto max-w-7xl"
       >
-        <div className="glass-adaptive rounded-3xl p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
-          <div className="space-y-4">
-            <div className="text-xs font-semibold uppercase tracking-[0.2em] text-goldSoft">
-              Heritage & Craft
-            </div>
+        <div className="glass-adaptive rounded-3xl p-8 sm:p-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="max-w-2xl space-y-3">
+            <span className="text-xs font-bold uppercase tracking-widest text-goldSoft">
+              Our Heritage
+            </span>
             <h2
               className={`font-display text-3xl sm:text-4xl font-bold ${
                 isDark ? "text-white" : "text-zinc-950"
@@ -776,62 +527,24 @@ export default function HomePage() {
             </h2>
             <p
               className={`text-sm sm:text-base leading-relaxed ${
-                isDark ? "text-zinc-300" : "text-zinc-600"
+                isDark ? "text-slate-300" : "text-zinc-700"
               }`}
             >
               {settings.sections.about.body}
             </p>
-            <Link
-              href={settings.sections.about.cta_url || "/about"}
-              className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-6 py-3 text-sm font-bold text-zinc-950 transition-all shadow-md"
-            >
-              <span>{settings.sections.about.cta_label}</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
           </div>
-          <div className="relative h-64 sm:h-72 rounded-2xl overflow-hidden shadow-lg">
-            <img
-              src="/images/hero-spread.jpg"
-              alt="Shinwari Table Spread"
-              className="h-full w-full object-cover"
-            />
-          </div>
+          <Link
+            href={settings.sections.about.cta_url || "/about"}
+            className="shrink-0 inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-6 py-3 text-xs font-extrabold text-zinc-950 shadow-lg"
+          >
+            {settings.sections.about.cta_label || "Our Story"}
+            <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
       </motion.section>
 
-      {activeOrderBanner && (
-        <div className="fixed bottom-4 left-4 right-4 z-40 mx-auto max-w-xl">
-          <div
-            className={`backdrop-blur-xl rounded-2xl px-4 py-3 shadow-2xl flex flex-wrap items-center justify-between gap-3 ${
-              isDark
-                ? "bg-[#191D26]/95 text-white"
-                : "bg-white/95 text-zinc-950"
-            }`}
-          >
-            <div>
-              <div className="text-xs font-bold text-goldSoft uppercase tracking-wider">
-                Live Order #{activeOrderBanner.orderNumber} Active
-              </div>
-              <div className="text-sm font-semibold">
-                Your 5-Digit OTP:{" "}
-                <span className="font-mono font-bold tracking-widest text-goldSoft">
-                  {activeOrderBanner.otp}
-                </span>
-              </div>
-            </div>
-            <Link
-              href={`/track?id=${activeOrderBanner.orderId}&token=${activeOrderBanner.trackingToken}`}
-              className="rounded-full bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-bold text-zinc-950"
-            >
-              View Live Order & OTP
-            </Link>
-          </div>
-        </div>
-      )}
-
       <Footer settings={settings} theme={theme} />
 
-      {/* Product Customization Modal */}
       <ProductModal
         product={selectedProduct}
         onClose={() => setSelectedProduct(null)}
@@ -839,7 +552,6 @@ export default function HomePage() {
         theme={theme}
       />
 
-      {/* Cart & Checkout Drawer */}
       <CartCheckoutDrawer
         isOpen={cartOpen}
         onClose={() => setCartOpen(false)}
@@ -855,77 +567,73 @@ export default function HomePage() {
       {/* Live Deals Slide-Over Drawer */}
       <AnimatePresence>
         {dealsDrawerOpen && (
-          <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm">
+          <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm">
             <motion.div
               initial={{ x: "100%" }}
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ type: "spring", damping: 28, stiffness: 260 }}
-              className={`w-full max-w-md h-full flex flex-col shadow-2xl ${
-                isDark ? "bg-[#151821] text-white" : "bg-white text-zinc-900"
+              className={`w-full max-w-md h-full overflow-y-auto p-6 space-y-5 shadow-2xl ${
+                isDark ? "bg-[#141821] text-white" : "bg-white text-zinc-900"
               }`}
             >
-              <div
-                className={`px-6 py-5 border-b flex items-center justify-between ${
-                  isDark ? "border-white/10" : "border-zinc-200"
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-5 w-5 text-goldSoft" />
-                  <h3 className="font-display text-xl font-bold">
+              <div className="flex items-center justify-between border-b border-white/10 pb-4">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-widest text-goldSoft">
+                    Limited Time
+                  </span>
+                  <h3 className="font-display text-2xl font-bold">
                     Today&apos;s Live Deals
                   </h3>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setDealsDrawerOpen(false)}
-                  className={`h-9 w-9 rounded-full flex items-center justify-center ${
-                    isDark
-                      ? "bg-white/10 hover:bg-white/20 text-white"
-                      : "bg-zinc-100 hover:bg-zinc-200 text-zinc-700"
-                  }`}
+                  className="rounded-full p-2 bg-white/10 hover:bg-white/20"
                 >
-                  <X className="h-4 w-4" />
+                  <X className="h-5 w-5" />
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto p-6 space-y-4">
-                {deals.length === 0 ? (
-                  <p className="text-sm text-zinc-400 text-center py-12">
-                    No live deals active right now. Check our full menu or ask Admin to toggle Today&apos;s Deals!
-                  </p>
-                ) : (
-                  deals.map((deal) => (
+
+              {deals.length === 0 ? (
+                <p className="text-sm text-slate-400">
+                  No live deals active right now. Check back soon!
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {deals.map((d) => (
                     <div
-                      key={deal.id}
+                      key={d.id}
                       onClick={() => {
                         setDealsDrawerOpen(false);
-                        setSelectedProduct(deal);
+                        setSelectedProduct(d);
                       }}
-                      className={`rounded-2xl p-4 flex items-center gap-4 cursor-pointer transition-colors ${
+                      className={`rounded-2xl p-3.5 border flex items-center gap-3.5 cursor-pointer transition-colors ${
                         isDark
-                          ? "bg-white/[0.06] hover:bg-white/[0.12]"
-                          : "bg-zinc-50 hover:bg-zinc-100"
+                          ? "bg-white/[0.05] border-white/10 hover:bg-white/10"
+                          : "bg-zinc-50 border-zinc-200 hover:bg-zinc-100"
                       }`}
                     >
-                      {deal.image_url && (
+                      {d.image_url && (
                         <img
-                          src={deal.image_url}
-                          alt={deal.name}
+                          src={d.image_url}
+                          alt={d.name}
                           className="h-16 w-16 rounded-xl object-cover shrink-0"
                         />
                       )}
-                      <div className="flex-1">
-                        <div className="font-semibold text-sm">{deal.name}</div>
-                        <div className="text-xs text-goldSoft font-bold mt-1">
-                          {formatRs(deal.base_price)}
+                      <div className="min-w-0 flex-1">
+                        <div className="font-bold text-sm truncate">{d.name}</div>
+                        <div className="text-xs font-extrabold text-goldSoft mt-0.5">
+                          {formatRs(d.base_price)}
                         </div>
                       </div>
-                      <span className="rounded-full bg-gold px-3.5 py-1.5 text-xs font-bold text-zinc-950">
+                      <span className="rounded-full bg-gold px-3 py-1.5 text-xs font-extrabold text-zinc-950">
                         Order
                       </span>
                     </div>
-                  ))
-                )}
-              </div>
+                  ))}
+                </div>
+              )}
             </motion.div>
           </div>
         )}

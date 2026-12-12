@@ -8,7 +8,7 @@ export interface SiteSections {
     secondary_cta_label: string;
     secondary_cta_url: string;
     images: string[];
-    media_mode?: 'slideshow' | 'video';
+    media_mode?: "slideshow" | "video";
     video_url?: string;
   };
   deals: {
@@ -30,6 +30,18 @@ export interface SiteSections {
   footer: {
     address: string;
     tagline: string;
+    map_link?: string;
+    whatsapp_number?: string;
+    hours_label?: string;
+    instagram_url?: string;
+    facebook_url?: string;
+  };
+  navbar?: {
+    menu_label?: string;
+    deals_label?: string;
+    about_label?: string;
+    track_label?: string;
+    order_button_label?: string;
   };
   menu_download_url?: string;
 }

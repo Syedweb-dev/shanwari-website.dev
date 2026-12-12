@@ -39,7 +39,6 @@ body {
   transition: background-color 0.35s ease, color 0.35s ease;
 }
 
-/* Infinite Seamless Horizontal Marquee */
 @keyframes marquee {
   0% {
     transform: translate3d(0, 0, 0);
@@ -54,7 +53,6 @@ body {
   will-change: transform;
 }
 
-/* Luminous White Shining Sweep for Section Dividers */
 @keyframes shine-sweep {
   0% {
     transform: translateX(-100%);
@@ -68,7 +66,6 @@ body {
   animation: shine-sweep 4.5s ease-in-out infinite;
 }
 
-/* Luminous Specular Frosted Glass with High Contrast */
 .glass-adaptive {
   background: var(--glass-bg);
   backdrop-filter: blur(26px) saturate(165%);
@@ -103,7 +100,6 @@ html[data-theme="light"] .glass-adaptive {
   -webkit-backdrop-filter: blur(14px);
 }
 
-/* Dark Glass (Staff Portals: /admin, /reception, /rider, /track) */
 .glass-panel {
   background: linear-gradient(
     145deg,
@@ -122,7 +118,6 @@ html[data-theme="light"] .glass-adaptive {
   -webkit-backdrop-filter: blur(14px);
 }
 
-/* Whitish Shining Section Divider Helpers */
 .shinwari-ambient-mist {
   background: rgba(255, 255, 255, 0.16);
 }
@@ -139,7 +134,6 @@ html[data-theme="light"] .shinwari-divider-track {
   box-shadow: 0 0 18px rgba(255, 255, 255, 0.95);
 }
 
-/* 80mm Thermal POS & Printable Menu PDF Styling */
 @media print {
   body * {
     visibility: hidden !important;

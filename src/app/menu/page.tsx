@@ -110,7 +110,7 @@ export default function FullMenuPage() {
     setKitchenDispatch({ id, image: product.image_url, name: product.name });
     setTimeout(() => {
       setKitchenDispatch((curr) => (curr?.id === id ? null : curr));
-    }, 2600);
+    }, 3050);
   };
 
   const handleAddToCart = (
@@ -386,63 +386,6 @@ export default function FullMenuPage() {
           </div>
         )}
       </main>
-
-      {/* Clean Printable Menu PDF Area */}
-      <div id="printable-menu-area" className="hidden print:block">
-        <div className="border-b-2 border-zinc-900 pb-4 mb-6 flex items-end justify-between">
-          <div>
-            <h1 className="text-3xl font-bold uppercase tracking-wide text-zinc-950">
-              {settings.hotel_name}
-            </h1>
-            <p className="text-sm text-zinc-600">
-              {settings.location_label} • {settings.phone_number}
-            </p>
-          </div>
-          <div className="text-right text-xs text-zinc-600">
-            <div>Official Menu & Rate List</div>
-            <div>{sla.promised_minutes}-Min On-Time Delivery</div>
-          </div>
-        </div>
-
-        <div className="space-y-6">
-          {(categories.length > 0 ? categories : [{ id: "all", name: "Signature Menu" }]).map(
-            (cat) => {
-              const catProducts =
-                cat.id === "all"
-                  ? products
-                  : products.filter((p) => p.category_id === cat.id);
-              if (catProducts.length === 0) return null;
-              return (
-                <div key={cat.id} className="break-inside-avoid">
-                  <h2 className="text-lg font-bold uppercase tracking-wider border-b border-zinc-300 pb-1 mb-3 text-zinc-950">
-                    {cat.name}
-                  </h2>
-                  <div className="grid grid-cols-1 gap-2">
-                    {catProducts.map((p) => (
-                      <div
-                        key={p.id}
-                        className="flex items-baseline justify-between border-b border-dotted border-zinc-200 pb-1.5 text-sm"
-                      >
-                        <div>
-                          <span className="font-semibold text-zinc-950">{p.name}</span>
-                          {p.variations && p.variations.length > 0 && (
-                            <span className="ml-2 text-xs text-zinc-500">
-                              ({p.variations.map((v) => `${v.label}: ${formatRs(v.price)}`).join(" | ")})
-                            </span>
-                          )}
-                        </div>
-                        <span className="font-bold text-zinc-950 shrink-0 ml-4">
-                          {formatRs(p.base_price)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            }
-          )}
-        </div>
-      </div>
 
       <Footer settings={settings} theme={theme} />
 
