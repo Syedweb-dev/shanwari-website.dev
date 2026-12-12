@@ -133,8 +133,8 @@ export default function LiveTrackModal({
           p_order_id: item.orderId,
           p_tracking_token: item.token,
         });
-        if (!error && data) {
-          const rec = data as OrderRecord;
+        const rec = (Array.isArray(data) ? data[0] : data) as OrderRecord | null;
+        if (!error && rec) {
           updatedMap[item.orderId] = rec;
           if (rec.status !== "delivered" && rec.status !== "cancelled") {
             stillActive.push({
@@ -172,7 +172,7 @@ export default function LiveTrackModal({
   useEffect(() => {
     if (!isOpen) return;
     syncOrders();
-    const timer = setInterval(syncOrders, 7000);
+    const timer = setInterval(syncOrders, 4000);
     return () => clearInterval(timer);
   }, [isOpen, syncOrders]);
 

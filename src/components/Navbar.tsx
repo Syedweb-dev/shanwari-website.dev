@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Menu, X, Phone, ShoppingBag, ArrowRight, Radio } from "lucide-react";
-import { SiteSettings } from "@/lib/types";
+import { OrderRecord, SiteSettings } from "@/lib/types";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import LiveTrackModal, {
   readStoredActiveOrders,
   StoredActiveOrder,
@@ -27,14 +28,61 @@ export default function Navbar({
   const [activeOrders, setActiveOrders] = useState<StoredActiveOrder[]>([]);
 
   useEffect(() => {
-    const syncActive = () => {
-      setActiveOrders(readStoredActiveOrders());
+    const syncActive = async () => {
+      const list = readStoredActiveOrders();
+      setActiveOrders(list);
+
+      if (!isSupabaseConfigured || list.length === 0) return;
+
+      let changed = false;
+      const refreshed: StoredActiveOrder[] = [];
+
+      for (const item of list) {
+        if (item.orderId && item.token) {
+          const { data, error } = await supabase.rpc("get_customer_order", {
+            p_order_id: item.orderId,
+            p_tracking_token: item.token,
+          });
+          const rec = (Array.isArray(data) ? data[0] : data) as OrderRecord | null;
+          if (!error && rec) {
+            if (rec.status === "delivered" || rec.status === "cancelled") {
+              changed = true;
+              continue;
+            }
+            if (rec.status !== item.status || (rec.delivery_otp && rec.delivery_otp !== item.otp)) {
+              changed = true;
+            }
+            refreshed.push({
+              ...item,
+              status: rec.status,
+              otp: rec.delivery_otp || item.otp,
+              orderNumber: rec.order_number || item.orderNumber,
+            });
+            continue;
+          }
+        }
+        refreshed.push(item);
+      }
+
+      if (changed) {
+        setActiveOrders(refreshed);
+        try {
+          localStorage.setItem("shinwari_active_orders", JSON.stringify(refreshed));
+          if (refreshed.length > 0) {
+            localStorage.setItem("shinwari_active_order", JSON.stringify(refreshed[0]));
+          } else {
+            localStorage.removeItem("shinwari_active_order");
+          }
+        } catch {
+          // ignore
+        }
+      }
     };
 
     syncActive();
     window.addEventListener("storage", syncActive);
     window.addEventListener("shinwari_order_updated", syncActive);
-    const timer = setInterval(syncActive, 4000);
+    const timer = setInterval(syncActive, 5000);
     return () => {
       window.removeEventListener("storage", syncActive);
       window.removeEventListener("shinwari_order_updated", syncActive);

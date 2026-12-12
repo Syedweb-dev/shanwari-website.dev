@@ -41,6 +41,7 @@ export default function CartCheckoutDrawer({
   settings,
   sla,
 }: CartCheckoutDrawerProps) {
+  void sla;
   const [orderType, setOrderType] = useState<"delivery" | "takeaway">("delivery");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -59,10 +60,7 @@ export default function CartCheckoutDrawer({
     return sum + (item.unitBasePrice + addonTotal) * item.quantity;
   }, 0);
 
-  void sla;
-  const deliveryFee = 0;
-
-  const grandTotal = subtotal + deliveryFee;
+  const grandTotal = subtotal;
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,34 +98,39 @@ export default function CartCheckoutDrawer({
       };
     });
 
+    const baseAddress =
+      orderType === "takeaway"
+        ? "Takeaway Counter Pickup"
+        : deliveryAddress.trim();
+    const finalAddress = cookingNotes.trim()
+      ? `${baseAddress} | Note: ${cookingNotes.trim()}`
+      : baseAddress;
+
     const { data, error } = await supabase.rpc("create_order", {
       p_idempotency_key: `web-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       p_order_type: orderType,
       p_customer_name: customerName.trim(),
       p_customer_phone: customerPhone.trim(),
-      p_delivery_address:
-        orderType === "takeaway"
-          ? "Takeaway Counter Pickup"
-          : deliveryAddress.trim(),
-      p_cooking_notes: cookingNotes.trim(),
+      p_delivery_address: finalAddress,
       p_items: itemsPayload,
     });
 
     setSubmitting(false);
 
-    if (error || !data) {
-      setErrorMsg(error?.message || "Order place karne mein masla aya. Dobara koshish karein.");
+    const rec = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null;
+
+    if (error || !rec) {
+      setErrorMsg(
+        error?.message || "Order place karne mein masla aya. Dobara koshish karein."
+      );
       return;
     }
 
-    const rec = data as Record<string, unknown>;
     const orderId = String(rec.id || rec.order_id || "");
     const orderNumber = Number(rec.order_number || 1000);
     const token = String(rec.tracking_token || "");
-    const otp = getDeterministicOtp(
-      orderNumber,
-      rec.delivery_otp ? String(rec.delivery_otp) : ""
-    );
+    const rawOtp = rec.delivery_otp ? String(rec.delivery_otp).trim() : "";
+    const otp = getDeterministicOtp(orderNumber, rawOtp);
 
     const storedEntry: StoredActiveOrder = {
       orderId,
@@ -138,7 +141,7 @@ export default function CartCheckoutDrawer({
       customerName: customerName.trim(),
       customerPhone: customerPhone.trim(),
       grandTotal,
-      status: "pending",
+      status: String(rec.status || "pending"),
       createdAt: new Date().toISOString(),
       items: itemsPayload.map((it) => ({
         name: it.name,
@@ -257,7 +260,7 @@ export default function CartCheckoutDrawer({
             </div>
           ) : (
             <form onSubmit={handlePlaceOrder} className="space-y-4">
-              {/* Order Type Toggle: Delivery vs Takeaway ONLY (No Dine-In) */}
+              {/* Order Type Toggle: Delivery vs Takeaway ONLY */}
               <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-white/5 border border-white/10">
                 <button
                   type="button"
@@ -379,7 +382,7 @@ export default function CartCheckoutDrawer({
                 {orderType === "delivery" && (
                   <div className="flex justify-between text-slate-300">
                     <span>Delivery Fee</span>
-                    <span>{deliveryFee > 0 ? formatRs(deliveryFee) : "Free"}</span>
+                    <span>Free</span>
                   </div>
                 )}
                 <div className="flex justify-between pt-2 border-t border-white/10 text-sm font-extrabold text-amber-300">

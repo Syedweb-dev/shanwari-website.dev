@@ -481,9 +481,9 @@ export default function ReceptionLiveDeskPage() {
                       #{o.order_number}
                     </span>
                     <div className="flex items-center gap-1.5">
-                      {(o.order_type === "takeaway") && (
-                        <span className="rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-300">
-                          OTP: {pickupCode}
+                      {o.order_type === "takeaway" && o.status !== "delivered" && (
+                        <span className="rounded-full bg-amber-500/20 border border-amber-400/40 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
+                          OTP Required
                         </span>
                       )}
                       <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold uppercase">
