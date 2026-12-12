@@ -110,7 +110,7 @@ export default function FullMenuPage() {
     setKitchenDispatch({ id, image: product.image_url, name: product.name });
     setTimeout(() => {
       setKitchenDispatch((curr) => (curr?.id === id ? null : curr));
-    }, 1400);
+    }, 2600);
   };
 
   const handleAddToCart = (
@@ -164,7 +164,7 @@ export default function FullMenuPage() {
   return (
     <div
       className={`min-h-screen transition-colors duration-300 ${
-        isDark ? "bg-[#111318] text-white" : "bg-[#F8F9FB] text-zinc-900"
+        isDark ? "bg-[#0F1218] text-white" : "bg-[#F5F7FB] text-zinc-900"
       }`}
     >
       <Navbar
@@ -201,7 +201,7 @@ export default function FullMenuPage() {
             </h1>
             <p
               className={`mt-2 text-sm ${
-                isDark ? "text-zinc-400" : "text-zinc-600"
+                isDark ? "text-slate-300" : "text-zinc-600"
               }`}
             >
               {settings.hotel_name} • {settings.location_label}
@@ -218,7 +218,7 @@ export default function FullMenuPage() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className={`w-full rounded-full pl-10 pr-4 py-2.5 text-sm focus:outline-none shadow-sm ${
                   isDark
-                    ? "bg-white/[0.08] text-white placeholder-zinc-400"
+                    ? "bg-white/[0.1] text-white placeholder-slate-400"
                     : "bg-white text-zinc-900 placeholder-zinc-400"
                 }`}
               />
@@ -242,7 +242,7 @@ export default function FullMenuPage() {
               onClick={() => window.print()}
               className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold shadow-sm transition-colors ${
                 isDark
-                  ? "bg-white/[0.08] hover:bg-white/[0.16] text-white"
+                  ? "bg-white/[0.1] hover:bg-white/[0.18] text-white"
                   : "bg-white hover:bg-zinc-950 hover:text-white text-zinc-900"
               }`}
             >
@@ -261,8 +261,8 @@ export default function FullMenuPage() {
                 activeCategory === "all"
                   ? "bg-gold text-zinc-950 shadow-md"
                   : isDark
-                  ? "bg-white/[0.08] text-zinc-200 hover:bg-white/[0.16]"
-                  : "bg-white text-zinc-700 hover:bg-zinc-950 hover:text-white"
+                  ? "bg-white/[0.1] text-zinc-100 hover:bg-white/[0.18]"
+                  : "bg-white text-zinc-800 hover:bg-zinc-950 hover:text-white"
               }`}
             >
               All Dishes
@@ -275,8 +275,8 @@ export default function FullMenuPage() {
                   activeCategory === cat.id
                     ? "bg-gold text-zinc-950 shadow-md"
                     : isDark
-                    ? "bg-white/[0.08] text-zinc-200 hover:bg-white/[0.16]"
-                    : "bg-white text-zinc-700 hover:bg-zinc-950 hover:text-white"
+                    ? "bg-white/[0.1] text-zinc-100 hover:bg-white/[0.18]"
+                    : "bg-white text-zinc-800 hover:bg-zinc-950 hover:text-white"
                 }`}
               >
                 {cat.name}
@@ -297,7 +297,7 @@ export default function FullMenuPage() {
             </h3>
             <p
               className={`mt-2 text-sm max-w-md mx-auto ${
-                isDark ? "text-zinc-400" : "text-zinc-600"
+                isDark ? "text-slate-300" : "text-zinc-600"
               }`}
             >
               Try clearing your search filter or add dishes from the Admin Panel.
@@ -340,7 +340,7 @@ export default function FullMenuPage() {
                     {item.description && (
                       <p
                         className={`mt-1.5 text-xs sm:text-sm line-clamp-2 ${
-                          isDark ? "text-zinc-400" : "text-zinc-600"
+                          isDark ? "text-slate-300" : "text-zinc-600"
                         }`}
                       >
                         {item.description}
@@ -349,13 +349,13 @@ export default function FullMenuPage() {
                   </div>
                   <div
                     className={`mt-5 pt-3 border-t flex items-center justify-between ${
-                      isDark ? "border-white/10" : "border-zinc-200/70"
+                      isDark ? "border-white/15" : "border-zinc-200/80"
                     }`}
                   >
                     <div>
                       <span
                         className={`text-[11px] block ${
-                          isDark ? "text-zinc-400" : "text-zinc-500"
+                          isDark ? "text-slate-300" : "text-zinc-500"
                         }`}
                       >
                         Starting from

@@ -4,23 +4,23 @@
 
 :root,
 html[data-theme="dark"] {
-  --bg-page: #111318;
-  --text-main: #f8fafc;
-  --text-muted: #a1a1aa;
-  --glass-bg: rgba(26, 30, 39, 0.78);
-  --glass-card-hover: rgba(34, 39, 51, 0.9);
-  --pill-bg: rgba(255, 255, 255, 0.08);
-  --surface-elevated: #191d26;
-  --accent-gold: #d4af37;
+  --bg-page: #0f1218;
+  --text-main: #ffffff;
+  --text-muted: #cbd5e1;
+  --glass-bg: rgba(24, 29, 39, 0.84);
+  --glass-card-hover: rgba(34, 41, 56, 0.94);
+  --pill-bg: rgba(255, 255, 255, 0.12);
+  --surface-elevated: #181d27;
+  --accent-gold: #e5be53;
 }
 
 html[data-theme="light"] {
-  --bg-page: #f8f9fb;
-  --text-main: #111827;
-  --text-muted: #52525b;
-  --glass-bg: rgba(255, 255, 255, 0.88);
-  --glass-card-hover: rgba(255, 255, 255, 0.98);
-  --pill-bg: rgba(17, 24, 39, 0.06);
+  --bg-page: #f5f7fb;
+  --text-main: #09090b;
+  --text-muted: #3f3f46;
+  --glass-bg: rgba(255, 255, 255, 0.94);
+  --glass-card-hover: rgba(255, 255, 255, 1);
+  --pill-bg: rgba(15, 23, 42, 0.07);
   --surface-elevated: #ffffff;
   --accent-gold: #b45309;
 }
@@ -54,19 +54,47 @@ body {
   will-change: transform;
 }
 
-/* Borderless Adaptive Frosted Glass (Zero Outline Rings) */
+/* Luminous White Shining Sweep for Section Dividers */
+@keyframes shine-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(200%);
+  }
+}
+
+.animate-shine {
+  animation: shine-sweep 4.5s ease-in-out infinite;
+}
+
+/* Luminous Specular Frosted Glass with High Contrast */
 .glass-adaptive {
   background: var(--glass-bg);
-  backdrop-filter: blur(24px) saturate(150%);
-  -webkit-backdrop-filter: blur(24px) saturate(150%);
-  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+html[data-theme="light"] .glass-adaptive {
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 18px 45px rgba(15, 23, 42, 0.08),
+    0 0 30px rgba(255, 255, 255, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
 }
 
 .glass-light {
   background: var(--glass-bg);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 16px 42px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 .glass-light-pill {
@@ -79,19 +107,36 @@ body {
 .glass-panel {
   background: linear-gradient(
     145deg,
-    rgba(26, 31, 40, 0.82) 0%,
-    rgba(13, 16, 21, 0.88) 100%
+    rgba(26, 31, 40, 0.84) 0%,
+    rgba(13, 16, 21, 0.9) 100%
   );
   backdrop-filter: blur(22px) saturate(140%);
   -webkit-backdrop-filter: blur(22px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
 }
 
 .glass-pill {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+}
+
+/* Whitish Shining Section Divider Helpers */
+.shinwari-ambient-mist {
+  background: rgba(255, 255, 255, 0.16);
+}
+html[data-theme="light"] .shinwari-ambient-mist {
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 0 80px rgba(255, 255, 255, 1);
+}
+
+.shinwari-divider-track {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.58), transparent);
+}
+html[data-theme="light"] .shinwari-divider-track {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 1), transparent);
+  box-shadow: 0 0 18px rgba(255, 255, 255, 0.95);
 }
 
 /* 80mm Thermal POS & Printable Menu PDF Styling */

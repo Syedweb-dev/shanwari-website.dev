@@ -1,0 +1,30 @@
+# src/app/page.tsx mein sirf 2 chhoti lines update karein:
+
+1) Line ~155 par `triggerKitchenDispatch` mein `1400` ko `2600` kar dein:
+   setTimeout(() => {
+     setKitchenDispatch((curr) => (curr?.id === id ? null : curr));
+   }, 2600);
+
+2) Line ~210 par `SectionAmbientGlow` function ko is se replace karein (is se whitish shining divider automatic dark aur light dono themes mein kaam karega):
+
+function SectionAmbientGlow({ align = "left" }: { align?: "left" | "right" }) {
+  return (
+    <div className="relative h-14 w-full overflow-hidden pointer-events-none flex items-center justify-center">
+      {/* Bright Whitish Ambient Mist */}
+      <div
+        className={`shinwari-ambient-mist absolute top-1/2 -translate-y-1/2 h-44 w-[520px] rounded-full blur-[90px] transition-opacity duration-500 ${
+          align === "left" ? "-left-24" : "-right-24"
+        }`}
+      />
+      {/* Center Radiant White Core */}
+      <div className="shinwari-ambient-mist absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-10 w-80 rounded-full blur-2xl" />
+      {/* Shining Specular Divider Line with Moving Sheen */}
+      <div className="relative mx-auto w-full max-w-5xl h-[2px] overflow-hidden rounded-full">
+        <div className="shinwari-divider-track h-full w-full" />
+        <div className="animate-shine absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white to-transparent opacity-90" />
+      </div>
+      {/* Center Starlight Glint */}
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-white shadow-[0_0_18px_4px_rgba(255,255,255,0.85)]" />
+    </div>
+  );
+}
