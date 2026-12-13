@@ -203,11 +203,6 @@ export default function AboutPage() {
         isOpen={cartOpen}
         onClose={() => setCartOpen(false)}
         cart={cart}
-        onUpdateQty={(cartId, qty) => {
-          const next = qty <= 0 ? cart.filter((c) => c.cartId !== cartId) : cart.map((c) => (c.cartId === cartId ? { ...c, quantity: qty } : c));
-          setCart(next);
-          localStorage.setItem("shinwari_cart", JSON.stringify(next));
-        }}
         onRemoveItem={(cartId) => {
           const next = cart.filter((c) => c.cartId !== cartId);
           setCart(next);
