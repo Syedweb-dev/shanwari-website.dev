@@ -113,9 +113,16 @@ export default function Navbar({
           {/* Brand */}
           <Link href="/" className="flex items-center gap-3 min-w-0">
             <img
-              src={settings.logo_url || "/images/shinwari-logo.jpg"}
+              src={
+                settings.logo_url && settings.logo_url !== "/images/shinwari-logo.jpg"
+                  ? settings.logo_url
+                  : "/images/shinwari-logo.png"
+              }
               alt={settings.hotel_name}
-              className="h-10 w-10 rounded-full object-cover ring-2 ring-gold/60 shrink-0"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).src = "/images/shinwari-logo.png";
+              }}
+              className="h-10 w-10 rounded-xl object-cover shrink-0"
             />
             <div className="min-w-0">
               <div className="font-display text-sm sm:text-base font-extrabold tracking-wide text-white truncate">
@@ -197,6 +204,31 @@ export default function Navbar({
             </button>
           </div>
         </div>
+
+        {settings.is_store_open === false && (
+          <div className="mx-auto max-w-4xl mt-2 pointer-events-auto rounded-full bg-red-950/95 backdrop-blur-xl border border-red-500/45 shadow-[0_10px_30px_rgba(127,29,29,0.5)] overflow-hidden py-1.5 px-4">
+            <div className="flex items-center gap-3 overflow-hidden whitespace-nowrap">
+              <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-red-500/25 border border-red-400/40 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-red-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-red-400 animate-pulse" />
+                Kitchen Closed
+              </span>
+              <div className="overflow-hidden flex-1">
+                <div className="animate-marquee inline-block whitespace-nowrap text-xs font-bold text-red-100">
+                  <span className="mr-12">
+                    {settings.sections.store_closed_reason?.trim()
+                      ? `Online Orders Paused — ${settings.sections.store_closed_reason.trim()}`
+                      : `Kitchen is currently closed (${settings.opening_time} – ${settings.closing_time}). Online orders are temporarily paused.`}
+                  </span>
+                  <span className="mr-12">
+                    {settings.sections.store_closed_reason?.trim()
+                      ? `Online Orders Paused — ${settings.sections.store_closed_reason.trim()}`
+                      : `Kitchen is currently closed (${settings.opening_time} – ${settings.closing_time}). Online orders are temporarily paused.`}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Mobile Drawer */}
         {mobileOpen && (

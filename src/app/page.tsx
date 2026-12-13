@@ -101,28 +101,72 @@ export default function HomePage() {
   }, [cart]);
 
   useEffect(() => {
+    try {
+      const cached = localStorage.getItem("shinwari_catalog_cache_v1");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed.settings) setSettings(parsed.settings);
+        if (parsed.sla) setSla(parsed.sla);
+        if (Array.isArray(parsed.categories)) setCategories(parsed.categories);
+        if (Array.isArray(parsed.products)) setProducts(parsed.products);
+      }
+    } catch {
+      // ignore cache errors
+    }
+
     if (!isSupabaseConfigured) return;
 
     const loadData = async () => {
-      const [settingsRes, slaRes, catRes, prodRes] = await Promise.all([
-        supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
-        supabase.from("sla_settings").select("*").eq("id", 1).maybeSingle(),
-        supabase
-          .from("categories")
-          .select("*")
-          .eq("is_active", true)
-          .order("sort_order", { ascending: true }),
-        supabase
-          .from("products")
-          .select("*")
-          .eq("is_available", true)
-          .order("sort_order", { ascending: true }),
-      ]);
+      try {
+        const timeout = new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("timeout")), 6500)
+        );
+        const fetchAll = Promise.all([
+          supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
+          supabase.from("sla_settings").select("*").eq("id", 1).maybeSingle(),
+          supabase
+            .from("categories")
+            .select("*")
+            .eq("is_active", true)
+            .order("sort_order", { ascending: true }),
+          supabase
+            .from("products")
+            .select("*")
+            .eq("is_available", true)
+            .order("sort_order", { ascending: true }),
+        ]);
 
-      if (settingsRes.data) setSettings(settingsRes.data as SiteSettings);
-      if (slaRes.data) setSla(slaRes.data as SlaSettings);
-      if (catRes.data) setCategories(catRes.data as Category[]);
-      if (prodRes.data) setProducts(prodRes.data as Product[]);
+        const [settingsRes, slaRes, catRes, prodRes] = await Promise.race([
+          fetchAll,
+          timeout,
+        ]);
+
+        const nextSettings = (settingsRes.data as SiteSettings) || undefined;
+        const nextSla = (slaRes.data as SlaSettings) || undefined;
+        const nextCats = (catRes.data as Category[]) || undefined;
+        const nextProds = (prodRes.data as Product[]) || undefined;
+
+        if (nextSettings) setSettings(nextSettings);
+        if (nextSla) setSla(nextSla);
+        if (nextCats) setCategories(nextCats);
+        if (nextProds) setProducts(nextProds);
+
+        try {
+          localStorage.setItem(
+            "shinwari_catalog_cache_v1",
+            JSON.stringify({
+              settings: nextSettings || settings,
+              sla: nextSla || sla,
+              categories: nextCats || categories,
+              products: nextProds || products,
+            })
+          );
+        } catch {
+          // ignore quota errors
+        }
+      } catch {
+        // graceful fallback to cached/default data
+      }
     };
 
     loadData();
@@ -219,6 +263,11 @@ export default function HomePage() {
           <img
             src={item.image_url}
             alt={item.name}
+            loading="lazy"
+            decoding="async"
+            onError={(e) => {
+              (e.currentTarget as HTMLImageElement).src = "/images/shinwari-logo.png";
+            }}
             className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
           />
         ) : (
@@ -344,10 +393,6 @@ export default function HomePage() {
       >
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-goldSoft">
-              <Sparkles className="h-3.5 w-3.5" />
-              Combo &amp; Family Packages
-            </span>
             <h2
               className={`mt-1 font-display text-3xl sm:text-4xl font-bold ${
                 isDark ? "text-white" : "text-zinc-950"
@@ -394,9 +439,6 @@ export default function HomePage() {
             className="relative z-10 py-16 px-4 sm:px-6 mx-auto max-w-7xl"
           >
             <div className="mb-8">
-              <span className="text-xs font-bold uppercase tracking-widest text-goldSoft">
-                Peshawari Tradition
-              </span>
               <h2
                 className={`mt-1 font-display text-3xl sm:text-4xl font-bold ${
                   isDark ? "text-white" : "text-zinc-950"
@@ -435,9 +477,6 @@ export default function HomePage() {
       >
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
           <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-goldSoft">
-              Fresh Off The Grill
-            </span>
             <h2
               className={`mt-1 font-display text-3xl sm:text-4xl font-bold ${
                 isDark ? "text-white" : "text-zinc-950"
@@ -536,40 +575,95 @@ export default function HomePage() {
 
       <SectionAmbientGlow align="left" />
 
-      {/* Section 4: About */}
+      {/* Section 4: The Shinwari Fire & Owner */}
       <motion.section
+        id="about"
         initial={{ opacity: 0, y: 24 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.15 }}
-        className="relative z-10 py-16 px-4 sm:px-6 mx-auto max-w-7xl"
+        className="relative z-10 py-16 px-4 sm:px-6 mx-auto max-w-7xl space-y-6"
       >
-        <div className="glass-adaptive rounded-3xl p-8 sm:p-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <div className="max-w-2xl space-y-3">
-            <span className="text-xs font-bold uppercase tracking-widest text-goldSoft">
-              Our Heritage
-            </span>
+        <div className="glass-adaptive rounded-3xl p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-7 space-y-4">
             <h2
               className={`font-display text-3xl sm:text-4xl font-bold ${
                 isDark ? "text-white" : "text-zinc-950"
               }`}
             >
-              {settings.sections.about.title}
+              {settings.sections.about.title || "The Shinwari Fire"}
             </h2>
             <p
               className={`text-sm sm:text-base leading-relaxed ${
                 isDark ? "text-slate-300" : "text-zinc-700"
               }`}
             >
-              {settings.sections.about.body}
+              {settings.sections.about.body && settings.sections.about.body.length > 40
+                ? settings.sections.about.body
+                : "Born from the timeless dastarkhwan traditions of Khyber & Peshawar, every karahi at Shinwari Hotel is seared over blazing natural charcoal in heavy hand-beaten iron woks. Using only fresh hand-cut mutton, vine-ripened tomatoes, crushed black pepper, and zero artificial shortcuts, we bring the unmistakable aroma of live Shinwari fire straight to your table."}
             </p>
+            <div className="grid grid-cols-3 gap-3 pt-2">
+              <div className={`rounded-2xl p-3 border ${isDark ? "bg-white/[0.04] border-white/10" : "bg-zinc-50 border-zinc-200"}`}>
+                <div className="text-lg font-black text-goldSoft">100%</div>
+                <div className="text-[11px] opacity-80">Fresh Halal Mutton</div>
+              </div>
+              <div className={`rounded-2xl p-3 border ${isDark ? "bg-white/[0.04] border-white/10" : "bg-zinc-50 border-zinc-200"}`}>
+                <div className="text-lg font-black text-goldSoft">Live</div>
+                <div className="text-[11px] opacity-80">Charcoal Iron Karahi</div>
+              </div>
+              <div className={`rounded-2xl p-3 border ${isDark ? "bg-white/[0.04] border-white/10" : "bg-zinc-50 border-zinc-200"}`}>
+                <div className="text-lg font-black text-goldSoft">{sla.promised_minutes}m</div>
+                <div className="text-[11px] opacity-80">On-Time Guarantee</div>
+              </div>
+            </div>
+            <div className="pt-2">
+              <Link
+                href={settings.sections.about.cta_url || "/about"}
+                className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-6 py-3 text-xs font-extrabold text-zinc-950 shadow-lg"
+              >
+                {settings.sections.about.cta_label || "Read Full Story"}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
           </div>
-          <Link
-            href={settings.sections.about.cta_url || "/about"}
-            className="shrink-0 inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-6 py-3 text-xs font-extrabold text-zinc-950 shadow-lg"
+
+          {/* Owner / Founder Spotlight Card */}
+          <div
+            className={`lg:col-span-5 rounded-3xl p-6 border flex flex-col sm:flex-row lg:flex-col items-center sm:items-start lg:items-center text-center sm:text-left lg:text-center gap-4 ${
+              isDark
+                ? "bg-white/[0.04] border-white/10"
+                : "bg-white border-zinc-200 shadow-sm"
+            }`}
           >
-            {settings.sections.about.cta_label || "Our Story"}
-            <ArrowRight className="h-4 w-4" />
-          </Link>
+            <img
+              src={settings.sections.owner?.image_url || "/images/shinwari-logo.png"}
+              alt={settings.sections.owner?.name || "Owner — Shinwari Hotel"}
+              loading="lazy"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).src = "/images/shinwari-logo.png";
+              }}
+              className="h-24 w-24 rounded-2xl object-cover shrink-0 shadow-lg"
+            />
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-widest text-goldSoft">
+                {settings.sections.owner?.role || "Founder & Host"}
+              </div>
+              <h3
+                className={`font-display text-xl font-bold ${
+                  isDark ? "text-white" : "text-zinc-950"
+                }`}
+              >
+                {settings.sections.owner?.name || "Shinwari Hospitality"}
+              </h3>
+              <p
+                className={`text-xs leading-relaxed ${
+                  isDark ? "text-slate-300" : "text-zinc-600"
+                }`}
+              >
+                {settings.sections.owner?.bio ||
+                  "Committed to serving honest Peshawari flavors, generous portions, and warm Pakistani hospitality every single day."}
+              </p>
+            </div>
+          </div>
         </div>
       </motion.section>
 
@@ -653,7 +747,11 @@ export default function HomePage() {
                         key={d.id}
                         onClick={() => {
                           setDealsDrawerOpen(false);
-                          setSelectedProduct(d);
+                          const effectiveProduct =
+                            schedule.deal_price && schedule.deal_price > 0
+                              ? { ...d, base_price: schedule.deal_price }
+                              : d;
+                          setSelectedProduct(effectiveProduct);
                         }}
                         className={`rounded-2xl p-4 border flex items-center gap-3.5 cursor-pointer transition-colors ${
                           isDark
@@ -676,8 +774,19 @@ export default function HomePage() {
                               {schedule.duration_days}-Day Live Deal • {hrsLeft}h left
                             </span>
                           </div>
-                          <div className="text-xs font-extrabold text-goldSoft mt-1">
-                            {formatRs(d.base_price)}
+                          <div className="text-xs font-extrabold text-goldSoft mt-1 flex items-center gap-2">
+                            <span>
+                              {formatRs(
+                                schedule.deal_price && schedule.deal_price > 0
+                                  ? schedule.deal_price
+                                  : d.base_price
+                              )}
+                            </span>
+                            {schedule.deal_price && schedule.deal_price > 0 && schedule.deal_price < d.base_price && (
+                              <span className="text-[10px] line-through opacity-55">
+                                {formatRs(d.base_price)}
+                              </span>
+                            )}
                           </div>
                         </div>
                         <span className="rounded-full bg-gold px-3 py-1.5 text-xs font-extrabold text-zinc-950">

@@ -26,6 +26,9 @@ import {
   Search,
   Sparkles,
   Minus,
+  KeyRound,
+  Image as ImageIcon,
+  UserCheck,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import {
@@ -145,6 +148,11 @@ export default function AdminDashboardPage() {
   // Today's Live Deals Scheduler State
   const [liveDealProductId, setLiveDealProductId] = useState("");
   const [liveDealDays, setLiveDealDays] = useState(1);
+  const [liveDealPrice, setLiveDealPrice] = useState<string>("");
+  const [uploadingHeroImg, setUploadingHeroImg] = useState(false);
+  const [uploadingOwnerImg, setUploadingOwnerImg] = useState(false);
+  const [editingPinId, setEditingPinId] = useState<string | null>(null);
+  const [editingPinVal, setEditingPinVal] = useState("");
 
   // Riders & Reports State
   const [riderForm, setRiderForm] = useState({ name: "", phone: "", pin_code: "" });
@@ -463,6 +471,7 @@ export default function AdminDashboardPage() {
         duration_days: liveDealDays,
         starts_at: now.toISOString(),
         expires_at: exp.toISOString(),
+        ...(Number(liveDealPrice) > 0 ? { deal_price: Number(liveDealPrice) } : {}),
       },
     ];
     const updated: SiteSettings = {
@@ -650,10 +659,10 @@ export default function AdminDashboardPage() {
       icon: Sparkles,
       badge: activeLiveDeals.length,
     },
-    { id: "media", label: "Hero, Video & Brand", icon: Video },
+    { id: "media", label: "Hero, Story & Owner", icon: Video },
     { id: "sla", label: "35m SLA & Fees", icon: ShieldCheck },
     { id: "footer", label: "Location & Footer", icon: MapPin },
-    { id: "riders", label: "Riders & Staff", icon: Bike, badge: riders.length },
+    { id: "riders", label: "Staff, Passwords & Riders", icon: KeyRound, badge: riders.length },
   ];
 
   return (
@@ -670,9 +679,9 @@ export default function AdminDashboardPage() {
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <img
-                  src={settings.logo_url || "/images/shinwari-logo.jpg"}
+                  src={settings.logo_url && settings.logo_url !== "/images/shinwari-logo.jpg" ? settings.logo_url : "/images/shinwari-logo.png"}
                   alt="Logo"
-                  className="h-10 w-10 rounded-xl object-cover ring-2 ring-gold/60 shrink-0"
+                  className="h-10 w-10 rounded-xl object-cover shrink-0"
                 />
                 <div className="min-w-0">
                   <div className="font-display text-sm font-extrabold truncate">
@@ -754,6 +763,68 @@ export default function AdminDashboardPage() {
           {/* 1. MAIN DASHBOARD (DAY-WISE SALE REPORTS) */}
           {tab === "dashboard" && (
             <div className="space-y-6">
+              {/* Kitchen Store Quick Switch + Custom Off Reason */}
+              <div className="glass-panel rounded-3xl p-5 border border-white/10 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`h-3 w-3 rounded-full ${
+                        settings.is_store_open
+                          ? "bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.8)]"
+                          : "bg-red-500 animate-pulse shadow-[0_0_12px_rgba(239,68,68,0.8)]"
+                      }`}
+                    />
+                    <div>
+                      <div className="text-sm font-extrabold">
+                        Kitchen Status:{" "}
+                        <span className={settings.is_store_open ? "text-emerald-400" : "text-red-400"}>
+                          {settings.is_store_open ? "OPEN — Accepting Online Orders" : "CLOSED — Orders Paused"}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        Kitchen OFF karne par website ke upar live scrolling notice chalega aur reason show hoga.
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const updated = { ...settings, is_store_open: !settings.is_store_open };
+                        setSettings(updated);
+                        saveCmsSettings(updated);
+                      }}
+                      className={`rounded-xl px-4 py-2 text-xs font-extrabold transition ${
+                        settings.is_store_open
+                          ? "bg-red-500/20 border border-red-400/40 text-red-200 hover:bg-red-500/30"
+                          : "bg-emerald-500 text-zinc-950 hover:bg-emerald-400"
+                      }`}
+                    >
+                      {settings.is_store_open ? "Turn Kitchen OFF" : "Turn Kitchen ON"}
+                    </button>
+                  </div>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    value={settings.sections.store_closed_reason || ""}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        sections: { ...settings.sections, store_closed_reason: e.target.value },
+                      })
+                    }
+                    placeholder="Kitchen OFF Reason (e.g. Jummah Break 1:00 PM - 2:30 PM, or Maintenance)"
+                    className="flex-1 rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => saveCmsSettings()}
+                    className="rounded-xl bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-extrabold text-zinc-950 shrink-0"
+                  >
+                    Save Reason
+                  </button>
+                </div>
+              </div>
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h1 className="font-display text-2xl font-extrabold">
@@ -1700,6 +1771,14 @@ export default function AdminDashboardPage() {
                   <option value={3}>3 Days</option>
                   <option value={7}>7 Days (1 Week)</option>
                 </select>
+                <input
+                  type="number"
+                  min={0}
+                  value={liveDealPrice}
+                  onChange={(e) => setLiveDealPrice(e.target.value)}
+                  placeholder="Today Price Rs. (Optional)"
+                  className="w-44 rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                />
                 <button
                   type="button"
                   onClick={handleActivateLiveDeal}
@@ -1874,12 +1953,45 @@ export default function AdminDashboardPage() {
                   />
                 </label>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2 items-center">
+                  <label className="inline-flex items-center gap-2 rounded-xl bg-gold/20 border border-gold/40 hover:bg-gold/30 px-4 py-2 text-xs font-bold text-amber-200 cursor-pointer">
+                    <ImageIcon className="h-4 w-4" />
+                    {uploadingHeroImg ? "Uploading Image..." : "Upload Hero Image"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        try {
+                          setUploadingHeroImg(true);
+                          const url = await uploadToCloudinary(f);
+                          const updated: SiteSettings = {
+                            ...settings,
+                            sections: {
+                              ...settings.sections,
+                              hero: {
+                                ...settings.sections.hero,
+                                images: [...settings.sections.hero.images, url],
+                              },
+                            },
+                          };
+                          setSettings(updated);
+                          await saveCmsSettings(updated);
+                        } catch (err: unknown) {
+                          showToast(err instanceof Error ? err.message : "Image upload failed");
+                        } finally {
+                          setUploadingHeroImg(false);
+                        }
+                      }}
+                    />
+                  </label>
                   <input
                     value={newHeroImgUrl}
                     onChange={(e) => setNewHeroImgUrl(e.target.value)}
-                    placeholder="Add Carousel Image URL"
-                    className="flex-1 rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                    placeholder="Or paste Hero Image URL"
+                    className="flex-1 min-w-[180px] rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
                   />
                   <button
                     type="button"
@@ -1902,8 +2014,161 @@ export default function AdminDashboardPage() {
                     }}
                     className="rounded-xl bg-gold px-4 py-2 text-xs font-extrabold text-zinc-950"
                   >
-                    Add
+                    Add URL
                   </button>
+                </div>
+
+                {settings.sections.hero.images.length > 0 && (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
+                    {settings.sections.hero.images.map((imgUrl, idx) => (
+                      <div key={`${imgUrl}-${idx}`} className="relative rounded-xl overflow-hidden border border-white/10 h-20 bg-zinc-900">
+                        <img src={imgUrl} alt={`Hero ${idx + 1}`} className="h-full w-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextImgs = settings.sections.hero.images.filter((_, i) => i !== idx);
+                            setSettings({
+                              ...settings,
+                              sections: {
+                                ...settings.sections,
+                                hero: { ...settings.sections.hero, images: nextImgs },
+                              },
+                            });
+                          }}
+                          className="absolute top-1.5 right-1.5 rounded-lg bg-red-600/90 p-1 text-white hover:bg-red-500"
+                          title="Remove Hero Image"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Story ("The Shinwari Fire") & Owner Profile */}
+              <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
+                <div className="text-xs font-bold text-goldSoft uppercase tracking-wider">
+                  The Shinwari Fire Story &amp; Owner Profile
+                </div>
+                <input
+                  value={settings.sections.about.title}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      sections: {
+                        ...settings.sections,
+                        about: { ...settings.sections.about, title: e.target.value },
+                      },
+                    })
+                  }
+                  placeholder="Story Title (e.g. The Shinwari Fire)"
+                  className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
+                />
+                <textarea
+                  rows={3}
+                  value={settings.sections.about.body}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      sections: {
+                        ...settings.sections,
+                        about: { ...settings.sections.about, body: e.target.value },
+                      },
+                    })
+                  }
+                  placeholder="Story Description..."
+                  className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <input
+                    value={settings.sections.owner?.name || ""}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        sections: {
+                          ...settings.sections,
+                          owner: { ...(settings.sections.owner || {}), name: e.target.value },
+                        },
+                      })
+                    }
+                    placeholder="Owner Name"
+                    className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
+                  />
+                  <input
+                    value={settings.sections.owner?.role || ""}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        sections: {
+                          ...settings.sections,
+                          owner: { ...(settings.sections.owner || {}), role: e.target.value },
+                        },
+                      })
+                    }
+                    placeholder="Owner Title (e.g. Founder & Host)"
+                    className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
+                  />
+                </div>
+                <textarea
+                  rows={2}
+                  value={settings.sections.owner?.bio || ""}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      sections: {
+                        ...settings.sections,
+                        owner: { ...(settings.sections.owner || {}), bio: e.target.value },
+                      },
+                    })
+                  }
+                  placeholder="Owner Message / Bio..."
+                  className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2 text-xs font-bold cursor-pointer">
+                    <UserCheck className="h-4 w-4 text-goldSoft" />
+                    {uploadingOwnerImg ? "Uploading Photo..." : "Upload Owner Photo"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        try {
+                          setUploadingOwnerImg(true);
+                          const url = await uploadToCloudinary(f);
+                          setSettings({
+                            ...settings,
+                            sections: {
+                              ...settings.sections,
+                              owner: { ...(settings.sections.owner || {}), image_url: url },
+                            },
+                          });
+                          showToast("Owner photo uploaded — Save Changes dabayein!");
+                        } catch (err: unknown) {
+                          showToast(err instanceof Error ? err.message : "Photo upload failed");
+                        } finally {
+                          setUploadingOwnerImg(false);
+                        }
+                      }}
+                    />
+                  </label>
+                  <input
+                    value={settings.sections.owner?.image_url || ""}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        sections: {
+                          ...settings.sections,
+                          owner: { ...(settings.sections.owner || {}), image_url: e.target.value },
+                        },
+                      })
+                    }
+                    placeholder="Or Owner Photo URL"
+                    className="flex-1 min-w-[180px] rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                  />
                 </div>
               </div>
 
@@ -2120,9 +2385,68 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {/* 8. RIDERS & STAFF */}
+          {/* 8. STAFF, PASSWORDS & RIDERS */}
           {tab === "riders" && (
-            <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6 items-start">
+            <div className="space-y-6">
+              <div className="glass-panel rounded-3xl p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-lg font-bold flex items-center gap-2">
+                      <KeyRound className="h-5 w-5 text-goldSoft" />
+                      Admin &amp; Receptionist Passwords
+                    </h2>
+                    <p className="text-xs text-slate-400">
+                      Yahan se Admin Panel aur Reception Desk ke passcodes set ya update karein.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => saveCmsSettings()}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-extrabold text-zinc-950"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    Save Passwords
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-300">
+                      Admin Panel Passcode
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.sections.admin_passcode || ""}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          sections: { ...settings.sections, admin_passcode: e.target.value },
+                        })
+                      }
+                      placeholder="Set Admin Passcode (e.g. shinwari786)"
+                      className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-300">
+                      Reception Desk Passcode
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.sections.reception_passcode || ""}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          sections: { ...settings.sections, reception_passcode: e.target.value },
+                        })
+                      }
+                      placeholder="Set Reception Passcode (e.g. desk786)"
+                      className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6 items-start">
               <form
                 onSubmit={handleAddRider}
                 className="glass-panel rounded-3xl p-5 space-y-3.5"
@@ -2169,25 +2493,65 @@ export default function AdminDashboardPage() {
                       key={r.id}
                       className="rounded-2xl bg-white/[0.04] border border-white/10 p-3.5 flex items-center justify-between text-xs"
                     >
-                      <div>
+                      <div className="min-w-0 flex-1">
                         <div className="font-bold text-white">{r.name}</div>
                         <div className="text-slate-400">
                           {r.phone} • PIN: {r.pin_code}
                         </div>
+                        {editingPinId === r.id && (
+                          <div className="mt-2 flex items-center gap-1.5">
+                            <input
+                              value={editingPinVal}
+                              onChange={(e) => setEditingPinVal(e.target.value)}
+                              placeholder="New PIN"
+                              className="w-24 rounded-lg bg-white/10 border border-white/20 px-2 py-1 text-xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!editingPinVal.trim()) return;
+                                await supabase
+                                  .from("riders")
+                                  .update({ pin_code: editingPinVal.trim() })
+                                  .eq("id", r.id);
+                                setEditingPinId(null);
+                                setEditingPinVal("");
+                                showToast("Rider PIN updated!");
+                                loadAll();
+                              }}
+                              className="rounded-lg bg-gold px-2.5 py-1 text-[11px] font-bold text-zinc-950"
+                            >
+                              Save
+                            </button>
+                          </div>
+                        )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await supabase.from("riders").delete().eq("id", r.id);
-                          loadAll();
-                        }}
-                        className="p-1.5 rounded-lg bg-red-500/15 text-red-300"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingPinId(editingPinId === r.id ? null : r.id);
+                            setEditingPinVal(r.pin_code || "");
+                          }}
+                          className="rounded-lg bg-white/10 hover:bg-white/20 px-2.5 py-1 text-[11px] font-bold text-amber-200"
+                        >
+                          PIN
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await supabase.from("riders").delete().eq("id", r.id);
+                            loadAll();
+                          }}
+                          className="p-1.5 rounded-lg bg-red-500/15 text-red-300"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
+              </div>
               </div>
             </div>
           )}

@@ -492,11 +492,18 @@ export default function CartCheckoutDrawer({
 
             {/* Footer Submit */}
             {!confirmedOrder && cart.length > 0 && (
-              <div className="p-6 border-t border-white/10">
+              <div className="p-6 border-t border-white/10 space-y-3">
+                {settings.is_store_open === false && (
+                  <div className="rounded-xl bg-red-500/15 border border-red-500/35 px-3.5 py-2.5 text-xs text-red-200 font-semibold">
+                    Kitchen is currently closed —{" "}
+                    {settings.sections.store_closed_reason?.trim() ||
+                      "Online orders are temporarily paused."}
+                  </div>
+                )}
                 <button
                   type="submit"
                   form="checkout-form"
-                  disabled={submitting}
+                  disabled={submitting || settings.is_store_open === false}
                   className="w-full rounded-2xl bg-ember hover:bg-emberHover disabled:opacity-60 text-white font-semibold py-4 flex items-center justify-center gap-2 transition-all shadow-xl shadow-ember/25"
                 >
                   {submitting ? (

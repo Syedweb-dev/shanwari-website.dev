@@ -103,7 +103,7 @@ export default function HeroFireBase() {
     const startTime = performance.now();
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
       const rect = canvas.getBoundingClientRect();
       canvas.width = Math.max(1, Math.floor(rect.width * dpr));
       canvas.height = Math.max(1, Math.floor(rect.height * dpr));
@@ -154,7 +154,26 @@ export default function HeroFireBase() {
           const timeLoc = gl.getUniformLocation(prog, "u_time");
           const resLoc = gl.getUniformLocation(prog, "u_res");
 
+          let isVisible = true;
+          const observer =
+            typeof IntersectionObserver !== "undefined"
+              ? new IntersectionObserver(
+                  (entries) => {
+                    isVisible = entries[0]?.isIntersecting ?? true;
+                    if (isVisible && rafId === 0) {
+                      rafId = requestAnimationFrame(render);
+                    }
+                  },
+                  { threshold: 0.01 }
+                )
+              : null;
+          if (observer) observer.observe(canvas);
+
           const render = (now: number) => {
+            if (!isVisible) {
+              rafId = 0;
+              return;
+            }
             const t = (now - startTime) * 0.001;
             gl.clearColor(0, 0, 0, 0);
             gl.clear(gl.COLOR_BUFFER_BIT);
@@ -167,6 +186,7 @@ export default function HeroFireBase() {
           rafId = requestAnimationFrame(render);
           return () => {
             cancelAnimationFrame(rafId);
+            if (observer) observer.disconnect();
             window.removeEventListener("resize", resize);
           };
         }

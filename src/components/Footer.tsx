@@ -152,7 +152,7 @@ export default function Footer({
           <div className="md:col-span-5 space-y-4">
             <div className="flex items-center gap-3">
               <img
-                src={settings.logo_url || "/images/shinwari-logo.jpg"}
+                src={settings.logo_url && settings.logo_url !== "/images/shinwari-logo.jpg" ? settings.logo_url : "/images/shinwari-logo.png"}
                 alt={settings.hotel_name}
                 className="h-12 w-12 rounded-2xl object-cover ring-2 ring-gold/50"
               />
@@ -266,42 +266,47 @@ export default function Footer({
             </ul>
           </div>
 
-          {/* Staff Portals */}
+          {/* Kitchen & Service Promise */}
           <div className="md:col-span-4 space-y-3">
             <h4 className="text-xs font-bold uppercase tracking-widest text-goldSoft">
-              Operations Portals
+              Kitchen &amp; Delivery
             </h4>
-            <div className="grid grid-cols-1 gap-2 text-sm">
-              <Link
-                href="/reception"
-                className={`rounded-2xl px-4 py-2.5 border transition-colors ${
+            <div className="grid grid-cols-1 gap-2 text-xs">
+              <div
+                className={`rounded-2xl px-4 py-3 border ${
                   isDark
-                    ? "bg-white/[0.04] border-white/10 hover:bg-white/10"
-                    : "bg-zinc-50 border-zinc-200 hover:bg-zinc-100"
+                    ? "bg-white/[0.04] border-white/10 text-zinc-200"
+                    : "bg-zinc-50 border-zinc-200 text-zinc-700"
                 }`}
               >
-                Receptionist Live Desk →
-              </Link>
-              <Link
-                href="/rider"
-                className={`rounded-2xl px-4 py-2.5 border transition-colors ${
+                <div className="font-bold text-sm mb-0.5">Online Delivery &amp; Takeaway</div>
+                <div className="opacity-80">
+                  Freshly fired on live charcoal upon order — tracked live with 5-digit OTP &amp; QR pass.
+                </div>
+              </div>
+              <div
+                className={`rounded-2xl px-4 py-3 border flex items-center justify-between ${
                   isDark
-                    ? "bg-white/[0.04] border-white/10 hover:bg-white/10"
-                    : "bg-zinc-50 border-zinc-200 hover:bg-zinc-100"
+                    ? "bg-white/[0.04] border-white/10 text-zinc-200"
+                    : "bg-zinc-50 border-zinc-200 text-zinc-700"
                 }`}
               >
-                Rider Delivery App →
-              </Link>
-              <Link
-                href="/admin"
-                className={`rounded-2xl px-4 py-2.5 border transition-colors ${
-                  isDark
-                    ? "bg-white/[0.04] border-white/10 hover:bg-white/10"
-                    : "bg-zinc-50 border-zinc-200 hover:bg-zinc-100"
-                }`}
-              >
-                Admin CMS &amp; Reports →
-              </Link>
+                <span className="font-bold">Kitchen Status</span>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-extrabold ${
+                    settings.is_store_open
+                      ? "bg-emerald-500/15 text-emerald-400"
+                      : "bg-red-500/15 text-red-400"
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      settings.is_store_open ? "bg-emerald-400" : "bg-red-400"
+                    }`}
+                  />
+                  {settings.is_store_open ? "Open Now" : "Closed"}
+                </span>
+              </div>
             </div>
           </div>
         </div>

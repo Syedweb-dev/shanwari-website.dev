@@ -3,6 +3,14 @@ export interface LiveDealSchedule {
   duration_days: number;
   starts_at: string;
   expires_at: string;
+  deal_price?: number;
+}
+
+export interface OwnerProfile {
+  name?: string;
+  role?: string;
+  bio?: string;
+  image_url?: string;
 }
 
 export interface SiteSections {
@@ -52,6 +60,10 @@ export interface SiteSections {
   };
   live_deals?: LiveDealSchedule[];
   menu_download_url?: string;
+  store_closed_reason?: string;
+  admin_passcode?: string;
+  reception_passcode?: string;
+  owner?: OwnerProfile;
 }
 
 export interface SiteSettings {

@@ -72,28 +72,53 @@ export default function FullMenuPage() {
   }, [cart]);
 
   useEffect(() => {
+    try {
+      const cached = localStorage.getItem("shinwari_catalog_cache_v1");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed.settings) setSettings(parsed.settings);
+        if (parsed.sla) setSla(parsed.sla);
+        if (Array.isArray(parsed.categories)) setCategories(parsed.categories);
+        if (Array.isArray(parsed.products)) setProducts(parsed.products);
+      }
+    } catch {
+      // ignore
+    }
+
     if (!isSupabaseConfigured) return;
 
     const loadData = async () => {
-      const [settingsRes, slaRes, catRes, prodRes] = await Promise.all([
-        supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
-        supabase.from("sla_settings").select("*").eq("id", 1).maybeSingle(),
-        supabase
-          .from("categories")
-          .select("*")
-          .eq("is_active", true)
-          .order("sort_order", { ascending: true }),
-        supabase
-          .from("products")
-          .select("*")
-          .eq("is_available", true)
-          .order("sort_order", { ascending: true }),
-      ]);
+      try {
+        const timeout = new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("timeout")), 6500)
+        );
+        const fetchAll = Promise.all([
+          supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
+          supabase.from("sla_settings").select("*").eq("id", 1).maybeSingle(),
+          supabase
+            .from("categories")
+            .select("*")
+            .eq("is_active", true)
+            .order("sort_order", { ascending: true }),
+          supabase
+            .from("products")
+            .select("*")
+            .eq("is_available", true)
+            .order("sort_order", { ascending: true }),
+        ]);
 
-      if (settingsRes.data) setSettings(settingsRes.data as SiteSettings);
-      if (slaRes.data) setSla(slaRes.data as SlaSettings);
-      if (catRes.data) setCategories(catRes.data as Category[]);
-      if (prodRes.data) setProducts(prodRes.data as Product[]);
+        const [settingsRes, slaRes, catRes, prodRes] = await Promise.race([
+          fetchAll,
+          timeout,
+        ]);
+
+        if (settingsRes.data) setSettings(settingsRes.data as SiteSettings);
+        if (slaRes.data) setSla(slaRes.data as SlaSettings);
+        if (catRes.data) setCategories(catRes.data as Category[]);
+        if (prodRes.data) setProducts(prodRes.data as Product[]);
+      } catch {
+        // graceful fallback
+      }
     };
 
     loadData();
@@ -322,6 +347,11 @@ export default function FullMenuPage() {
                     <img
                       src={item.image_url}
                       alt={item.name}
+                      loading="lazy"
+                      decoding="async"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).src = "/images/shinwari-logo.png";
+                      }}
                       className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                   ) : (
