@@ -146,13 +146,23 @@ export default function AdminDashboardPage() {
   const [dealCategoryId, setDealCategoryId] = useState("");
 
   // Today's Live Deals Scheduler State
+  const [selDishId, setSelDishId] = useState("");
+  const [selDishVar, setSelDishVar] = useState("");
+  const [selDishQty, setSelDishQty] = useState(1);
+  const [selDrinkId, setSelDrinkId] = useState("");
+  const [selDrinkVar, setSelDrinkVar] = useState("");
+  const [selDrinkQty, setSelDrinkQty] = useState(1);
+  const [extraName, setExtraName] = useState("");
+  const [extraPrice, setExtraPrice] = useState(80);
+  const [extraQty, setExtraQty] = useState(1);
+
   const [liveDealProductId, setLiveDealProductId] = useState("");
+  const [liveDealVar, setLiveDealVar] = useState("");
   const [liveDealDays, setLiveDealDays] = useState(1);
   const [liveDealQty, setLiveDealQty] = useState(1);
   const [liveDealPrice, setLiveDealPrice] = useState<string>("");
-  const [pickerProduct, setPickerProduct] = useState<Product | null>(null);
-  const [pickerVariation, setPickerVariation] = useState<ProductOption | null>(null);
-  const [pickerQty, setPickerQty] = useState(1);
+  const [liveDealTitle, setLiveDealTitle] = useState("");
+  const [liveDealBundle, setLiveDealBundle] = useState<DealBundleItem[]>([]);
   const [uploadingHeroImg, setUploadingHeroImg] = useState(false);
   const [uploadingOwnerImg, setUploadingOwnerImg] = useState(false);
   const [editingPinId, setEditingPinId] = useState<string | null>(null);
@@ -461,22 +471,93 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const addToLiveDealBundle = () => {
+    const prod = products.find((x) => x.id === liveDealProductId);
+    if (!prod) return;
+    const chosenVar = prod.variations?.find((v) => v.label === liveDealVar) || prod.variations?.[0];
+    const varLabel = chosenVar ? chosenVar.label : "Standard";
+    const unitPrice = chosenVar ? chosenVar.price : prod.base_price;
+    const qty = Math.max(1, liveDealQty || 1);
+    setLiveDealBundle((prev) => {
+      const existing = prev.find((b) => b.productId === prod.id && b.variation === varLabel);
+      if (existing) {
+        return prev.map((b) =>
+          b.productId === prod.id && b.variation === varLabel
+            ? { ...b, quantity: b.quantity + qty }
+            : b
+        );
+      }
+      return [...prev, { productId: prod.id, name: prod.name, variation: varLabel, unitPrice, quantity: qty }];
+    });
+    setLiveDealQty(1);
+  };
+
   const handleActivateLiveDeal = async () => {
-    if (!liveDealProductId) return;
+    const bundleToUse = liveDealBundle;
+    let targetProductId = liveDealProductId;
+    let targetQty = liveDealQty > 0 ? liveDealQty : 1;
+
+    if (bundleToUse.length === 0 && !targetProductId) {
+      showToast("Pehle kam az kam ek item select ya add karein!");
+      return;
+    }
+
     const now = new Date();
     const exp = new Date(now.getTime() + liveDealDays * 24 * 60 * 60 * 1000);
+    const customPrice = Number(liveDealPrice);
+
+    if (bundleToUse.length > 1 || (bundleToUse.length === 1 && liveDealTitle.trim())) {
+      const combinedVal = bundleToUse.reduce((s, b) => s + b.unitPrice * b.quantity, 0);
+      const itemsDesc = bundleToUse
+        .map((b) => `${b.quantity}x ${b.name}${b.variation !== "Standard" ? ` (${b.variation})` : ""}`)
+        .join(" + ");
+      const autoTitle =
+        liveDealTitle.trim() ||
+        bundleToUse.map((b) => `${b.quantity}x ${b.name}`).slice(0, 2).join(" + ");
+      const finalPrice = customPrice > 0 ? customPrice : combinedVal;
+
+      const { data: inserted, error } = await supabase
+        .from("products")
+        .insert({
+          name: autoTitle,
+          description: `Includes: ${itemsDesc}`,
+          category_id: null,
+          base_price: finalPrice,
+          image_url: products.find((p) => p.id === bundleToUse[0]?.productId)?.image_url || "",
+          variations: [],
+          addons: [],
+          is_special: false,
+          is_deal: true,
+          deal_badge: "TODAY'S LIVE DEAL",
+          is_available: true,
+        })
+        .select("id")
+        .single();
+
+      if (error || !inserted) {
+        showToast(error?.message || "Could not create live deal bundle");
+        return;
+      }
+      targetProductId = inserted.id;
+      targetQty = 1;
+      await loadAll();
+    } else if (bundleToUse.length === 1) {
+      targetProductId = bundleToUse[0].productId;
+      targetQty = bundleToUse[0].quantity;
+    }
+
     const existing = (settings.sections.live_deals || []).filter(
-      (d) => d.product_id !== liveDealProductId
+      (d) => d.product_id !== targetProductId
     );
     const nextLiveDeals: LiveDealSchedule[] = [
       ...existing,
       {
-        product_id: liveDealProductId,
+        product_id: targetProductId,
         duration_days: liveDealDays,
         starts_at: now.toISOString(),
         expires_at: exp.toISOString(),
-        quantity: liveDealQty > 0 ? liveDealQty : 1,
-        ...(Number(liveDealPrice) > 0 ? { deal_price: Number(liveDealPrice) } : {}),
+        quantity: targetQty,
+        ...(customPrice > 0 ? { deal_price: customPrice } : {}),
       },
     ];
     const updated: SiteSettings = {
@@ -485,6 +566,10 @@ export default function AdminDashboardPage() {
     };
     setSettings(updated);
     await saveCmsSettings(updated);
+    setLiveDealBundle([]);
+    setLiveDealTitle("");
+    setLiveDealPrice("");
+    setLiveDealProductId("");
   };
 
   const handleRemoveLiveDeal = async (productId: string) => {
@@ -625,7 +710,7 @@ export default function AdminDashboardPage() {
   );
   const coldDrinksList = coldDrinkProducts;
   const coldDrinkIdsSet = new Set(coldDrinkProducts.map((d) => d.id));
-  const dishesList = products.filter((p) => !coldDrinkIdsSet.has(p.id) && !p.is_deal);
+  const dishesList = products.filter((p) => !coldDrinkIdsSet.has(p.id));
   const allDealsProducts = products.filter((p) => p.is_deal);
   const filteredDishes = products.filter((p) => {
     const matchQ =
@@ -1507,98 +1592,246 @@ export default function AdminDashboardPage() {
 
               {dealsSubTab === "builder" && (
                 <div className="grid grid-cols-1 xl:grid-cols-[1fr_420px] gap-6 items-start">
-                  {/* Left: Clean Scrollable Dishes Selector + Separate Cold Drinks Slide Bar */}
+                  {/* Left: Dropdown Selectors (Dishes by Category + Cold Drinks + Add-Ons) */}
                   <div className="glass-panel rounded-3xl p-5 space-y-5">
-                    {/* 1. Dishes Section */}
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="text-xs font-extrabold uppercase tracking-wider text-goldSoft flex items-center gap-1.5">
-                          <UtensilsCrossed className="h-3.5 w-3.5" />
-                          1. Select Dishes (Click to Choose Quantity)
-                        </div>
-                        <span className="text-[11px] text-slate-400">
-                          {dishesList.length} dishes
-                        </span>
+                    {/* 1. Dish Dropdown by Category */}
+                    <div className="space-y-2.5">
+                      <div className="text-xs font-extrabold uppercase tracking-wider text-goldSoft flex items-center gap-1.5">
+                        <UtensilsCrossed className="h-3.5 w-3.5" />
+                        1. Select Dish (Category-wise) &amp; Quantity
                       </div>
+                      <div className="flex flex-wrap gap-2">
+                        <select
+                          value={selDishId}
+                          onChange={(e) => {
+                            const id = e.target.value;
+                            setSelDishId(id);
+                            const found = dishesList.find((d) => d.id === id);
+                            setSelDishVar(found?.variations?.[0]?.label || "");
+                          }}
+                          className="flex-1 min-w-[200px] rounded-xl bg-zinc-900 border border-white/15 px-3.5 py-2.5 text-xs text-white"
+                        >
+                          <option value="">-- Select Dish from Menu --</option>
+                          {categories.map((cat) => {
+                            const catDishes = dishesList.filter((d) => d.category_id === cat.id);
+                            if (catDishes.length === 0) return null;
+                            return (
+                              <optgroup key={cat.id} label={cat.name}>
+                                {catDishes.map((d) => (
+                                  <option key={d.id} value={d.id}>
+                                    {d.name} ({formatRs(d.base_price)})
+                                  </option>
+                                ))}
+                              </optgroup>
+                            );
+                          })}
+                          {dishesList.filter((d) => !d.category_id || !categories.some((c) => c.id === d.category_id)).length > 0 && (
+                            <optgroup label="Other Dishes">
+                              {dishesList
+                                .filter((d) => !d.category_id || !categories.some((c) => c.id === d.category_id))
+                                .map((d) => (
+                                  <option key={d.id} value={d.id}>
+                                    {d.name} ({formatRs(d.base_price)})
+                                  </option>
+                                ))}
+                            </optgroup>
+                          )}
+                        </select>
 
-                      <div className="relative">
-                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                        <input
-                          value={dealProductSearch}
-                          onChange={(e) => setDealProductSearch(e.target.value)}
-                          placeholder="Search dishes (Karahi, Burger, Tikka, Naan)..."
-                          className="w-full rounded-xl bg-white/10 border border-white/15 pl-10 pr-4 py-2 text-xs"
-                        />
-                      </div>
-
-                      {/* Clean scrollable list (no bulky cards!) */}
-                      <div className="max-h-56 overflow-y-auto divide-y divide-white/10 rounded-2xl border border-white/10 bg-white/[0.02]">
-                        {dishesList
-                          .filter(
-                            (p) =>
-                              !dealProductSearch.trim() ||
-                              p.name.toLowerCase().includes(dealProductSearch.toLowerCase())
-                          )
-                          .map((p) => (
-                            <button
-                              key={p.id}
-                              type="button"
-                              onClick={() => {
-                                setPickerProduct(p);
-                                setPickerVariation(p.variations?.[0] || null);
-                                setPickerQty(1);
-                              }}
-                              className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-white/10 transition text-xs"
+                        {(() => {
+                          const d = dishesList.find((x) => x.id === selDishId);
+                          if (!d?.variations?.length) return null;
+                          return (
+                            <select
+                              value={selDishVar}
+                              onChange={(e) => setSelDishVar(e.target.value)}
+                              className="rounded-xl bg-zinc-900 border border-white/15 px-3 py-2.5 text-xs text-white"
                             >
-                              <span className="font-semibold text-white truncate">{p.name}</span>
-                              <span className="inline-flex items-center gap-2 shrink-0">
-                                <span className="text-goldSoft font-bold">{formatRs(p.base_price)}</span>
-                                <span className="rounded-lg bg-gold/20 text-amber-200 px-2 py-0.5 text-[10px] font-bold">
-                                  Select
-                                </span>
-                              </span>
-                            </button>
-                          ))}
+                              {d.variations.map((v) => (
+                                <option key={v.label} value={v.label}>
+                                  {v.label} ({formatRs(v.price)})
+                                </option>
+                              ))}
+                            </select>
+                          );
+                        })()}
+
+                        <input
+                          type="number"
+                          min={1}
+                          value={selDishQty}
+                          onChange={(e) => setSelDishQty(Math.max(1, Number(e.target.value) || 1))}
+                          className="w-20 rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-xs font-bold text-center"
+                          title="Dish Quantity"
+                        />
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const d = dishesList.find((x) => x.id === selDishId);
+                            if (!d) {
+                              showToast("Pehle dish select karein!");
+                              return;
+                            }
+                            const chosenVar = d.variations?.find((v) => v.label === selDishVar) || d.variations?.[0];
+                            const varLabel = chosenVar ? chosenVar.label : "Standard";
+                            const unitPrice = chosenVar ? chosenVar.price : d.base_price;
+                            const qty = Math.max(1, selDishQty || 1);
+                            setDealBundle((prev) => {
+                              const existing = prev.find((b) => b.productId === d.id && b.variation === varLabel);
+                              if (existing) {
+                                return prev.map((b) =>
+                                  b.productId === d.id && b.variation === varLabel
+                                    ? { ...b, quantity: b.quantity + qty }
+                                    : b
+                                );
+                              }
+                              return [...prev, { productId: d.id, name: d.name, variation: varLabel, unitPrice, quantity: qty }];
+                            });
+                            setSelDishQty(1);
+                          }}
+                          className="rounded-xl bg-gold hover:bg-amber-300 px-4 py-2.5 text-xs font-extrabold text-zinc-950 shrink-0"
+                        >
+                          + Add Dish
+                        </button>
                       </div>
                     </div>
 
-                    {/* 2. Separate Cold Drinks Slide Bar */}
-                    <div className="space-y-2.5 pt-2 border-t border-white/10">
-                      <div className="flex items-center justify-between">
-                        <div className="text-xs font-extrabold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
-                          <CupSoda className="h-3.5 w-3.5" />
-                          2. Select Cold Drinks (Slide &amp; Choose Quantity)
-                        </div>
-                        <span className="text-[11px] text-slate-400">
-                          {coldDrinksList.length} drinks
-                        </span>
+                    {/* 2. Cold Drinks / Bottles Dropdown */}
+                    <div className="space-y-2.5 pt-3 border-t border-white/10">
+                      <div className="text-xs font-extrabold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
+                        <CupSoda className="h-3.5 w-3.5" />
+                        2. Select Cold Drinks / Bottles &amp; Quantity
                       </div>
-
-                      {coldDrinksList.length === 0 ? (
-                        <p className="text-xs text-slate-400 py-2">
-                          Abhi koi cold drink add nahi hai — Menu &amp; Categories → Cold Drinks se add karein.
-                        </p>
-                      ) : (
-                        <div className="flex gap-2.5 overflow-x-auto pb-2">
-                          {coldDrinksList.map((drink) => (
-                            <button
-                              key={drink.id}
-                              type="button"
-                              onClick={() => {
-                                setPickerProduct(drink);
-                                setPickerVariation(drink.variations?.[0] || null);
-                                setPickerQty(1);
-                              }}
-                              className="shrink-0 rounded-2xl bg-white/[0.05] hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400/40 px-4 py-2.5 text-left transition min-w-[150px]"
-                            >
-                              <div className="text-xs font-bold text-white truncate">{drink.name}</div>
-                              <div className="text-[10px] text-cyan-300 font-semibold mt-0.5">
-                                {formatRs(drink.base_price)} • Tap to add
-                              </div>
-                            </button>
+                      <div className="flex flex-wrap gap-2">
+                        <select
+                          value={selDrinkId}
+                          onChange={(e) => {
+                            const id = e.target.value;
+                            setSelDrinkId(id);
+                            const found = coldDrinksList.find((d) => d.id === id);
+                            setSelDrinkVar(found?.variations?.[0]?.label || "");
+                          }}
+                          className="flex-1 min-w-[200px] rounded-xl bg-zinc-900 border border-white/15 px-3.5 py-2.5 text-xs text-white"
+                        >
+                          <option value="">-- Select Cold Drink / Bottle --</option>
+                          {coldDrinksList.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.name} ({formatRs(d.base_price)})
+                            </option>
                           ))}
-                        </div>
-                      )}
+                        </select>
+
+                        {(() => {
+                          const d = coldDrinksList.find((x) => x.id === selDrinkId);
+                          if (!d?.variations?.length) return null;
+                          return (
+                            <select
+                              value={selDrinkVar}
+                              onChange={(e) => setSelDrinkVar(e.target.value)}
+                              className="rounded-xl bg-zinc-900 border border-white/15 px-3 py-2.5 text-xs text-white"
+                            >
+                              {d.variations.map((v) => (
+                                <option key={v.label} value={v.label}>
+                                  {v.label} ({formatRs(v.price)})
+                                </option>
+                              ))}
+                            </select>
+                          );
+                        })()}
+
+                        <input
+                          type="number"
+                          min={1}
+                          value={selDrinkQty}
+                          onChange={(e) => setSelDrinkQty(Math.max(1, Number(e.target.value) || 1))}
+                          className="w-20 rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-xs font-bold text-center"
+                          title="Bottles Quantity"
+                        />
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const d = coldDrinksList.find((x) => x.id === selDrinkId);
+                            if (!d) {
+                              showToast("Pehle cold drink select karein!");
+                              return;
+                            }
+                            const chosenVar = d.variations?.find((v) => v.label === selDrinkVar) || d.variations?.[0];
+                            const varLabel = chosenVar ? chosenVar.label : "Standard";
+                            const unitPrice = chosenVar ? chosenVar.price : d.base_price;
+                            const qty = Math.max(1, selDrinkQty || 1);
+                            setDealBundle((prev) => {
+                              const existing = prev.find((b) => b.productId === d.id && b.variation === varLabel);
+                              if (existing) {
+                                return prev.map((b) =>
+                                  b.productId === d.id && b.variation === varLabel
+                                    ? { ...b, quantity: b.quantity + qty }
+                                    : b
+                                );
+                              }
+                              return [...prev, { productId: d.id, name: d.name, variation: varLabel, unitPrice, quantity: qty }];
+                            });
+                            setSelDrinkQty(1);
+                          }}
+                          className="rounded-xl bg-cyan-400 hover:bg-cyan-300 px-4 py-2.5 text-xs font-extrabold text-zinc-950 shrink-0"
+                        >
+                          + Add Bottle
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* 3. Add-ons / Extras (Naan, Raita, Salad, etc.) */}
+                    <div className="space-y-2.5 pt-3 border-t border-white/10">
+                      <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                        <Plus className="h-3.5 w-3.5" />
+                        3. Add-Ons / Extras (Roghni Naan, Raita, Salad)
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <input
+                          value={extraName}
+                          onChange={(e) => setExtraName(e.target.value)}
+                          placeholder="Add-on Name (e.g. Roghni Naan)"
+                          className="flex-1 min-w-[160px] rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          value={extraPrice}
+                          onChange={(e) => setExtraPrice(Number(e.target.value) || 0)}
+                          placeholder="Price Rs."
+                          className="w-24 rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                        />
+                        <input
+                          type="number"
+                          min={1}
+                          value={extraQty}
+                          onChange={(e) => setExtraQty(Math.max(1, Number(e.target.value) || 1))}
+                          className="w-16 rounded-xl bg-white/10 border border-white/15 px-2.5 py-2 text-xs font-bold text-center"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!extraName.trim()) return;
+                            const id = `extra-${extraName.trim().toLowerCase()}`;
+                            setDealBundle((prev) => [
+                              ...prev,
+                              {
+                                productId: id,
+                                name: extraName.trim(),
+                                variation: "Add-On",
+                                unitPrice: extraPrice,
+                                quantity: Math.max(1, extraQty || 1),
+                              },
+                            ]);
+                            setExtraName("");
+                            setExtraQty(1);
+                          }}
+                          className="rounded-xl bg-emerald-400 hover:bg-emerald-300 px-4 py-2 text-xs font-extrabold text-zinc-950 shrink-0"
+                        >
+                          + Add Extra
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -1608,13 +1841,13 @@ export default function AdminDashboardPage() {
                     className="glass-panel rounded-3xl p-5 space-y-4"
                   >
                     <h2 className="font-display text-base font-bold">
-                      Combo Deal Items &amp; Price
+                      Deal Items ({dealBundle.length}) &amp; Total Price
                     </h2>
 
                     <div className="space-y-2 max-h-60 overflow-y-auto">
                       {dealBundle.map((b, idx) => (
                         <div
-                          key={`${b.productId}-${b.variation}`}
+                          key={`${b.productId}-${b.variation}-${idx}`}
                           className="rounded-xl bg-white/[0.05] border border-white/10 px-3 py-2 flex items-center justify-between gap-2 text-xs"
                         >
                           <div className="min-w-0 flex-1">
@@ -1678,7 +1911,7 @@ export default function AdminDashboardPage() {
                       ))}
                       {dealBundle.length === 0 && (
                         <p className="text-xs text-slate-400 py-5 text-center">
-                          Left side se dish ya cold drink select kar ke uski quantity add karein.
+                          Left dropdowns se dishes, bottles aur extras add karein.
                         </p>
                       )}
                     </div>
@@ -1755,134 +1988,6 @@ export default function AdminDashboardPage() {
                 </div>
               )}
 
-              {/* Quantity Selection Popup Modal when clicking a Dish or Cold Drink */}
-              {pickerProduct && (
-                <div
-                  onClick={() => setPickerProduct(null)}
-                  className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
-                >
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="w-full max-w-sm rounded-3xl bg-[#141821] border border-white/15 p-5 space-y-4 shadow-2xl"
-                  >
-                    <div>
-                      <div className="text-[10px] font-bold uppercase tracking-widest text-goldSoft">
-                        Add to Combo Deal
-                      </div>
-                      <h3 className="font-display text-lg font-extrabold text-white mt-0.5">
-                        {pickerProduct.name}
-                      </h3>
-                    </div>
-
-                    {pickerProduct.variations && pickerProduct.variations.length > 0 && (
-                      <div className="space-y-1.5">
-                        <label className="text-[11px] font-bold text-slate-300">
-                          Select Size / Portion
-                        </label>
-                        <div className="flex flex-wrap gap-1.5">
-                          {pickerProduct.variations.map((v) => {
-                            const active = pickerVariation?.label === v.label;
-                            return (
-                              <button
-                                key={v.label}
-                                type="button"
-                                onClick={() => setPickerVariation(v)}
-                                className={`rounded-xl px-3 py-1.5 text-xs font-bold border transition ${
-                                  active
-                                    ? "bg-gold text-zinc-950 border-gold"
-                                    : "bg-white/5 text-slate-200 border-white/15"
-                                }`}
-                              >
-                                {v.label} ({formatRs(v.price)})
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="space-y-2">
-                      <label className="text-[11px] font-bold text-slate-300">
-                        Kitni Quantity / Number chahiye?
-                      </label>
-                      <div className="flex flex-wrap gap-1.5">
-                        {[1, 2, 3, 4, 5, 6].map((n) => (
-                          <button
-                            key={n}
-                            type="button"
-                            onClick={() => setPickerQty(n)}
-                            className={`h-9 w-9 rounded-xl text-xs font-extrabold border transition ${
-                              pickerQty === n
-                                ? "bg-gold text-zinc-950 border-gold"
-                                : "bg-white/10 text-white border-white/15 hover:bg-white/20"
-                            }`}
-                          >
-                            {n}
-                          </button>
-                        ))}
-                        <input
-                          type="number"
-                          min={1}
-                          value={pickerQty}
-                          onChange={(e) => setPickerQty(Math.max(1, Number(e.target.value) || 1))}
-                          className="w-16 rounded-xl bg-white/10 border border-white/15 px-2.5 text-center text-xs font-bold text-white"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setPickerProduct(null)}
-                        className="flex-1 rounded-xl bg-white/10 py-2.5 text-xs font-bold text-slate-200"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const qty = Math.max(1, pickerQty || 1);
-                          const chosenVar = pickerVariation || undefined;
-                          const varLabel = chosenVar ? chosenVar.label : "Standard";
-                          const unitPrice = chosenVar
-                            ? chosenVar.price
-                            : pickerProduct.base_price;
-                          setDealBundle((prev) => {
-                            const existing = prev.find(
-                              (b) =>
-                                b.productId === pickerProduct.id &&
-                                b.variation === varLabel
-                            );
-                            if (existing) {
-                              return prev.map((b) =>
-                                b.productId === pickerProduct.id &&
-                                b.variation === varLabel
-                                  ? { ...b, quantity: b.quantity + qty }
-                                  : b
-                              );
-                            }
-                            return [
-                              ...prev,
-                              {
-                                productId: pickerProduct.id,
-                                name: pickerProduct.name,
-                                variation: varLabel,
-                                unitPrice,
-                                quantity: qty,
-                              },
-                            ];
-                          });
-                          setPickerProduct(null);
-                        }}
-                        className="flex-1 rounded-xl bg-gold hover:bg-amber-300 py-2.5 text-xs font-extrabold text-zinc-950"
-                      >
-                        Add {pickerQty}× to Deal
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
               {dealsSubTab === "existing" && (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {allDealsProducts.map((d) => (
@@ -1924,64 +2029,181 @@ export default function AdminDashboardPage() {
 
           {/* 4. TODAY'S LIVE DEALS */}
           {tab === "live_deals" && (
-            <div className="glass-panel rounded-3xl p-6 space-y-5 max-w-3xl">
+            <div className="glass-panel rounded-3xl p-6 space-y-5 max-w-4xl">
               <div>
                 <h1 className="font-display text-2xl font-extrabold flex items-center gap-2">
                   <Flame className="h-6 w-6 text-amber-400" />
-                  Today&apos;s Live Deals Scheduler
+                  Today&apos;s Live Deals Builder
                 </h1>
                 <p className="text-xs text-slate-400 mt-1">
-                  Yahan se select ki hui deals sirf sticky Live Deals button aur drawer mein limited time ke liye chalengi.
+                  Dropdown se ek ya multiple dishes/bottles select kar ke quantities add karein, phir din aur total price set kar ke live karein.
                 </p>
               </div>
 
-              <div className="flex flex-wrap gap-3">
-                <select
-                  value={liveDealProductId}
-                  onChange={(e) => setLiveDealProductId(e.target.value)}
-                  className="flex-1 min-w-[220px] rounded-xl bg-zinc-900 border border-white/15 px-3.5 py-2.5 text-xs"
-                >
-                  <option value="">Select Deal or Dish...</option>
-                  {products.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({formatRs(p.base_price)})
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="number"
-                  min={1}
-                  value={liveDealQty}
-                  onChange={(e) => setLiveDealQty(Math.max(1, Number(e.target.value) || 1))}
-                  placeholder="Qty (e.g. 3)"
-                  className="w-24 rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-xs font-bold"
-                  title="Kitne items is deal mein honge"
-                />
-                <select
-                  value={liveDealDays}
-                  onChange={(e) => setLiveDealDays(Number(e.target.value))}
-                  className="rounded-xl bg-zinc-900 border border-white/15 px-3.5 py-2.5 text-xs"
-                >
-                  <option value={1}>1 Day (Today Only)</option>
-                  <option value={2}>2 Days</option>
-                  <option value={3}>3 Days</option>
-                  <option value={7}>7 Days (1 Week)</option>
-                </select>
-                <input
-                  type="number"
-                  min={0}
-                  value={liveDealPrice}
-                  onChange={(e) => setLiveDealPrice(e.target.value)}
-                  placeholder="Today Price Rs. (Optional)"
-                  className="w-44 rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
-                />
-                <button
-                  type="button"
-                  onClick={handleActivateLiveDeal}
-                  className="rounded-xl bg-gold hover:bg-amber-300 px-5 py-2.5 text-xs font-extrabold text-zinc-950"
-                >
-                  Activate Live Deal
-                </button>
+              {/* Multi-Item Selector Row */}
+              <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
+                <div className="flex flex-wrap gap-2.5">
+                  <select
+                    value={liveDealProductId}
+                    onChange={(e) => {
+                      const id = e.target.value;
+                      setLiveDealProductId(id);
+                      const found = products.find((x) => x.id === id);
+                      setLiveDealVar(found?.variations?.[0]?.label || "");
+                    }}
+                    className="flex-1 min-w-[220px] rounded-xl bg-zinc-900 border border-white/15 px-3.5 py-2.5 text-xs text-white"
+                  >
+                    <option value="">-- Select Dish, Cold Drink, or Deal --</option>
+                    {categories.map((cat) => {
+                      const catItems = products.filter((x) => x.category_id === cat.id);
+                      if (catItems.length === 0) return null;
+                      return (
+                        <optgroup key={cat.id} label={cat.name}>
+                          {catItems.map((x) => (
+                            <option key={x.id} value={x.id}>
+                              {x.name} ({formatRs(x.base_price)})
+                            </option>
+                          ))}
+                        </optgroup>
+                      );
+                    })}
+                    {products.filter((x) => !x.category_id || !categories.some((c) => c.id === x.category_id)).length > 0 && (
+                      <optgroup label="All Other Items">
+                        {products
+                          .filter((x) => !x.category_id || !categories.some((c) => c.id === x.category_id))
+                          .map((x) => (
+                            <option key={x.id} value={x.id}>
+                              {x.name} ({formatRs(x.base_price)})
+                            </option>
+                          ))}
+                      </optgroup>
+                    )}
+                  </select>
+
+                  {(() => {
+                    const pFound = products.find((x) => x.id === liveDealProductId);
+                    if (!pFound?.variations?.length) return null;
+                    return (
+                      <select
+                        value={liveDealVar}
+                        onChange={(e) => setLiveDealVar(e.target.value)}
+                        className="rounded-xl bg-zinc-900 border border-white/15 px-3 py-2.5 text-xs text-white"
+                      >
+                        {pFound.variations.map((v) => (
+                          <option key={v.label} value={v.label}>
+                            {v.label} ({formatRs(v.price)})
+                          </option>
+                        ))}
+                      </select>
+                    );
+                  })()}
+
+                  <input
+                    type="number"
+                    min={1}
+                    value={liveDealQty}
+                    onChange={(e) => setLiveDealQty(Math.max(1, Number(e.target.value) || 1))}
+                    placeholder="Qty"
+                    className="w-20 rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-xs font-bold text-center"
+                    title="Item Quantity"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={addToLiveDealBundle}
+                    className="rounded-xl bg-white/15 hover:bg-gold hover:text-zinc-950 px-4 py-2.5 text-xs font-extrabold transition"
+                  >
+                    + Add Item
+                  </button>
+                </div>
+
+                {/* Selected Items List inside Today's Live Deal */}
+                {liveDealBundle.length > 0 && (
+                  <div className="space-y-1.5 pt-2 border-t border-white/10">
+                    {liveDealBundle.map((b, idx) => (
+                      <div
+                        key={`${b.productId}-${b.variation}-${idx}`}
+                        className="rounded-xl bg-white/[0.05] px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <span className="font-bold text-white truncate">
+                          {b.name} {b.variation !== "Standard" ? `(${b.variation})` : ""} •{" "}
+                          <span className="text-goldSoft">{formatRs(b.unitPrice)}</span>
+                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setLiveDealBundle((prev) =>
+                                prev
+                                  .map((it, i) => (i === idx ? { ...it, quantity: it.quantity - 1 } : it))
+                                  .filter((it) => it.quantity > 0)
+                              )
+                            }
+                            className="p-1 rounded bg-white/10"
+                          >
+                            <Minus className="h-3 w-3" />
+                          </button>
+                          <span className="w-6 text-center font-bold">{b.quantity}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setLiveDealBundle((prev) =>
+                                prev.map((it, i) => (i === idx ? { ...it, quantity: it.quantity + 1 } : it))
+                              )
+                            }
+                            className="p-1 rounded bg-white/10"
+                          >
+                            <Plus className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setLiveDealBundle((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="p-1 rounded bg-red-500/15 text-red-300 ml-1"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Final Row: Deal Title (optional), Days, Total Price, Activate */}
+                <div className="flex flex-wrap gap-2.5 pt-2 border-t border-white/10">
+                  <input
+                    value={liveDealTitle}
+                    onChange={(e) => setLiveDealTitle(e.target.value)}
+                    placeholder="Live Deal Title (Optional if 1 item)"
+                    className="flex-1 min-w-[180px] rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                  />
+                  <select
+                    value={liveDealDays}
+                    onChange={(e) => setLiveDealDays(Number(e.target.value))}
+                    className="rounded-xl bg-zinc-900 border border-white/15 px-3.5 py-2.5 text-xs"
+                  >
+                    <option value={1}>1 Day (Today Only)</option>
+                    <option value={2}>2 Days</option>
+                    <option value={3}>3 Days</option>
+                    <option value={7}>7 Days (1 Week)</option>
+                  </select>
+                  <input
+                    type="number"
+                    min={0}
+                    value={liveDealPrice}
+                    onChange={(e) => setLiveDealPrice(e.target.value)}
+                    placeholder="Total Price Rs."
+                    className="w-36 rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleActivateLiveDeal}
+                    className="rounded-xl bg-gold hover:bg-amber-300 px-5 py-2.5 text-xs font-extrabold text-zinc-950"
+                  >
+                    Activate Live Deal
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-2.5">
