@@ -31,6 +31,8 @@ import ProductModal from "@/components/ProductModal";
 import CartCheckoutDrawer from "@/components/CartCheckoutDrawer";
 import Footer from "@/components/Footer";
 import SeoStructuredData from "@/components/SeoStructuredData";
+import DealDetailsModal from "@/components/DealDetailsModal";
+import CookieConsentBanner from "@/components/CookieConsentBanner";
 import KitchenDispatchAnimation, {
   KitchenDispatchPayload,
 } from "@/components/KitchenDispatchAnimation";
@@ -50,6 +52,7 @@ export default function FullMenuPage() {
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedDeal, setSelectedDeal] = useState<Product | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [kitchenDispatch, setKitchenDispatch] =
@@ -339,7 +342,7 @@ export default function FullMenuPage() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.15 }}
                 whileHover={{ y: -4 }}
-                onClick={() => setSelectedProduct(item)}
+                onClick={() => (item.is_deal ? setSelectedDeal(item) : setSelectedProduct(item))}
                 className="glass-adaptive rounded-3xl overflow-hidden group cursor-pointer flex flex-col hover:shadow-2xl transition-shadow"
               >
                 <div className="relative h-48 bg-zinc-900 overflow-hidden">
@@ -427,6 +430,15 @@ export default function FullMenuPage() {
         onAddToCart={handleAddToCart}
         theme={theme}
       />
+      <DealDetailsModal
+        deal={selectedDeal}
+        onClose={() => setSelectedDeal(null)}
+        onOrderDeal={(dealItem, qty) => {
+          handleAddToCart(dealItem, "Combo Deal", dealItem.base_price, [], qty);
+        }}
+        theme={theme}
+      />
+      <CookieConsentBanner />
 
       <CartCheckoutDrawer
         isOpen={cartOpen}

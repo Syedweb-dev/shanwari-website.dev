@@ -454,6 +454,22 @@ export default function CartCheckoutDrawer({
                       className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
                     />
 
+                    <label className="flex items-start gap-2.5 text-[11px] text-zinc-300 cursor-pointer select-none pt-1">
+                      <input
+                        type="checkbox"
+                        required
+                        defaultChecked
+                        className="mt-0.5 h-4 w-4 rounded accent-amber-400 shrink-0"
+                      />
+                      <span>
+                        I consent to the processing of my order &amp; contact details per the{" "}
+                        <a href="/privacy-policy" target="_blank" className="underline text-goldSoft">
+                          Privacy Policy &amp; Terms
+                        </a>
+                        .
+                      </span>
+                    </label>
+
                     {errorMsg && (
                       <div className="rounded-xl bg-red-500/15 border border-red-500/30 p-3 text-xs text-red-300">
                         {errorMsg}

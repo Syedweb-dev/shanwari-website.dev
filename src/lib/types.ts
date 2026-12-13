@@ -14,6 +14,51 @@ export interface OwnerProfile {
   image_url?: string;
 }
 
+export interface ExteriorSection {
+  title?: string;
+  subtitle?: string;
+  description?: string;
+  location_note?: string;
+  image_url?: string;
+}
+
+export interface TopVideoReel {
+  url: string;
+  label: string;
+  caption?: string;
+}
+
+export interface TopVideosSectionConfig {
+  mode?: "9:16" | "16:9";
+  title?: string;
+  subtitle?: string;
+  widescreen_url?: string;
+  widescreen_title?: string;
+  reels?: TopVideoReel[];
+}
+
+export interface ReviewItem {
+  author: string;
+  rating: number;
+  text: string;
+  date?: string;
+}
+
+export interface ReviewsSectionConfig {
+  enabled?: boolean;
+  title?: string;
+  subtitle?: string;
+  google_review_url?: string;
+  rating_score?: string;
+  total_reviews?: string;
+  items?: ReviewItem[];
+}
+
+export interface FaqItem {
+  question: string;
+  answer: string;
+}
+
 export interface SiteSections {
   hero: {
     badge: string;
@@ -65,6 +110,10 @@ export interface SiteSections {
   admin_passcode?: string;
   reception_passcode?: string;
   owner?: OwnerProfile;
+  exterior?: ExteriorSection;
+  top_videos?: TopVideosSectionConfig;
+  reviews?: ReviewsSectionConfig;
+  faqs?: FaqItem[];
 }
 
 export interface SiteSettings {

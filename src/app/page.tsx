@@ -37,6 +37,10 @@ import ProductModal from "@/components/ProductModal";
 import CartCheckoutDrawer from "@/components/CartCheckoutDrawer";
 import Footer from "@/components/Footer";
 import SeoStructuredData from "@/components/SeoStructuredData";
+import DealDetailsModal from "@/components/DealDetailsModal";
+import TopVideosSection from "@/components/TopVideosSection";
+import HotelSections from "@/components/HotelSections";
+import CookieConsentBanner from "@/components/CookieConsentBanner";
 import KitchenDispatchAnimation, {
   KitchenDispatchPayload,
 } from "@/components/KitchenDispatchAnimation";
@@ -77,6 +81,7 @@ export default function HomePage() {
   const [viewAllMenu, setViewAllMenu] = useState(false);
 
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedDeal, setSelectedDeal] = useState<Product | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [dealsDrawerOpen, setDealsDrawerOpen] = useState(false);
@@ -235,7 +240,7 @@ export default function HomePage() {
       );
   }, [settings.sections.live_deals, products]);
 
-  const specials = products.filter((p) => p.is_special);
+  const specials = products.filter((p) => p.is_special && !p.is_deal);
   const filteredMenu = products.filter((p) => {
     const matchesCategory =
       activeCategory === "all" || p.category_id === activeCategory;
@@ -249,95 +254,136 @@ export default function HomePage() {
   const totalCartItems = cart.reduce((sum, i) => sum + i.quantity, 0);
   const cartRect = cartBtnRef.current?.getBoundingClientRect();
 
-  const renderProductCard = (item: Product, isMarquee = false) => (
-    <motion.div
-      key={item.id}
-      whileHover={{ y: -4 }}
-      onClick={() => setSelectedProduct(item)}
-      className={`glass-adaptive rounded-3xl overflow-hidden group cursor-pointer flex flex-col hover:shadow-2xl transition-shadow ${
-        isMarquee ? "w-[285px] sm:w-[310px] shrink-0" : "w-full"
-      }`}
-    >
-      <div className="relative h-48 bg-zinc-900 overflow-hidden">
-        {item.image_url ? (
-          <img
-            src={item.image_url}
-            alt={item.name}
-            loading="lazy"
-            decoding="async"
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).src = "/images/shinwari-logo.png";
-            }}
-            className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
-          />
-        ) : (
-          <div className="h-full w-full flex items-center justify-center">
-            <Flame className="h-10 w-10 text-goldSoft/40" />
-          </div>
-        )}
-        {item.is_deal && item.deal_badge && (
-          <span className="absolute top-3 left-3 rounded-full bg-gold px-3 py-1 text-[10px] font-extrabold tracking-wider uppercase text-zinc-950 shadow-md">
-            {item.deal_badge}
-          </span>
-        )}
-      </div>
+  const renderProductCard = (item: Product, isMarquee = false) => {
+    const openItem = () => {
+      if (item.is_deal) setSelectedDeal(item);
+      else setSelectedProduct(item);
+    };
 
-      <div className="p-5 flex-1 flex flex-col justify-between">
-        <div>
-          <h3
-            className={`font-display text-lg sm:text-xl font-bold ${
-              isDark ? "text-white" : "text-zinc-950"
-            }`}
-          >
-            {item.name}
-          </h3>
-          {item.description && (
-            <p
-              className={`mt-1.5 text-xs sm:text-sm line-clamp-2 ${
-                isDark ? "text-slate-300" : "text-zinc-600"
-              }`}
-            >
-              {item.description}
-            </p>
+    return (
+      <motion.div
+        key={item.id}
+        whileHover={{ y: -4 }}
+        onClick={openItem}
+        className={`glass-adaptive rounded-3xl overflow-hidden group cursor-pointer flex flex-col hover:shadow-2xl transition-shadow ${
+          isMarquee ? "w-[285px] sm:w-[310px] shrink-0" : "w-full"
+        }`}
+      >
+        <div
+          className={`relative bg-zinc-900 overflow-hidden ${
+            item.is_deal ? "aspect-square" : "h-48"
+          }`}
+        >
+          {item.image_url ? (
+            <img
+              src={item.image_url}
+              alt={item.name}
+              loading="lazy"
+              decoding="async"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).src = "/images/shinwari-logo.png";
+              }}
+              className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
+            />
+          ) : (
+            <div className="h-full w-full flex items-center justify-center">
+              <Flame className="h-10 w-10 text-goldSoft/40" />
+            </div>
+          )}
+          {item.is_deal && item.deal_badge && (
+            <span className="absolute top-3 left-3 rounded-full bg-gold px-3 py-1 text-[10px] font-extrabold tracking-wider uppercase text-zinc-950 shadow-md">
+              {item.deal_badge}
+            </span>
           )}
         </div>
 
-        <div
-          className={`mt-5 pt-3 border-t flex items-center justify-between ${
-            isDark ? "border-white/15" : "border-zinc-200/80"
-          }`}
-        >
+        <div className="p-5 flex-1 flex flex-col justify-between">
           <div>
-            <span
-              className={`text-[11px] block ${
-                isDark ? "text-slate-300" : "text-zinc-500"
+            <h3
+              className={`font-display text-lg sm:text-xl font-bold ${
+                isDark ? "text-white" : "text-zinc-950"
               }`}
             >
-              Starting from
-            </span>
-            <span
-              className={`text-base font-bold ${
-                isDark ? "text-goldSoft" : "text-zinc-950"
-              }`}
-            >
-              {formatRs(item.base_price)}
-            </span>
+              {item.name}
+            </h3>
+            {!item.is_deal && item.description && (
+              <p
+                className={`mt-1.5 text-xs sm:text-sm line-clamp-2 ${
+                  isDark ? "text-slate-300" : "text-zinc-600"
+                }`}
+              >
+                {item.description}
+              </p>
+            )}
           </div>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setSelectedProduct(item);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-bold text-zinc-950 transition-all active:scale-95 shadow-md"
+
+          <div
+            className={`mt-4 pt-3 border-t flex items-center justify-between gap-2 ${
+              isDark ? "border-white/15" : "border-zinc-200/80"
+            }`}
           >
-            <Plus className="h-3.5 w-3.5" />
-            Order
-          </button>
+            <div>
+              <span
+                className={`text-[11px] block ${
+                  isDark ? "text-slate-300" : "text-zinc-500"
+                }`}
+              >
+                {item.is_deal ? "Deal Price" : "Starting from"}
+              </span>
+              <span
+                className={`text-base font-bold ${
+                  isDark ? "text-goldSoft" : "text-zinc-950"
+                }`}
+              >
+                {formatRs(item.base_price)}
+              </span>
+            </div>
+            {item.is_deal ? (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedDeal(item);
+                  }}
+                  className={`rounded-full px-3 py-2 text-[11px] font-bold transition ${
+                    isDark
+                      ? "bg-white/10 hover:bg-white/20 text-white"
+                      : "bg-zinc-100 hover:bg-zinc-200 text-zinc-900"
+                  }`}
+                >
+                  View Details
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedDeal(item);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full bg-gold hover:bg-amber-300 px-3.5 py-2 text-[11px] font-extrabold text-zinc-950 transition-all active:scale-95 shadow-md"
+                >
+                  <Plus className="h-3 w-3" />
+                  Order
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedProduct(item);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-bold text-zinc-950 transition-all active:scale-95 shadow-md"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Order
+              </button>
+            )}
+          </div>
         </div>
-      </div>
-    </motion.div>
-  );
+      </motion.div>
+    );
+  };
 
   return (
     <div
@@ -454,7 +500,7 @@ export default function HomePage() {
                 {settings.sections.specialties.subtitle}
               </p>
             </div>
-            <MarqueeRow speedSeconds={38}>
+            <MarqueeRow speedSeconds={Math.max(42, specials.length * 12)}>
               {specials.map((s) => renderProductCard(s, true))}
             </MarqueeRow>
           </motion.section>
@@ -567,7 +613,7 @@ export default function HomePage() {
             {filteredMenu.map((item) => renderProductCard(item, false))}
           </div>
         ) : (
-          <MarqueeRow speedSeconds={40}>
+          <MarqueeRow speedSeconds={Math.max(48, filteredMenu.length * 12)}>
             {filteredMenu.map((item) => renderProductCard(item, true))}
           </MarqueeRow>
         )}
@@ -667,6 +713,10 @@ export default function HomePage() {
         </div>
       </motion.section>
 
+      <TopVideosSection config={settings.sections.top_videos} theme={theme} />
+
+      <HotelSections settings={settings} theme={theme} />
+
       <Footer settings={settings} theme={theme} />
 
       <ProductModal
@@ -675,6 +725,17 @@ export default function HomePage() {
         onAddToCart={handleAddToCart}
         theme={theme}
       />
+
+      <DealDetailsModal
+        deal={selectedDeal}
+        onClose={() => setSelectedDeal(null)}
+        onOrderDeal={(dealItem, qty) => {
+          handleAddToCart(dealItem, "Combo Deal", dealItem.base_price, [], qty);
+        }}
+        theme={theme}
+      />
+
+      <CookieConsentBanner />
 
       <CartCheckoutDrawer
         isOpen={cartOpen}

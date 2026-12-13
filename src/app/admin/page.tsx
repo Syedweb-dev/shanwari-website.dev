@@ -165,6 +165,17 @@ export default function AdminDashboardPage() {
   const [liveDealBundle, setLiveDealBundle] = useState<DealBundleItem[]>([]);
   const [uploadingHeroImg, setUploadingHeroImg] = useState(false);
   const [uploadingOwnerImg, setUploadingOwnerImg] = useState(false);
+  const [uploadingExteriorImg, setUploadingExteriorImg] = useState(false);
+  const [uploadingReelVideo, setUploadingReelVideo] = useState(false);
+  const [uploadingWidescreenVideo, setUploadingWidescreenVideo] = useState(false);
+  const [newReelLabel, setNewReelLabel] = useState("VLOG");
+  const [newReelCaption, setNewReelCaption] = useState("");
+  const [newReelUrl, setNewReelUrl] = useState("");
+  const [newReviewAuthor, setNewReviewAuthor] = useState("");
+  const [newReviewRating, setNewReviewRating] = useState(5);
+  const [newReviewText, setNewReviewText] = useState("");
+  const [newFaqQ, setNewFaqQ] = useState("");
+  const [newFaqA, setNewFaqA] = useState("");
   const [editingPinId, setEditingPinId] = useState<string | null>(null);
   const [editingPinVal, setEditingPinVal] = useState("");
 
@@ -2602,6 +2613,593 @@ export default function AdminDashboardPage() {
                     className="flex-1 min-w-[180px] rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
                   />
                 </div>
+              </div>
+
+              {/* Hotel Exterior & Location Note */}
+              <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
+                <div className="text-xs font-bold text-goldSoft uppercase tracking-wider flex items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5" />
+                  Hotel Exterior &amp; Location Showcase
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    value={settings.sections.exterior?.title || ""}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        sections: {
+                          ...settings.sections,
+                          exterior: { ...(settings.sections.exterior || {}), title: e.target.value },
+                        },
+                      })
+                    }
+                    placeholder="Exterior Title (e.g. Visit Shinwari Hotel)"
+                    className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
+                  />
+                  <input
+                    value={settings.sections.exterior?.location_note || ""}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        sections: {
+                          ...settings.sections,
+                          exterior: { ...(settings.sections.exterior || {}), location_note: e.target.value },
+                        },
+                      })
+                    }
+                    placeholder="Location Pin Label (e.g. Main GT Road, Rawalpindi)"
+                    className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
+                  />
+                </div>
+                <textarea
+                  rows={2}
+                  value={settings.sections.exterior?.description || ""}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      sections: {
+                        ...settings.sections,
+                        exterior: { ...(settings.sections.exterior || {}), description: e.target.value },
+                      },
+                    })
+                  }
+                  placeholder="Hospitality & Exterior Description..."
+                  className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2 text-xs font-bold cursor-pointer">
+                    <ImageIcon className="h-4 w-4 text-goldSoft" />
+                    {uploadingExteriorImg ? "Uploading Exterior..." : "Upload Exterior Photo"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        try {
+                          setUploadingExteriorImg(true);
+                          const url = await uploadToCloudinary(f);
+                          setSettings({
+                            ...settings,
+                            sections: {
+                              ...settings.sections,
+                              exterior: { ...(settings.sections.exterior || {}), image_url: url },
+                            },
+                          });
+                          showToast("Exterior photo uploaded — Save Changes dabayein!");
+                        } catch (err: unknown) {
+                          showToast(err instanceof Error ? err.message : "Upload failed");
+                        } finally {
+                          setUploadingExteriorImg(false);
+                        }
+                      }}
+                    />
+                  </label>
+                  <input
+                    value={settings.sections.exterior?.image_url || ""}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        sections: {
+                          ...settings.sections,
+                          exterior: { ...(settings.sections.exterior || {}), image_url: e.target.value },
+                        },
+                      })
+                    }
+                    placeholder="Or Exterior Photo URL"
+                    className="flex-1 min-w-[180px] rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Top Content Videos (9:16 Reels or 16:9 Widescreen) */}
+              <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-bold text-goldSoft uppercase tracking-wider flex items-center gap-1.5">
+                    <Video className="h-3.5 w-3.5" />
+                    Top Content Videos (9:16 Reels / 16:9 Cinema)
+                  </div>
+                  <select
+                    value={settings.sections.top_videos?.mode || "9:16"}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        sections: {
+                          ...settings.sections,
+                          top_videos: {
+                            ...(settings.sections.top_videos || {}),
+                            mode: e.target.value as "9:16" | "16:9",
+                          },
+                        },
+                      })
+                    }
+                    className="rounded-lg bg-zinc-900 border border-white/15 px-3 py-1.5 text-xs font-bold"
+                  >
+                    <option value="9:16">9:16 Vertical Reels (4-Card Row)</option>
+                    <option value="16:9">16:9 Single Widescreen Video</option>
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    value={settings.sections.top_videos?.title || ""}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        sections: {
+                          ...settings.sections,
+                          top_videos: { ...(settings.sections.top_videos || {}), title: e.target.value },
+                        },
+                      })
+                    }
+                    placeholder="Section Title (e.g. Live From Our Charcoal Grill)"
+                    className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
+                  />
+                  <input
+                    value={settings.sections.top_videos?.subtitle || ""}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        sections: {
+                          ...settings.sections,
+                          top_videos: { ...(settings.sections.top_videos || {}), subtitle: e.target.value },
+                        },
+                      })
+                    }
+                    placeholder="Section Subtitle"
+                    className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
+                  />
+                </div>
+
+                {(settings.sections.top_videos?.mode || "9:16") === "16:9" ? (
+                  <div className="space-y-2.5 pt-2 border-t border-white/10">
+                    <input
+                      value={settings.sections.top_videos?.widescreen_title || ""}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          sections: {
+                            ...settings.sections,
+                            top_videos: {
+                              ...(settings.sections.top_videos || {}),
+                              widescreen_title: e.target.value,
+                            },
+                          },
+                        })
+                      }
+                      placeholder="16:9 Video Title"
+                      className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-2 rounded-xl bg-gold/20 border border-gold/40 hover:bg-gold/30 px-4 py-2 text-xs font-bold text-amber-200 cursor-pointer">
+                        <Video className="h-4 w-4" />
+                        {uploadingWidescreenVideo ? "Uploading 16:9..." : "Upload 16:9 Video"}
+                        <input
+                          type="file"
+                          accept="video/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            try {
+                              setUploadingWidescreenVideo(true);
+                              const url = await uploadVideoToCloudinary(f);
+                              setSettings({
+                                ...settings,
+                                sections: {
+                                  ...settings.sections,
+                                  top_videos: {
+                                    ...(settings.sections.top_videos || {}),
+                                    widescreen_url: url,
+                                  },
+                                },
+                              });
+                              showToast("16:9 video uploaded — Save Changes dabayein!");
+                            } catch (err: unknown) {
+                              showToast(err instanceof Error ? err.message : "Video upload failed");
+                            } finally {
+                              setUploadingWidescreenVideo(false);
+                            }
+                          }}
+                        />
+                      </label>
+                      <input
+                        value={settings.sections.top_videos?.widescreen_url || ""}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            sections: {
+                              ...settings.sections,
+                              top_videos: {
+                                ...(settings.sections.top_videos || {}),
+                                widescreen_url: e.target.value,
+                              },
+                            },
+                          })
+                        }
+                        placeholder="Or 16:9 MP4 Video URL"
+                        className="flex-1 min-w-[180px] rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5 pt-2 border-t border-white/10">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={newReelLabel}
+                        onChange={(e) => setNewReelLabel(e.target.value)}
+                        className="rounded-xl bg-zinc-900 border border-white/15 px-3 py-2 text-xs font-bold"
+                      >
+                        <option value="VLOG">VLOG</option>
+                        <option value="REEL">REEL</option>
+                        <option value="PLATTER">PLATTER</option>
+                        <option value="HIGHLIGHT">HIGHLIGHT</option>
+                      </select>
+                      <input
+                        value={newReelCaption}
+                        onChange={(e) => setNewReelCaption(e.target.value)}
+                        placeholder="Short Caption (Optional)"
+                        className="w-40 rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                      />
+                      <label className="inline-flex items-center gap-1.5 rounded-xl bg-gold/20 border border-gold/40 hover:bg-gold/30 px-3.5 py-2 text-xs font-bold text-amber-200 cursor-pointer">
+                        <Video className="h-3.5 w-3.5" />
+                        {uploadingReelVideo ? "Uploading Reel..." : "Upload 9:16 Reel"}
+                        <input
+                          type="file"
+                          accept="video/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            try {
+                              setUploadingReelVideo(true);
+                              const url = await uploadVideoToCloudinary(f);
+                              const existing = settings.sections.top_videos?.reels || [];
+                              setSettings({
+                                ...settings,
+                                sections: {
+                                  ...settings.sections,
+                                  top_videos: {
+                                    ...(settings.sections.top_videos || {}),
+                                    reels: [
+                                      ...existing,
+                                      { url, label: newReelLabel, caption: newReelCaption.trim() || undefined },
+                                    ],
+                                  },
+                                },
+                              });
+                              setNewReelCaption("");
+                              showToast("9:16 Reel added — Save Changes dabayein!");
+                            } catch (err: unknown) {
+                              showToast(err instanceof Error ? err.message : "Reel upload failed");
+                            } finally {
+                              setUploadingReelVideo(false);
+                            }
+                          }}
+                        />
+                      </label>
+                      <input
+                        value={newReelUrl}
+                        onChange={(e) => setNewReelUrl(e.target.value)}
+                        placeholder="Or paste Reel MP4 URL"
+                        className="flex-1 min-w-[140px] rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!newReelUrl.trim()) return;
+                          const existing = settings.sections.top_videos?.reels || [];
+                          setSettings({
+                            ...settings,
+                            sections: {
+                              ...settings.sections,
+                              top_videos: {
+                                ...(settings.sections.top_videos || {}),
+                                reels: [
+                                  ...existing,
+                                  {
+                                    url: newReelUrl.trim(),
+                                    label: newReelLabel,
+                                    caption: newReelCaption.trim() || undefined,
+                                  },
+                                ],
+                              },
+                            },
+                          });
+                          setNewReelUrl("");
+                          setNewReelCaption("");
+                        }}
+                        className="rounded-xl bg-gold px-3.5 py-2 text-xs font-extrabold text-zinc-950"
+                      >
+                        + Add
+                      </button>
+                    </div>
+
+                    {(settings.sections.top_videos?.reels || []).length > 0 && (
+                      <div className="space-y-1.5">
+                        {(settings.sections.top_videos?.reels || []).map((r, idx) => (
+                          <div
+                            key={`${r.url}-${idx}`}
+                            className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.05] px-3 py-2 text-xs"
+                          >
+                            <div className="truncate">
+                              <span className="font-extrabold text-amber-300 mr-2">[{r.label}]</span>
+                              <span className="text-slate-300">{r.caption || r.url}</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = (settings.sections.top_videos?.reels || []).filter(
+                                  (_, i) => i !== idx
+                                );
+                                setSettings({
+                                  ...settings,
+                                  sections: {
+                                    ...settings.sections,
+                                    top_videos: { ...(settings.sections.top_videos || {}), reels: next },
+                                  },
+                                });
+                              }}
+                              className="p-1 rounded bg-red-500/20 text-red-300 shrink-0"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Trusted By & Google Reviews */}
+              <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold text-goldSoft uppercase tracking-wider flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Trusted By &amp; Google Reviews
+                  </div>
+                  <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={settings.sections.reviews?.enabled !== false}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          sections: {
+                            ...settings.sections,
+                            reviews: { ...(settings.sections.reviews || {}), enabled: e.target.checked },
+                          },
+                        })
+                      }
+                    />
+                    Show Section
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <input
+                    value={settings.sections.reviews?.rating_score || ""}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        sections: {
+                          ...settings.sections,
+                          reviews: { ...(settings.sections.reviews || {}), rating_score: e.target.value },
+                        },
+                      })
+                    }
+                    placeholder="Rating Score (e.g. 4.9 / 5.0)"
+                    className="rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                  />
+                  <input
+                    value={settings.sections.reviews?.total_reviews || ""}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        sections: {
+                          ...settings.sections,
+                          reviews: { ...(settings.sections.reviews || {}), total_reviews: e.target.value },
+                        },
+                      })
+                    }
+                    placeholder="Count Label (e.g. 1,200+ Guests)"
+                    className="rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                  />
+                  <input
+                    value={settings.sections.reviews?.google_review_url || ""}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        sections: {
+                          ...settings.sections,
+                          reviews: { ...(settings.sections.reviews || {}), google_review_url: e.target.value },
+                        },
+                      })
+                    }
+                    placeholder="Google Reviews URL"
+                    className="rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-2 border-t border-white/10">
+                  <input
+                    value={newReviewAuthor}
+                    onChange={(e) => setNewReviewAuthor(e.target.value)}
+                    placeholder="Guest Name"
+                    className="rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                  />
+                  <select
+                    value={newReviewRating}
+                    onChange={(e) => setNewReviewRating(Number(e.target.value))}
+                    className="rounded-xl bg-zinc-900 border border-white/15 px-3 py-2 text-xs"
+                  >
+                    <option value={5}>5 Stars</option>
+                    <option value={4}>4 Stars</option>
+                    <option value={3}>3 Stars</option>
+                  </select>
+                  <input
+                    value={newReviewText}
+                    onChange={(e) => setNewReviewText(e.target.value)}
+                    placeholder="Review Text..."
+                    className="sm:col-span-2 rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!newReviewAuthor.trim() || !newReviewText.trim()) return;
+                    const existing = settings.sections.reviews?.items || [];
+                    setSettings({
+                      ...settings,
+                      sections: {
+                        ...settings.sections,
+                        reviews: {
+                          ...(settings.sections.reviews || {}),
+                          items: [
+                            ...existing,
+                            {
+                              author: newReviewAuthor.trim(),
+                              rating: newReviewRating,
+                              text: newReviewText.trim(),
+                              date: "Verified Guest",
+                            },
+                          ],
+                        },
+                      },
+                    });
+                    setNewReviewAuthor("");
+                    setNewReviewText("");
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-gold hover:text-zinc-950 px-3.5 py-2 text-xs font-extrabold transition"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add Review
+                </button>
+
+                {(settings.sections.reviews?.items || []).length > 0 && (
+                  <div className="space-y-1.5">
+                    {(settings.sections.reviews?.items || []).map((rev, idx) => (
+                      <div
+                        key={`${rev.author}-${idx}`}
+                        className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.05] px-3 py-2 text-xs"
+                      >
+                        <div className="truncate">
+                          <span className="font-bold text-white">{rev.author}</span> ({rev.rating}★) —{" "}
+                          <span className="text-slate-400">{rev.text}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = (settings.sections.reviews?.items || []).filter(
+                              (_, i) => i !== idx
+                            );
+                            setSettings({
+                              ...settings,
+                              sections: {
+                                ...settings.sections,
+                                reviews: { ...(settings.sections.reviews || {}), items: next },
+                              },
+                            });
+                          }}
+                          className="p-1 rounded bg-red-500/20 text-red-300 shrink-0"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* FAQs Editor */}
+              <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
+                <div className="text-xs font-bold text-goldSoft uppercase tracking-wider">
+                  Frequently Asked Questions (FAQs)
+                </div>
+                <div className="grid grid-cols-1 gap-2">
+                  <input
+                    value={newFaqQ}
+                    onChange={(e) => setNewFaqQ(e.target.value)}
+                    placeholder="Question (e.g. Is all mutton 100% Halal?)"
+                    className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
+                  />
+                  <textarea
+                    rows={2}
+                    value={newFaqA}
+                    onChange={(e) => setNewFaqA(e.target.value)}
+                    placeholder="Answer..."
+                    className="rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!newFaqQ.trim() || !newFaqA.trim()) return;
+                      const existing = settings.sections.faqs || [];
+                      setSettings({
+                        ...settings,
+                        sections: {
+                          ...settings.sections,
+                          faqs: [...existing, { question: newFaqQ.trim(), answer: newFaqA.trim() }],
+                        },
+                      });
+                      setNewFaqQ("");
+                      setNewFaqA("");
+                    }}
+                    className="w-fit inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-gold hover:text-zinc-950 px-3.5 py-2 text-xs font-extrabold transition"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Add FAQ
+                  </button>
+                </div>
+
+                {(settings.sections.faqs || []).length > 0 && (
+                  <div className="space-y-1.5">
+                    {(settings.sections.faqs || []).map((f, idx) => (
+                      <div
+                        key={`${f.question}-${idx}`}
+                        className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.05] px-3 py-2 text-xs"
+                      >
+                        <div className="truncate">
+                          <span className="font-bold text-white">{f.question}</span> —{" "}
+                          <span className="text-slate-400">{f.answer}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = (settings.sections.faqs || []).filter((_, i) => i !== idx);
+                            setSettings({
+                              ...settings,
+                              sections: { ...settings.sections, faqs: next },
+                            });
+                          }}
+                          className="p-1 rounded bg-red-500/20 text-red-300 shrink-0"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
