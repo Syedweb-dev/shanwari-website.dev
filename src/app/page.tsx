@@ -767,7 +767,10 @@ export default function HomePage() {
                           />
                         )}
                         <div className="min-w-0 flex-1">
-                          <div className="font-bold text-sm truncate">{d.name}</div>
+                          <div className="font-bold text-sm truncate">
+                            {schedule.quantity && schedule.quantity > 1 ? `${schedule.quantity}× ` : ""}
+                            {d.name}
+                          </div>
                           <div className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-400 mt-0.5">
                             <Clock className="h-3 w-3" />
                             <span>

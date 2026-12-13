@@ -148,7 +148,11 @@ export default function AdminDashboardPage() {
   // Today's Live Deals Scheduler State
   const [liveDealProductId, setLiveDealProductId] = useState("");
   const [liveDealDays, setLiveDealDays] = useState(1);
+  const [liveDealQty, setLiveDealQty] = useState(1);
   const [liveDealPrice, setLiveDealPrice] = useState<string>("");
+  const [pickerProduct, setPickerProduct] = useState<Product | null>(null);
+  const [pickerVariation, setPickerVariation] = useState<ProductOption | null>(null);
+  const [pickerQty, setPickerQty] = useState(1);
   const [uploadingHeroImg, setUploadingHeroImg] = useState(false);
   const [uploadingOwnerImg, setUploadingOwnerImg] = useState(false);
   const [editingPinId, setEditingPinId] = useState<string | null>(null);
@@ -471,6 +475,7 @@ export default function AdminDashboardPage() {
         duration_days: liveDealDays,
         starts_at: now.toISOString(),
         expires_at: exp.toISOString(),
+        quantity: liveDealQty > 0 ? liveDealQty : 1,
         ...(Number(liveDealPrice) > 0 ? { deal_price: Number(liveDealPrice) } : {}),
       },
     ];
@@ -618,6 +623,9 @@ export default function AdminDashboardPage() {
     (p) => (p.category_id && coldDrinkCatIds.has(p.category_id)) ||
       /pepsi|coke|coca|sprite|7up|fanta|dew|sting|water/i.test(p.name)
   );
+  const coldDrinksList = coldDrinkProducts;
+  const coldDrinkIdsSet = new Set(coldDrinkProducts.map((d) => d.id));
+  const dishesList = products.filter((p) => !coldDrinkIdsSet.has(p.id) && !p.is_deal);
   const allDealsProducts = products.filter((p) => p.is_deal);
   const filteredDishes = products.filter((p) => {
     const matchQ =
@@ -1499,75 +1507,117 @@ export default function AdminDashboardPage() {
 
               {dealsSubTab === "builder" && (
                 <div className="grid grid-cols-1 xl:grid-cols-[1fr_420px] gap-6 items-start">
-                  {/* Left: Pick any Dish or Cold Drink */}
-                  <div className="glass-panel rounded-3xl p-5 space-y-4">
-                    <div className="relative">
-                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                      <input
-                        value={dealProductSearch}
-                        onChange={(e) => setDealProductSearch(e.target.value)}
-                        placeholder="Search any dish, naan, or cold drink to add into deal..."
-                        className="w-full rounded-xl bg-white/10 border border-white/15 pl-10 pr-4 py-2.5 text-xs"
-                      />
+                  {/* Left: Clean Scrollable Dishes Selector + Separate Cold Drinks Slide Bar */}
+                  <div className="glass-panel rounded-3xl p-5 space-y-5">
+                    {/* 1. Dishes Section */}
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-xs font-extrabold uppercase tracking-wider text-goldSoft flex items-center gap-1.5">
+                          <UtensilsCrossed className="h-3.5 w-3.5" />
+                          1. Select Dishes (Click to Choose Quantity)
+                        </div>
+                        <span className="text-[11px] text-slate-400">
+                          {dishesList.length} dishes
+                        </span>
+                      </div>
+
+                      <div className="relative">
+                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                        <input
+                          value={dealProductSearch}
+                          onChange={(e) => setDealProductSearch(e.target.value)}
+                          placeholder="Search dishes (Karahi, Burger, Tikka, Naan)..."
+                          className="w-full rounded-xl bg-white/10 border border-white/15 pl-10 pr-4 py-2 text-xs"
+                        />
+                      </div>
+
+                      {/* Clean scrollable list (no bulky cards!) */}
+                      <div className="max-h-56 overflow-y-auto divide-y divide-white/10 rounded-2xl border border-white/10 bg-white/[0.02]">
+                        {dishesList
+                          .filter(
+                            (p) =>
+                              !dealProductSearch.trim() ||
+                              p.name.toLowerCase().includes(dealProductSearch.toLowerCase())
+                          )
+                          .map((p) => (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => {
+                                setPickerProduct(p);
+                                setPickerVariation(p.variations?.[0] || null);
+                                setPickerQty(1);
+                              }}
+                              className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-white/10 transition text-xs"
+                            >
+                              <span className="font-semibold text-white truncate">{p.name}</span>
+                              <span className="inline-flex items-center gap-2 shrink-0">
+                                <span className="text-goldSoft font-bold">{formatRs(p.base_price)}</span>
+                                <span className="rounded-lg bg-gold/20 text-amber-200 px-2 py-0.5 text-[10px] font-bold">
+                                  Select
+                                </span>
+                              </span>
+                            </button>
+                          ))}
+                      </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[520px] overflow-y-auto pr-1">
-                      {dealSearchMatches.map((p) => (
-                        <div
-                          key={p.id}
-                          className="rounded-2xl bg-white/[0.04] border border-white/10 p-3 space-y-2"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-white truncate">
-                              {p.name}
-                            </span>
-                            <span className="text-[11px] font-bold text-goldSoft shrink-0">
-                              {formatRs(p.base_price)}
-                            </span>
-                          </div>
-                          {p.variations && p.variations.length > 0 ? (
-                            <div className="flex flex-wrap gap-1.5">
-                              {p.variations.map((v) => (
-                                <button
-                                  key={v.label}
-                                  type="button"
-                                  onClick={() => addProductToDealBundle(p, v)}
-                                  className="rounded-lg bg-white/10 hover:bg-gold hover:text-zinc-950 px-2 py-1 text-[10px] font-bold transition"
-                                >
-                                  + {v.label} ({formatRs(v.price)})
-                                </button>
-                              ))}
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => addProductToDealBundle(p)}
-                              className="w-full rounded-lg bg-white/10 hover:bg-gold hover:text-zinc-950 py-1.5 text-[11px] font-bold transition"
-                            >
-                              + Add to Deal
-                            </button>
-                          )}
+                    {/* 2. Separate Cold Drinks Slide Bar */}
+                    <div className="space-y-2.5 pt-2 border-t border-white/10">
+                      <div className="flex items-center justify-between">
+                        <div className="text-xs font-extrabold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
+                          <CupSoda className="h-3.5 w-3.5" />
+                          2. Select Cold Drinks (Slide &amp; Choose Quantity)
                         </div>
-                      ))}
+                        <span className="text-[11px] text-slate-400">
+                          {coldDrinksList.length} drinks
+                        </span>
+                      </div>
+
+                      {coldDrinksList.length === 0 ? (
+                        <p className="text-xs text-slate-400 py-2">
+                          Abhi koi cold drink add nahi hai — Menu &amp; Categories → Cold Drinks se add karein.
+                        </p>
+                      ) : (
+                        <div className="flex gap-2.5 overflow-x-auto pb-2">
+                          {coldDrinksList.map((drink) => (
+                            <button
+                              key={drink.id}
+                              type="button"
+                              onClick={() => {
+                                setPickerProduct(drink);
+                                setPickerVariation(drink.variations?.[0] || null);
+                                setPickerQty(1);
+                              }}
+                              className="shrink-0 rounded-2xl bg-white/[0.05] hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400/40 px-4 py-2.5 text-left transition min-w-[150px]"
+                            >
+                              <div className="text-xs font-bold text-white truncate">{drink.name}</div>
+                              <div className="text-[10px] text-cyan-300 font-semibold mt-0.5">
+                                {formatRs(drink.base_price)} • Tap to add
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
 
-                  {/* Right: Deal Summary & Publish */}
+                  {/* Right: Clean Selected Items Rows + Total Deal Price */}
                   <form
                     onSubmit={handleCreateComboDeal}
                     className="glass-panel rounded-3xl p-5 space-y-4"
                   >
                     <h2 className="font-display text-base font-bold">
-                      Deal Package Summary
+                      Combo Deal Items &amp; Price
                     </h2>
 
-                    <div className="space-y-2 max-h-52 overflow-y-auto">
+                    <div className="space-y-2 max-h-60 overflow-y-auto">
                       {dealBundle.map((b, idx) => (
                         <div
                           key={`${b.productId}-${b.variation}`}
                           className="rounded-xl bg-white/[0.05] border border-white/10 px-3 py-2 flex items-center justify-between gap-2 text-xs"
                         >
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <div className="font-bold text-white truncate">{b.name}</div>
                             <div className="text-[10px] text-slate-400">
                               {b.variation} • {formatRs(b.unitPrice)} each
@@ -1580,9 +1630,7 @@ export default function AdminDashboardPage() {
                                 setDealBundle((prev) =>
                                   prev
                                     .map((it, i) =>
-                                      i === idx
-                                        ? { ...it, quantity: it.quantity - 1 }
-                                        : it
+                                      i === idx ? { ...it, quantity: it.quantity - 1 } : it
                                     )
                                     .filter((it) => it.quantity > 0)
                                 )
@@ -1591,17 +1639,24 @@ export default function AdminDashboardPage() {
                             >
                               <Minus className="h-3 w-3" />
                             </button>
-                            <span className="w-5 text-center font-bold">
-                              {b.quantity}
-                            </span>
+                            <input
+                              type="number"
+                              min={1}
+                              value={b.quantity}
+                              onChange={(e) => {
+                                const q = Math.max(1, Number(e.target.value) || 1);
+                                setDealBundle((prev) =>
+                                  prev.map((it, i) => (i === idx ? { ...it, quantity: q } : it))
+                                );
+                              }}
+                              className="w-11 text-center rounded bg-white/10 border border-white/15 py-0.5 text-xs font-bold"
+                            />
                             <button
                               type="button"
                               onClick={() =>
                                 setDealBundle((prev) =>
                                   prev.map((it, i) =>
-                                    i === idx
-                                      ? { ...it, quantity: it.quantity + 1 }
-                                      : it
+                                    i === idx ? { ...it, quantity: it.quantity + 1 } : it
                                   )
                                 )
                               }
@@ -1609,21 +1664,28 @@ export default function AdminDashboardPage() {
                             >
                               <Plus className="h-3 w-3" />
                             </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDealBundle((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="p-1 rounded bg-red-500/15 text-red-300 ml-1"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
                           </div>
                         </div>
                       ))}
                       {dealBundle.length === 0 && (
-                        <p className="text-xs text-slate-400 py-4 text-center">
-                          Left side se dishes aur cold drinks add karein.
+                        <p className="text-xs text-slate-400 py-5 text-center">
+                          Left side se dish ya cold drink select kar ke uski quantity add karein.
                         </p>
                       )}
                     </div>
 
                     <div className="flex justify-between text-xs pt-2 border-t border-white/10">
                       <span className="text-slate-400">Combined Items Value:</span>
-                      <span className="font-bold text-slate-200">
-                        {formatRs(dealOriginalTotal)}
-                      </span>
+                      <span className="font-bold text-slate-200">{formatRs(dealOriginalTotal)}</span>
                     </div>
 
                     <input
@@ -1635,34 +1697,31 @@ export default function AdminDashboardPage() {
                     />
 
                     <div className="grid grid-cols-2 gap-2.5">
-                      <input
-                        type="number"
-                        required
-                        value={dealPrice}
-                        onChange={(e) => setDealPrice(Number(e.target.value))}
-                        placeholder="Deal Price (Rs.)"
-                        className="rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-xs"
-                      />
-                      <input
-                        value={dealBadge}
-                        onChange={(e) => setDealBadge(e.target.value)}
-                        placeholder="Badge (COMBO DEAL)"
-                        className="rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-xs"
-                      />
+                      <div>
+                        <label className="text-[10px] text-slate-400 block mb-1">
+                          Total Deal Price (Rs.)
+                        </label>
+                        <input
+                          type="number"
+                          required
+                          value={dealPrice}
+                          onChange={(e) => setDealPrice(Number(e.target.value))}
+                          placeholder="Deal Price (Rs.)"
+                          className="w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-slate-400 block mb-1">
+                          Deal Badge
+                        </label>
+                        <input
+                          value={dealBadge}
+                          onChange={(e) => setDealBadge(e.target.value)}
+                          placeholder="COMBO DEAL"
+                          className="w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-xs"
+                        />
+                      </div>
                     </div>
-
-                    <select
-                      value={dealCategoryId}
-                      onChange={(e) => setDealCategoryId(e.target.value)}
-                      className="w-full rounded-xl bg-zinc-900 border border-white/15 px-3 py-2.5 text-xs"
-                    >
-                      <option value="">Category (Optional)</option>
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
 
                     <div className="flex gap-2">
                       <input
@@ -1693,6 +1752,134 @@ export default function AdminDashboardPage() {
                       Publish Combo Deal
                     </button>
                   </form>
+                </div>
+              )}
+
+              {/* Quantity Selection Popup Modal when clicking a Dish or Cold Drink */}
+              {pickerProduct && (
+                <div
+                  onClick={() => setPickerProduct(null)}
+                  className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+                >
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="w-full max-w-sm rounded-3xl bg-[#141821] border border-white/15 p-5 space-y-4 shadow-2xl"
+                  >
+                    <div>
+                      <div className="text-[10px] font-bold uppercase tracking-widest text-goldSoft">
+                        Add to Combo Deal
+                      </div>
+                      <h3 className="font-display text-lg font-extrabold text-white mt-0.5">
+                        {pickerProduct.name}
+                      </h3>
+                    </div>
+
+                    {pickerProduct.variations && pickerProduct.variations.length > 0 && (
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-bold text-slate-300">
+                          Select Size / Portion
+                        </label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {pickerProduct.variations.map((v) => {
+                            const active = pickerVariation?.label === v.label;
+                            return (
+                              <button
+                                key={v.label}
+                                type="button"
+                                onClick={() => setPickerVariation(v)}
+                                className={`rounded-xl px-3 py-1.5 text-xs font-bold border transition ${
+                                  active
+                                    ? "bg-gold text-zinc-950 border-gold"
+                                    : "bg-white/5 text-slate-200 border-white/15"
+                                }`}
+                              >
+                                {v.label} ({formatRs(v.price)})
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="space-y-2">
+                      <label className="text-[11px] font-bold text-slate-300">
+                        Kitni Quantity / Number chahiye?
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[1, 2, 3, 4, 5, 6].map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => setPickerQty(n)}
+                            className={`h-9 w-9 rounded-xl text-xs font-extrabold border transition ${
+                              pickerQty === n
+                                ? "bg-gold text-zinc-950 border-gold"
+                                : "bg-white/10 text-white border-white/15 hover:bg-white/20"
+                            }`}
+                          >
+                            {n}
+                          </button>
+                        ))}
+                        <input
+                          type="number"
+                          min={1}
+                          value={pickerQty}
+                          onChange={(e) => setPickerQty(Math.max(1, Number(e.target.value) || 1))}
+                          className="w-16 rounded-xl bg-white/10 border border-white/15 px-2.5 text-center text-xs font-bold text-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setPickerProduct(null)}
+                        className="flex-1 rounded-xl bg-white/10 py-2.5 text-xs font-bold text-slate-200"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const qty = Math.max(1, pickerQty || 1);
+                          const chosenVar = pickerVariation || undefined;
+                          const varLabel = chosenVar ? chosenVar.label : "Standard";
+                          const unitPrice = chosenVar
+                            ? chosenVar.price
+                            : pickerProduct.base_price;
+                          setDealBundle((prev) => {
+                            const existing = prev.find(
+                              (b) =>
+                                b.productId === pickerProduct.id &&
+                                b.variation === varLabel
+                            );
+                            if (existing) {
+                              return prev.map((b) =>
+                                b.productId === pickerProduct.id &&
+                                b.variation === varLabel
+                                  ? { ...b, quantity: b.quantity + qty }
+                                  : b
+                              );
+                            }
+                            return [
+                              ...prev,
+                              {
+                                productId: pickerProduct.id,
+                                name: pickerProduct.name,
+                                variation: varLabel,
+                                unitPrice,
+                                quantity: qty,
+                              },
+                            ];
+                          });
+                          setPickerProduct(null);
+                        }}
+                        className="flex-1 rounded-xl bg-gold hover:bg-amber-300 py-2.5 text-xs font-extrabold text-zinc-950"
+                      >
+                        Add {pickerQty}× to Deal
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -1761,6 +1948,15 @@ export default function AdminDashboardPage() {
                     </option>
                   ))}
                 </select>
+                <input
+                  type="number"
+                  min={1}
+                  value={liveDealQty}
+                  onChange={(e) => setLiveDealQty(Math.max(1, Number(e.target.value) || 1))}
+                  placeholder="Qty (e.g. 3)"
+                  className="w-24 rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-xs font-bold"
+                  title="Kitne items is deal mein honge"
+                />
                 <select
                   value={liveDealDays}
                   onChange={(e) => setLiveDealDays(Number(e.target.value))}
@@ -1799,7 +1995,9 @@ export default function AdminDashboardPage() {
                     >
                       <div>
                         <div className="font-bold text-white">
+                          {ld.quantity && ld.quantity > 1 ? `${ld.quantity}× ` : ""}
                           {prod?.name || "Removed Product"}
+                          {ld.deal_price && ld.deal_price > 0 ? ` — ${formatRs(ld.deal_price)}` : ""}
                         </div>
                         <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
                           <Clock className="h-3 w-3" />
@@ -1862,6 +2060,18 @@ export default function AdminDashboardPage() {
                   className="h-5 w-5"
                 />
               </label>
+
+              <input
+                value={settings.sections.store_closed_reason || ""}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    sections: { ...settings.sections, store_closed_reason: e.target.value },
+                  })
+                }
+                placeholder="Kitchen OFF Reason (e.g. Jummah Break, Maintenance) — Website top notice par chalega"
+                className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+              />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <input

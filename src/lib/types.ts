@@ -4,6 +4,7 @@ export interface LiveDealSchedule {
   starts_at: string;
   expires_at: string;
   deal_price?: number;
+  quantity?: number;
 }
 
 export interface OwnerProfile {
