@@ -177,6 +177,21 @@ export default function AdminDashboardPage() {
   const [newFaqA, setNewFaqA] = useState("");
   const [editingPinId, setEditingPinId] = useState<string | null>(null);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [editingDrinkId, setEditingDrinkId] = useState<string | null>(null);
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
+  const [editingCatName, setEditingCatName] = useState("");
+  const [editingDealId, setEditingDealId] = useState<string | null>(null);
+  const [editingDealForm, setEditingDealForm] = useState({
+    name: "",
+    base_price: 0,
+    deal_badge: "COMBO DEAL",
+    description: "",
+    image_url: "",
+  });
+  const [editingLiveDealId, setEditingLiveDealId] = useState<string | null>(null);
+  const [editingLiveDealPrice, setEditingLiveDealPrice] = useState("");
+  const [editingLiveDealQty, setEditingLiveDealQty] = useState(1);
+  const [editingLiveDealDays, setEditingLiveDealDays] = useState(1);
   const [recForm, setRecForm] = useState({ name: "", phone: "", passcode: "" });
   const [editingPinVal, setEditingPinVal] = useState("");
 
@@ -358,7 +373,7 @@ export default function AdminDashboardPage() {
       label: s.label,
       price: Number(s.price) || 100,
     }));
-    const { error } = await supabase.from("products").insert({
+    const payload = {
       name: drinkBrand.trim(),
       description: `Chilled ${drinkBrand.trim()} (${selectedSizes.map((s) => s.label).join(", ")})`,
       category_id: catId,
@@ -367,15 +382,26 @@ export default function AdminDashboardPage() {
         drinkImageUrl.trim() ||
         "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=800&q=80",
       variations,
-      addons: [],
-      is_special: false,
-      is_deal: false,
-      is_available: true,
-    });
+    };
+    const { error } = editingDrinkId
+      ? await supabase.from("products").update(payload).eq("id", editingDrinkId)
+      : await supabase.from("products").insert({
+          ...payload,
+          addons: [],
+          is_special: false,
+          is_deal: false,
+          is_available: true,
+        });
     if (error) showToast(error.message);
     else {
-      showToast(`${drinkBrand.trim()} Cold Drink added with ${variations.length} Pakistani sizes!`);
+      showToast(
+        editingDrinkId
+          ? `${drinkBrand.trim()} updated!`
+          : `${drinkBrand.trim()} Cold Drink added with ${variations.length} Pakistani sizes!`
+      );
+      setEditingDrinkId(null);
       setDrinkImageUrl("");
+      setDrinkSizes(PAKISTANI_DRINK_SIZES.map((s) => ({ ...s })));
       loadAll();
     }
   };
@@ -777,92 +803,160 @@ export default function AdminDashboardPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#090b10] text-white relative">
-      <div
-        className="fixed inset-0 bg-cover bg-center opacity-20 pointer-events-none"
-        style={{ backgroundImage: "url('/images/dashboard-bg.jpg')" }}
-      />
+    <div className="wp-admin-shell min-h-screen bg-[#f0f0f1] text-[#1d2327] font-sans">
+      <style jsx global>{`
+        .wp-admin-shell .glass-panel {
+          background: #ffffff !important;
+          border: 1px solid #c3c4c7 !important;
+          border-radius: 4px !important;
+          box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04) !important;
+          backdrop-filter: none !important;
+          color: #1d2327 !important;
+        }
+        .wp-admin-shell main input:not([type="checkbox"]):not([type="radio"]),
+        .wp-admin-shell main select,
+        .wp-admin-shell main textarea {
+          background-color: #ffffff !important;
+          color: #1d2327 !important;
+          border: 1px solid #8c8f94 !important;
+          border-radius: 4px !important;
+        }
+        .wp-admin-shell main input:focus,
+        .wp-admin-shell main select:focus,
+        .wp-admin-shell main textarea:focus {
+          outline: none !important;
+          border-color: #2271b1 !important;
+          box-shadow: 0 0 0 1px #2271b1 !important;
+        }
+        .wp-admin-shell main .bg-gold {
+          background-color: #2271b1 !important;
+          color: #ffffff !important;
+          border-radius: 4px !important;
+        }
+        .wp-admin-shell main .bg-gold:hover {
+          background-color: #135e96 !important;
+        }
+        .wp-admin-shell main .text-white {
+          color: #1d2327 !important;
+        }
+        .wp-admin-shell main .text-slate-300,
+        .wp-admin-shell main .text-slate-400,
+        .wp-admin-shell main .text-slate-200 {
+          color: #50575e !important;
+        }
+        .wp-admin-shell main .text-goldSoft,
+        .wp-admin-shell main .text-amber-200,
+        .wp-admin-shell main .text-amber-300 {
+          color: #2271b1 !important;
+        }
+        .wp-admin-shell main .bg-white\/\[0\.04\],
+        .wp-admin-shell main .bg-white\/\[0\.05\],
+        .wp-admin-shell main .bg-white\/5,
+        .wp-admin-shell main .bg-white\/10 {
+          background-color: #f6f7f7 !important;
+          border-color: #dcdcde !important;
+          color: #1d2327 !important;
+        }
+        .wp-admin-shell main .text-red-300,
+        .wp-admin-shell main .text-red-200 {
+          color: #b32d2e !important;
+        }
+        .wp-admin-shell main .text-emerald-300 {
+          color: #007017 !important;
+        }
+      `}</style>
 
-      <div className="relative z-10 flex flex-col lg:flex-row min-h-screen">
-        {/* Left Sidebar */}
-        <aside className="lg:w-72 shrink-0 bg-[#0d1119]/95 backdrop-blur-xl border-b lg:border-b-0 lg:border-r border-white/10 p-4 sm:p-5 flex flex-col justify-between gap-5">
-          <div className="space-y-5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <img
-                  src={settings.logo_url && settings.logo_url !== "/images/shinwari-logo.jpg" ? settings.logo_url : "/images/shinwari-logo.png"}
-                  alt="Logo"
-                  className="h-10 w-10 rounded-xl object-cover shrink-0"
-                />
-                <div className="min-w-0">
-                  <div className="font-display text-sm font-extrabold truncate">
-                    {settings.hotel_name}
-                  </div>
-                  <div className="text-[10px] text-amber-300 uppercase tracking-widest">
-                    Admin Panel
-                  </div>
-                </div>
-              </div>
-              <Link
-                href="/"
-                target="_blank"
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200"
-                title="Open Live Site"
-              >
-                <ExternalLink className="h-4 w-4" />
-              </Link>
-            </div>
+      {/* WordPress Top Admin Bar */}
+      <header className="sticky top-0 z-40 h-10 bg-[#1d2327] text-[#f0f0f1] border-b border-[#2c3338] px-3 sm:px-4 flex items-center justify-between text-xs">
+        <div className="flex items-center gap-3 min-w-0">
+          <Link href="/" target="_blank" className="flex items-center gap-2 font-semibold text-white hover:text-[#72aee6] truncate">
+            <img
+              src={settings.logo_url && settings.logo_url !== "/images/shinwari-logo.jpg" ? settings.logo_url : "/images/shinwari-logo.png"}
+              alt="Logo"
+              className="h-5 w-5 rounded object-cover shrink-0"
+            />
+            <span className="truncate">{settings.hotel_name}</span>
+            <ExternalLink className="h-3 w-3 opacity-75 shrink-0" />
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setTab("menu");
+              setMenuSubTab("dishes");
+            }}
+            className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-[#2c3338] text-[#c3c4c7] hover:text-[#72aee6]"
+          >
+            <Plus className="h-3 w-3" /> New Dish
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setTab("deals");
+              setDealsSubTab("builder");
+            }}
+            className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-[#2c3338] text-[#c3c4c7] hover:text-[#72aee6]"
+          >
+            <Plus className="h-3 w-3" /> New Deal
+          </button>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="hidden md:inline text-[#c3c4c7] truncate max-w-[180px]">{userEmail}</span>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-[#2c3338] text-[#f0f0f1] hover:text-[#ff8085] font-semibold"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Log Out</span>
+          </button>
+        </div>
+      </header>
 
-            <nav className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1 gap-1.5">
-              {sidebarItems.map((item) => {
-                const Icon = item.icon;
-                const active = tab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setTab(item.id)}
-                    className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold transition ${
-                      active
-                        ? "bg-gold text-zinc-950 shadow-lg"
-                        : "bg-white/[0.03] text-slate-300 hover:bg-white/10 hover:text-white"
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-2.5 truncate">
-                      <Icon className="h-4 w-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
+      <div className="flex flex-col lg:flex-row min-h-[calc(100vh-40px)]">
+        {/* Classic WordPress Left Sidebar */}
+        <aside className="lg:w-56 shrink-0 bg-[#1d2327] text-[#f0f0f1] py-2 lg:py-3 px-2 lg:px-0 flex flex-col justify-between">
+          <nav className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1 gap-0.5">
+            {sidebarItems.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  className={`flex items-center justify-between gap-2 px-3.5 py-2.5 text-[13px] transition text-left ${
+                    active
+                      ? "bg-[#2271b1] text-white font-semibold"
+                      : "text-[#c3c4c7] hover:bg-[#2c3338] hover:text-[#72aee6] font-normal"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2.5 truncate">
+                    <Icon className={`h-4 w-4 shrink-0 ${active ? "text-white" : "text-[#a7aaad]"}`} />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {item.badge !== undefined && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                        active
+                          ? "bg-white text-[#2271b1]"
+                          : "bg-[#2c3338] text-[#c3c4c7]"
+                      }`}
+                    >
+                      {item.badge}
                     </span>
-                    {item.badge !== undefined && (
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                          active
-                            ? "bg-zinc-950 text-white"
-                            : "bg-white/10 text-slate-300"
-                        }`}
-                      >
-                        {item.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
 
-          <div className="hidden lg:flex items-center justify-between pt-4 border-t border-white/10 text-xs">
-            <span className="text-slate-400 truncate max-w-[160px]">{userEmail}</span>
-            <button
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1 text-red-300 hover:text-red-200 font-bold"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Logout
-            </button>
+          <div className="hidden lg:block px-3.5 py-3 border-t border-[#2c3338] text-[11px] text-[#a7aaad]">
+            Shinwari CMS • WP Style
           </div>
         </aside>
 
-        {/* Main Content Panel (Zero Long Scrolling!) */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full space-y-6">
+        {/* Main WordPress Content Canvas */}
+        <main className="flex-1 p-4 sm:p-6 max-w-6xl w-full space-y-5">
           {/* Top Status Toast Bar */}
           {statusMsg && (
             <div className="rounded-2xl bg-emerald-500/20 border border-emerald-400/40 px-4 py-3 text-xs font-bold text-emerald-300 flex items-center gap-2">
@@ -1434,9 +1528,25 @@ export default function AdminDashboardPage() {
                     onSubmit={handleAddColdDrink}
                     className="glass-panel rounded-3xl p-5 space-y-4"
                   >
-                    <div className="flex items-center gap-2 text-goldSoft font-bold text-sm">
-                      <CupSoda className="h-4 w-4" />
-                      <span>Pakistani Cold Drinks Builder</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-goldSoft font-bold text-sm">
+                        <CupSoda className="h-4 w-4" />
+                        <span>{editingDrinkId ? "Edit Cold Drink" : "Pakistani Cold Drinks Builder"}</span>
+                      </div>
+                      {editingDrinkId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingDrinkId(null);
+                            setDrinkBrand("Pepsi");
+                            setDrinkImageUrl("");
+                            setDrinkSizes(PAKISTANI_DRINK_SIZES.map((s) => ({ ...s })));
+                          }}
+                          className="text-xs font-bold text-slate-300"
+                        >
+                          Cancel
+                        </button>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap gap-1.5">
@@ -1524,7 +1634,7 @@ export default function AdminDashboardPage() {
                       type="submit"
                       className="w-full rounded-xl bg-gold hover:bg-amber-300 py-2.5 text-xs font-extrabold text-zinc-950"
                     >
-                      Add Cold Drink with Selected Sizes
+                      {editingDrinkId ? "Update Cold Drink & Prices" : "Add Cold Drink with Selected Sizes"}
                     </button>
                   </form>
 
@@ -1547,16 +1657,39 @@ export default function AdminDashboardPage() {
                                 formatRs(p.base_price)}
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await supabase.from("products").delete().eq("id", p.id);
-                              loadAll();
-                            }}
-                            className="p-1.5 rounded-lg bg-red-500/15 text-red-300 shrink-0"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingDrinkId(p.id);
+                                setDrinkBrand(p.name);
+                                setDrinkImageUrl(p.image_url || "");
+                                const varMap = new Map(
+                                  (p.variations || []).map((v) => [v.label, v.price])
+                                );
+                                setDrinkSizes(
+                                  PAKISTANI_DRINK_SIZES.map((s) => ({
+                                    label: s.label,
+                                    price: varMap.has(s.label) ? Number(varMap.get(s.label)) : s.price,
+                                    checked: varMap.has(s.label),
+                                  }))
+                                );
+                              }}
+                              className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-white/10 text-amber-200"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await supabase.from("products").delete().eq("id", p.id);
+                                loadAll();
+                              }}
+                              className="p-1.5 rounded-lg bg-red-500/15 text-red-300 shrink-0"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
                       ))}
                       {coldDrinkProducts.length === 0 && (
@@ -1601,19 +1734,59 @@ export default function AdminDashboardPage() {
                     {categories.map((c) => (
                       <div
                         key={c.id}
-                        className="rounded-xl bg-white/[0.04] border border-white/10 px-4 py-3 flex items-center justify-between text-xs"
+                        className="rounded-xl bg-white/[0.04] border border-white/10 px-4 py-3 flex items-center justify-between gap-2 text-xs"
                       >
-                        <span className="font-bold">{c.name}</span>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await supabase.from("categories").delete().eq("id", c.id);
-                            loadAll();
-                          }}
-                          className="text-red-300 hover:text-red-200"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        {editingCatId === c.id ? (
+                          <div className="flex items-center gap-1.5 flex-1">
+                            <input
+                              value={editingCatName}
+                              onChange={(e) => setEditingCatName(e.target.value)}
+                              className="flex-1 rounded px-2 py-1 text-xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!editingCatName.trim()) return;
+                                await supabase
+                                  .from("categories")
+                                  .update({ name: editingCatName.trim() })
+                                  .eq("id", c.id);
+                                setEditingCatId(null);
+                                showToast("Category updated!");
+                                loadAll();
+                              }}
+                              className="px-2.5 py-1 rounded bg-gold text-zinc-950 font-bold text-[10px]"
+                            >
+                              Save
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <span className="font-bold">{c.name}</span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingCatId(c.id);
+                                  setEditingCatName(c.name);
+                                }}
+                                className="text-[11px] font-bold text-goldSoft"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await supabase.from("categories").delete().eq("id", c.id);
+                                  loadAll();
+                                }}
+                                className="text-red-300 hover:text-red-200"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -2065,31 +2238,163 @@ export default function AdminDashboardPage() {
                       key={d.id}
                       className="glass-panel rounded-3xl p-4 flex flex-col justify-between gap-3"
                     >
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
-                            {d.deal_badge || "DEAL"}
-                          </span>
-                          <span className="font-bold text-sm text-goldSoft">
-                            {formatRs(d.base_price)}
-                          </span>
+                      {editingDealId === d.id ? (
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold text-goldSoft">Edit Combo Deal</span>
+                            <button
+                              type="button"
+                              onClick={() => setEditingDealId(null)}
+                              className="text-xs text-slate-400 font-bold"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                          <input
+                            value={editingDealForm.name}
+                            onChange={(e) =>
+                              setEditingDealForm({ ...editingDealForm, name: e.target.value })
+                            }
+                            placeholder="Deal Title"
+                            className="w-full rounded-lg px-3 py-1.5 text-xs"
+                          />
+                          <div className="grid grid-cols-2 gap-2">
+                            <input
+                              type="number"
+                              value={editingDealForm.base_price}
+                              onChange={(e) =>
+                                setEditingDealForm({
+                                  ...editingDealForm,
+                                  base_price: Number(e.target.value),
+                                })
+                              }
+                              placeholder="Price Rs."
+                              className="rounded-lg px-3 py-1.5 text-xs"
+                            />
+                            <input
+                              value={editingDealForm.deal_badge}
+                              onChange={(e) =>
+                                setEditingDealForm({
+                                  ...editingDealForm,
+                                  deal_badge: e.target.value,
+                                })
+                              }
+                              placeholder="Badge"
+                              className="rounded-lg px-3 py-1.5 text-xs"
+                            />
+                          </div>
+                          <textarea
+                            rows={2}
+                            value={editingDealForm.description}
+                            onChange={(e) =>
+                              setEditingDealForm({
+                                ...editingDealForm,
+                                description: e.target.value,
+                              })
+                            }
+                            placeholder="Includes: 1x ... + 1x ..."
+                            className="w-full rounded-lg px-3 py-1.5 text-xs"
+                          />
+                          <div className="flex gap-2">
+                            <input
+                              value={editingDealForm.image_url}
+                              onChange={(e) =>
+                                setEditingDealForm({
+                                  ...editingDealForm,
+                                  image_url: e.target.value,
+                                })
+                              }
+                              placeholder="Image URL"
+                              className="flex-1 rounded-lg px-2.5 py-1.5 text-xs"
+                            />
+                            <label className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-bold cursor-pointer">
+                              <Upload className="h-3 w-3" />
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f)
+                                    handleImageUpload(f, (url) =>
+                                      setEditingDealForm((prev) => ({ ...prev, image_url: url }))
+                                    );
+                                }}
+                              />
+                            </label>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const { error } = await supabase
+                                .from("products")
+                                .update({
+                                  name: editingDealForm.name.trim(),
+                                  base_price: Number(editingDealForm.base_price) || 0,
+                                  deal_badge: editingDealForm.deal_badge.trim() || "COMBO DEAL",
+                                  description: editingDealForm.description.trim(),
+                                  image_url: editingDealForm.image_url.trim(),
+                                })
+                                .eq("id", d.id);
+                              if (error) showToast(error.message);
+                              else {
+                                showToast("Deal updated!");
+                                setEditingDealId(null);
+                                loadAll();
+                              }
+                            }}
+                            className="w-full rounded-xl bg-gold py-2 text-xs font-extrabold text-zinc-950"
+                          >
+                            Update Deal
+                          </button>
                         </div>
-                        <div className="font-bold text-sm text-white">{d.name}</div>
-                        <div className="text-xs text-slate-400">{d.description}</div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await supabase
-                            .from("products")
-                            .update({ is_deal: false })
-                            .eq("id", d.id);
-                          loadAll();
-                        }}
-                        className="rounded-xl bg-red-500/15 hover:bg-red-500/25 py-2 text-xs font-bold text-red-300"
-                      >
-                        Remove from All Deals
-                      </button>
+                      ) : (
+                        <>
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
+                                {d.deal_badge || "DEAL"}
+                              </span>
+                              <span className="font-bold text-sm text-goldSoft">
+                                {formatRs(d.base_price)}
+                              </span>
+                            </div>
+                            <div className="font-bold text-sm text-white">{d.name}</div>
+                            <div className="text-xs text-slate-400">{d.description}</div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingDealId(d.id);
+                                setEditingDealForm({
+                                  name: d.name,
+                                  base_price: d.base_price,
+                                  deal_badge: d.deal_badge || "COMBO DEAL",
+                                  description: d.description || "",
+                                  image_url: d.image_url || "",
+                                });
+                              }}
+                              className="flex-1 rounded-xl bg-white/10 hover:bg-white/20 py-2 text-xs font-bold text-amber-200"
+                            >
+                              Edit Deal
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await supabase
+                                  .from("products")
+                                  .update({ is_deal: false })
+                                  .eq("id", d.id);
+                                loadAll();
+                              }}
+                              className="rounded-xl bg-red-500/15 hover:bg-red-500/25 px-3 py-2 text-xs font-bold text-red-300"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -2300,13 +2605,96 @@ export default function AdminDashboardPage() {
                           )}
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveLiveDeal(ld.product_id)}
-                        className="rounded-lg bg-red-500/20 px-3 py-1.5 font-bold text-red-300"
-                      >
-                        Remove
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        {editingLiveDealId === ld.product_id ? (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <input
+                              type="number"
+                              value={editingLiveDealPrice}
+                              onChange={(e) => setEditingLiveDealPrice(e.target.value)}
+                              placeholder="Price Rs."
+                              className="w-24 rounded px-2 py-1 text-xs"
+                            />
+                            <input
+                              type="number"
+                              min={1}
+                              value={editingLiveDealQty}
+                              onChange={(e) => setEditingLiveDealQty(Math.max(1, Number(e.target.value) || 1))}
+                              className="w-14 rounded px-2 py-1 text-xs"
+                            />
+                            <select
+                              value={editingLiveDealDays}
+                              onChange={(e) => setEditingLiveDealDays(Number(e.target.value))}
+                              className="rounded px-2 py-1 text-xs"
+                            >
+                              <option value={1}>1d</option>
+                              <option value={2}>2d</option>
+                              <option value={3}>3d</option>
+                              <option value={7}>7d</option>
+                            </select>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const now = new Date();
+                                const exp = new Date(
+                                  now.getTime() + editingLiveDealDays * 24 * 60 * 60 * 1000
+                                ).toISOString();
+                                const nextLive = activeLiveDeals.map((item) =>
+                                  item.product_id === ld.product_id
+                                    ? {
+                                        ...item,
+                                        deal_price: Number(editingLiveDealPrice) || item.deal_price,
+                                        quantity: editingLiveDealQty,
+                                        duration_days: editingLiveDealDays,
+                                        expires_at: exp,
+                                      }
+                                    : item
+                                );
+                                const updated: SiteSettings = {
+                                  ...settings,
+                                  sections: { ...settings.sections, live_deals: nextLive },
+                                };
+                                setSettings(updated);
+                                await saveCmsSettings(updated);
+                                setEditingLiveDealId(null);
+                                showToast("Live Deal updated!");
+                              }}
+                              className="rounded-lg bg-gold px-2.5 py-1 text-xs font-bold text-zinc-950"
+                            >
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingLiveDealId(null)}
+                              className="rounded-lg bg-white/10 px-2 py-1 text-xs"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingLiveDealId(ld.product_id);
+                                setEditingLiveDealPrice(String(ld.deal_price || prod?.base_price || ""));
+                                setEditingLiveDealQty(ld.quantity || 1);
+                                setEditingLiveDealDays(ld.duration_days || 1);
+                              }}
+                              className="rounded-lg bg-white/10 px-3 py-1.5 font-bold text-amber-200"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveLiveDeal(ld.product_id)}
+                              className="rounded-lg bg-red-500/20 px-3 py-1.5 font-bold text-red-300"
+                            >
+                              Remove
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
