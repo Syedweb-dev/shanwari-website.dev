@@ -749,14 +749,17 @@ export default function AdminDashboardPage() {
   );
   const coldDrinkCatIds = new Set(coldDrinkCategories.map((c) => c.id));
   const coldDrinkProducts = products.filter(
-    (p) => (p.category_id && coldDrinkCatIds.has(p.category_id)) ||
-      /pepsi|coke|coca|sprite|7up|fanta|dew|sting|water/i.test(p.name)
+    (p) =>
+      !p.is_deal &&
+      ((p.category_id && coldDrinkCatIds.has(p.category_id)) ||
+        /pepsi|coke|coca|sprite|7up|fanta|dew|sting|water/i.test(p.name))
   );
   const coldDrinksList = coldDrinkProducts;
   const coldDrinkIdsSet = new Set(coldDrinkProducts.map((d) => d.id));
-  const dishesList = products.filter((p) => !coldDrinkIdsSet.has(p.id));
+  const dishesList = products.filter((p) => !p.is_deal && !coldDrinkIdsSet.has(p.id));
   const allDealsProducts = products.filter((p) => p.is_deal);
   const filteredDishes = products.filter((p) => {
+    if (p.is_deal) return false;
     const matchQ =
       !dishSearch.trim() ||
       p.name.toLowerCase().includes(dishSearch.toLowerCase());
@@ -767,8 +770,9 @@ export default function AdminDashboardPage() {
 
   const dealSearchMatches = products.filter(
     (p) =>
-      !dealProductSearch.trim() ||
-      p.name.toLowerCase().includes(dealProductSearch.toLowerCase())
+      !p.is_deal &&
+      (!dealProductSearch.trim() ||
+        p.name.toLowerCase().includes(dealProductSearch.toLowerCase()))
   );
 
   const sidebarItems: Array<{
@@ -3059,35 +3063,31 @@ export default function AdminDashboardPage() {
                     placeholder="Or Owner Photo URL"
                     className="flex-1 min-w-[180px] rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
                   />
+                  {settings.sections.owner?.image_url && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSettings({
+                          ...settings,
+                          sections: {
+                            ...settings.sections,
+                            owner: { ...(settings.sections.owner || {}), image_url: "" },
+                          },
+                        })
+                      }
+                      className="rounded-lg bg-red-500/15 px-3 py-2 text-xs font-bold text-red-300"
+                    >
+                      Clear Photo
+                    </button>
+                  )}
                 </div>
               </div>
 
               {/* Hotel Exterior & Location Note */}
               <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs font-bold text-goldSoft uppercase tracking-wider flex items-center gap-1.5">
-                    <MapPin className="h-3.5 w-3.5" />
-                    Hotel Exterior &amp; Location Showcase
-                  </div>
-                  <select
-                    value={settings.sections.exterior?.display_mode || "3d"}
-                    onChange={(e) =>
-                      setSettings({
-                        ...settings,
-                        sections: {
-                          ...settings.sections,
-                          exterior: {
-                            ...(settings.sections.exterior || {}),
-                            display_mode: e.target.value as "3d" | "image",
-                          },
-                        },
-                      })
-                    }
-                    className="rounded-lg bg-zinc-900 border border-white/15 px-3 py-1.5 text-xs font-bold"
-                  >
-                    <option value="3d">Interactive 3D Hotel Model</option>
-                    <option value="image">Uploaded Exterior Photo</option>
-                  </select>
+                <div className="text-xs font-bold text-goldSoft uppercase tracking-wider flex items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5" />
+                  Hotel Exterior Photo &amp; Location Showcase
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input

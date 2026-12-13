@@ -2,10 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Compass, Eye, Flame, MapPin, ShieldCheck, UserCheck } from "lucide-react";
+import { ArrowLeft, Compass, Eye, Flame, MapPin, ShieldCheck } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import Hotel3DShowcase from "@/components/Hotel3DShowcase";
 import CartCheckoutDrawer from "@/components/CartCheckoutDrawer";
 import CookieConsentBanner from "@/components/CookieConsentBanner";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
@@ -100,31 +99,26 @@ export default function AboutPage() {
 
         {/* 2. Owner & Founder Section */}
         <section className="glass-panel rounded-3xl p-7 sm:p-10 border border-white/10 grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
-          <div className="md:col-span-4 flex justify-center">
-            {owner?.image_url ? (
+          {owner?.image_url?.trim() && (
+            <div className="md:col-span-4 flex justify-center">
               <img
                 src={owner.image_url}
                 alt={owner.name || "Founder"}
                 onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).src = "/images/shinwari-logo.png";
+                  (e.currentTarget as HTMLImageElement).style.display = "none";
                 }}
                 className="h-56 w-56 rounded-3xl object-cover border border-amber-400/30 shadow-2xl"
               />
-            ) : (
-              <div className="h-56 w-56 rounded-3xl bg-amber-500/10 border border-amber-400/25 flex flex-col items-center justify-center gap-2 text-amber-300">
-                <UserCheck className="h-12 w-12" />
-                <span className="text-xs font-bold uppercase tracking-wider">Founder &amp; Host</span>
-              </div>
-            )}
-          </div>
-          <div className="md:col-span-8 space-y-3">
+            </div>
+          )}
+          <div className={`${owner?.image_url?.trim() ? "md:col-span-8" : "md:col-span-12"} space-y-3`}>
             <div className="text-xs font-bold uppercase tracking-widest text-amber-400">
               {owner?.role || "Founder & Head Host"}
             </div>
             <h2 className="font-display text-2xl sm:text-3xl font-bold">
               {owner?.name || `${settings.hotel_name} Management`}
             </h2>
-            <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+            <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-3xl">
               {owner?.bio ||
                 "Every single karahi leaves our kitchen after passing personal quality checks — fresh meat, pure tomatoes, and live charcoal smoke."}
             </p>
@@ -167,10 +161,11 @@ export default function AboutPage() {
 
         {/* 4. Visit Shinwari Hotel (3D Interactive Model + Location) */}
         <section className="glass-panel rounded-3xl overflow-hidden border border-white/10 grid grid-cols-1 lg:grid-cols-12 items-center">
-          <div className="lg:col-span-6">
-            <Hotel3DShowcase
-              hotelName={settings.hotel_name}
-              locationNote={exterior?.location_note || settings.sections.footer.address}
+          <div className="lg:col-span-6 h-72 sm:h-96 bg-zinc-900 relative overflow-hidden">
+            <img
+              src={exterior?.image_url || "/images/kitchen-pass.jpg"}
+              alt={exterior?.title || `${settings.hotel_name} Exterior`}
+              className="h-full w-full object-cover"
             />
           </div>
           <div className="lg:col-span-6 p-7 sm:p-10 space-y-4">

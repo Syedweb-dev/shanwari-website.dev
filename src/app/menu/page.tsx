@@ -177,6 +177,8 @@ export default function FullMenuPage() {
   };
 
   const filteredMenu = products.filter((p) => {
+    if (p.is_available === false) return false;
+    if (activeCategory === "all" && p.is_deal) return false;
     const matchesCategory =
       activeCategory === "all" || p.category_id === activeCategory;
     const matchesSearch =

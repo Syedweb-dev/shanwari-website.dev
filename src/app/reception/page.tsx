@@ -393,15 +393,84 @@ export default function ReceptionLiveDeskPage() {
   });
 
   return (
-    <div className="min-h-screen bg-[#090b10] text-white relative">
-      <div
-        className="fixed inset-0 bg-cover bg-center opacity-20 pointer-events-none"
-        style={{ backgroundImage: "url('/images/dashboard-bg.jpg')" }}
-      />
+    <div className="wp-admin-shell min-h-screen bg-[#f0f0f1] text-[#1d2327] font-sans">
+      <style jsx global>{`
+        .wp-admin-shell .glass-panel {
+          background: #ffffff !important;
+          border: 1px solid #c3c4c7 !important;
+          border-radius: 4px !important;
+          box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04) !important;
+          backdrop-filter: none !important;
+          color: #1d2327 !important;
+        }
+        .wp-admin-shell main input:not([type="checkbox"]):not([type="radio"]),
+        .wp-admin-shell main select,
+        .wp-admin-shell main textarea {
+          background-color: #ffffff !important;
+          color: #1d2327 !important;
+          border: 1px solid #8c8f94 !important;
+          border-radius: 4px !important;
+        }
+        .wp-admin-shell main .bg-gold {
+          background-color: #2271b1 !important;
+          color: #ffffff !important;
+          border-radius: 4px !important;
+        }
+        .wp-admin-shell main .bg-gold:hover {
+          background-color: #135e96 !important;
+        }
+        .wp-admin-shell main .text-white {
+          color: #1d2327 !important;
+        }
+        .wp-admin-shell main .text-slate-300,
+        .wp-admin-shell main .text-slate-400,
+        .wp-admin-shell main .text-slate-200 {
+          color: #50575e !important;
+        }
+        .wp-admin-shell main .text-goldSoft,
+        .wp-admin-shell main .text-amber-200,
+        .wp-admin-shell main .text-amber-300 {
+          color: #2271b1 !important;
+        }
+        .wp-admin-shell main .bg-white\/\[0\.04\],
+        .wp-admin-shell main .bg-white\/\[0\.05\],
+        .wp-admin-shell main .bg-white\/5,
+        .wp-admin-shell main .bg-white\/10 {
+          background-color: #f6f7f7 !important;
+          border-color: #dcdcde !important;
+          color: #1d2327 !important;
+        }
+        .wp-admin-shell main .text-red-300,
+        .wp-admin-shell main .text-red-200 {
+          color: #b32d2e !important;
+        }
+        .wp-admin-shell main .text-emerald-300 {
+          color: #007017 !important;
+        }
+      `}</style>
 
-      <div className="relative z-10 flex flex-col lg:flex-row min-h-screen">
-        {/* Left Sidebar */}
-        <aside className="lg:w-64 shrink-0 bg-[#0d1119]/95 backdrop-blur-xl border-b lg:border-b-0 lg:border-r border-white/10 p-4 sm:p-5 flex flex-col justify-between gap-5">
+      {/* WordPress Top Admin Bar */}
+      <header className="sticky top-0 z-40 h-10 bg-[#1d2327] text-[#f0f0f1] border-b border-[#2c3338] px-4 flex items-center justify-between text-xs">
+        <div className="flex items-center gap-2.5 font-semibold text-white">
+          <BellRing className="h-4 w-4 text-[#72aee6]" />
+          <span>Shinwari Reception Desk</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="hidden sm:inline text-[#c3c4c7] truncate max-w-[180px]">{userEmail}</span>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-[#2c3338] text-[#f0f0f1] hover:text-[#ff8085] font-semibold"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Log Out</span>
+          </button>
+        </div>
+      </header>
+
+      <div className="flex flex-col lg:flex-row min-h-[calc(100vh-40px)]">
+        {/* Classic WordPress Left Sidebar */}
+        <aside className="lg:w-56 shrink-0 bg-[#1d2327] text-[#f0f0f1] py-2 lg:py-3 px-2 lg:px-0 flex flex-col justify-between gap-4">
           <div className="space-y-5">
             <div>
               <span className="text-[10px] font-bold uppercase tracking-widest text-goldSoft">

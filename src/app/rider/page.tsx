@@ -228,13 +228,76 @@ export default function RiderPortalPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#090b10] text-white relative">
-      <div
-        className="fixed inset-0 bg-cover bg-center opacity-25 pointer-events-none"
-        style={{ backgroundImage: "url('/images/dashboard-bg.jpg')" }}
-      />
+    <div className="wp-admin-shell min-h-screen bg-[#f0f0f1] text-[#1d2327] font-sans">
+      <style jsx global>{`
+        .wp-admin-shell .glass-panel {
+          background: #ffffff !important;
+          border: 1px solid #c3c4c7 !important;
+          border-radius: 4px !important;
+          box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04) !important;
+          backdrop-filter: none !important;
+          color: #1d2327 !important;
+        }
+        .wp-admin-shell input:not([type="checkbox"]):not([type="radio"]),
+        .wp-admin-shell select,
+        .wp-admin-shell textarea {
+          background-color: #ffffff !important;
+          color: #1d2327 !important;
+          border: 1px solid #8c8f94 !important;
+          border-radius: 4px !important;
+        }
+        .wp-admin-shell .bg-gold {
+          background-color: #2271b1 !important;
+          color: #ffffff !important;
+          border-radius: 4px !important;
+        }
+        .wp-admin-shell .bg-gold:hover {
+          background-color: #135e96 !important;
+        }
+        .wp-admin-shell .text-white {
+          color: #1d2327 !important;
+        }
+        .wp-admin-shell .text-slate-300,
+        .wp-admin-shell .text-slate-400,
+        .wp-admin-shell .text-slate-200 {
+          color: #50575e !important;
+        }
+        .wp-admin-shell .text-goldSoft,
+        .wp-admin-shell .text-amber-300 {
+          color: #2271b1 !important;
+        }
+        .wp-admin-shell .bg-white\/\[0\.04\],
+        .wp-admin-shell .bg-white\/5,
+        .wp-admin-shell .bg-white\/10 {
+          background-color: #f6f7f7 !important;
+          border-color: #dcdcde !important;
+          color: #1d2327 !important;
+        }
+        .wp-admin-shell .text-red-300,
+        .wp-admin-shell .text-red-200 {
+          color: #b32d2e !important;
+        }
+        .wp-admin-shell .text-emerald-300 {
+          color: #007017 !important;
+        }
+      `}</style>
 
-      <div className="relative z-10 mx-auto max-w-2xl px-4 py-6 space-y-5">
+      {/* WordPress Top Admin Bar */}
+      <header className="sticky top-0 z-40 h-10 bg-[#1d2327] text-[#f0f0f1] border-b border-[#2c3338] px-4 flex items-center justify-between text-xs">
+        <div className="flex items-center gap-2 font-semibold text-white">
+          <Bike className="h-4 w-4 text-[#72aee6]" />
+          <span>Shinwari Rider Portal • {session.name}</span>
+        </div>
+        <button
+          onClick={handleLogout}
+          className="inline-flex items-center gap-1 px-2 py-1 rounded hover:bg-[#2c3338] text-[#f0f0f1] hover:text-[#ff8085] font-semibold"
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          Log Out
+        </button>
+      </header>
+
+      <div className="mx-auto max-w-2xl px-4 py-6 space-y-4">
         <header className="glass-panel rounded-3xl px-5 py-4 flex items-center justify-between">
           <div>
             <div className="text-xs text-goldSoft font-bold uppercase tracking-wider">

@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import { ChevronDown, ExternalLink, MapPin, ShieldCheck, Star } from "lucide-react";
 import { SiteSettings } from "@/lib/types";
-import Hotel3DShowcase from "@/components/Hotel3DShowcase";
 
 interface HotelSectionsProps {
   settings: SiteSettings;
@@ -53,30 +52,21 @@ export default function HotelSections({
       {/* Hotel Exterior & Ambiance Showcase */}
       <section className="relative z-10 py-14 px-4 sm:px-6 mx-auto max-w-7xl">
         <div className="glass-adaptive rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-center">
-          <div className="lg:col-span-6 relative overflow-hidden">
-            {exterior?.display_mode === "image" && exterior?.image_url ? (
-              <div className="h-72 sm:h-96 bg-zinc-900 relative overflow-hidden">
-                <img
-                  src={exterior.image_url}
-                  alt={exterior?.title || `${settings.hotel_name} Exterior`}
-                  loading="lazy"
-                  onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).src = "/images/shinwari-logo.png";
-                  }}
-                  className="h-full w-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                <div className="absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 px-3.5 py-1.5 text-xs font-bold text-white">
-                  <MapPin className="h-3.5 w-3.5 text-goldSoft" />
-                  <span>{exterior?.location_note || settings.sections.footer.address}</span>
-                </div>
-              </div>
-            ) : (
-              <Hotel3DShowcase
-                hotelName={settings.hotel_name}
-                locationNote={exterior?.location_note || settings.sections.footer.address}
-              />
-            )}
+          <div className="lg:col-span-6 h-72 sm:h-96 bg-zinc-900 relative overflow-hidden">
+            <img
+              src={exterior?.image_url || "/images/kitchen-pass.jpg"}
+              alt={exterior?.title || `${settings.hotel_name} Exterior`}
+              loading="lazy"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).src = "/images/shinwari-logo.png";
+              }}
+              className="h-full w-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+            <div className="absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-black/70 backdrop-blur-md border border-white/15 px-3.5 py-1.5 text-xs font-bold text-white">
+              <MapPin className="h-3.5 w-3.5 text-goldSoft" />
+              <span>{exterior?.location_note || settings.sections.footer.address}</span>
+            </div>
           </div>
 
           <div className="lg:col-span-6 p-7 sm:p-10 space-y-4">

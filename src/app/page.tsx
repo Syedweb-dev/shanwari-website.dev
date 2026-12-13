@@ -8,7 +8,6 @@ import {
   LayoutGrid,
   Plus,
   Search,
-  Sparkles,
   UtensilsCrossed,
   X,
   ArrowRight,
@@ -240,20 +239,33 @@ export default function HomePage() {
       );
   }, [settings.sections.live_deals, products]);
 
-  const explicitSpecials = products.filter((p) => p.is_special && !p.is_deal);
-  const specials =
-    explicitSpecials.length > 0
-      ? explicitSpecials
-      : products.filter((p) => !p.is_deal).slice(0, 6);
-  const filteredMenu = products.filter((p) => {
-    const matchesCategory =
-      activeCategory === "all" || p.category_id === activeCategory;
-    const matchesSearch =
-      !searchQuery.trim() ||
-      p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.description?.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
+  const specials = useMemo(
+    () => products.filter((p) => p.is_special && !p.is_deal && p.is_available !== false),
+    [products]
+  );
+  const dishCategories = useMemo(
+    () =>
+      categories.filter(
+        (c) =>
+          !c.slug.includes("deal") &&
+          products.some((p) => !p.is_deal && p.category_id === c.id && p.is_available !== false)
+      ),
+    [categories, products]
+  );
+  const filteredMenu = useMemo(
+    () =>
+      products.filter((p) => {
+        if (p.is_deal || p.is_available === false) return false;
+        const matchesCategory =
+          activeCategory === "all" || p.category_id === activeCategory;
+        const matchesSearch =
+          !searchQuery.trim() ||
+          p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          p.description?.toLowerCase().includes(searchQuery.toLowerCase());
+        return matchesCategory && matchesSearch;
+      }),
+    [products, activeCategory, searchQuery]
+  );
 
   const totalCartItems = cart.reduce((sum, i) => sum + i.quantity, 0);
   const cartRect = cartBtnRef.current?.getBoundingClientRect();
@@ -547,7 +559,7 @@ export default function HomePage() {
           </div>
         </div>
 
-        {categories.length > 0 && (
+        {dishCategories.length > 0 && (
           <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-6">
             <button
               onClick={() => setActiveCategory("all")}
@@ -561,7 +573,7 @@ export default function HomePage() {
             >
               All Dishes
             </button>
-            {categories.map((cat) => (
+            {dishCategories.map((cat) => (
               <button
                 key={cat.id}
                 onClick={() => setActiveCategory(cat.id)}
@@ -668,15 +680,17 @@ export default function HomePage() {
                 : "bg-white border-zinc-200 shadow-sm"
             }`}
           >
-            <img
-              src={settings.sections.owner?.image_url || "/images/shinwari-logo.png"}
-              alt={settings.sections.owner?.name || "Owner — Shinwari Hotel"}
-              loading="lazy"
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).src = "/images/shinwari-logo.png";
-              }}
-              className="h-24 w-24 rounded-2xl object-cover shrink-0 shadow-lg"
-            />
+            {settings.sections.owner?.image_url?.trim() && (
+              <img
+                src={settings.sections.owner.image_url}
+                alt={settings.sections.owner?.name || "Owner — Shinwari Hotel"}
+                loading="lazy"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).style.display = "none";
+                }}
+                className="h-24 w-24 rounded-2xl object-cover shrink-0 shadow-lg"
+              />
+            )}
             <div className="space-y-1.5">
               <div className="text-[11px] font-bold uppercase tracking-widest text-goldSoft">
                 {settings.sections.owner?.role || "Founder & Host"}
