@@ -2,102 +2,224 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Flame, ShieldCheck, Clock, MapPin } from "lucide-react";
-import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import { DEFAULT_SITE_SETTINGS } from "@/lib/utils";
-import { SiteSettings } from "@/lib/types";
+import { ArrowLeft, Compass, Eye, Flame, MapPin, ShieldCheck, UserCheck } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import Hotel3DShowcase from "@/components/Hotel3DShowcase";
+import CartCheckoutDrawer from "@/components/CartCheckoutDrawer";
+import CookieConsentBanner from "@/components/CookieConsentBanner";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { CartItem, SiteSettings, SlaSettings } from "@/lib/types";
+import { DEFAULT_SITE_SETTINGS, DEFAULT_SLA_SETTINGS } from "@/lib/utils";
 
 export default function AboutPage() {
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
+  const [sla, setSla] = useState<SlaSettings>(DEFAULT_SLA_SETTINGS);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartOpen, setCartOpen] = useState(false);
 
   useEffect(() => {
+    try {
+      const saved = localStorage.getItem("shinwari_cart");
+      if (saved) setCart(JSON.parse(saved));
+      const cached = localStorage.getItem("shinwari_home_cache_v1");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed.settings) setSettings(parsed.settings);
+        if (parsed.sla) setSla(parsed.sla);
+      }
+    } catch {
+      // ignore storage errors
+    }
+
     if (!isSupabaseConfigured) return;
-    supabase
-      .from("site_settings")
-      .select("*")
-      .eq("id", 1)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (data) setSettings(data as SiteSettings);
-      });
+    Promise.all([
+      supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
+      supabase.from("sla_settings").select("*").eq("id", 1).maybeSingle(),
+    ]).then(([sRes, slaRes]) => {
+      if (sRes.data) setSettings(sRes.data as SiteSettings);
+      if (slaRes.data) setSla(slaRes.data as SlaSettings);
+    });
   }, []);
 
+  const owner = settings.sections.owner;
+  const exterior = settings.sections.exterior;
+  const missionText =
+    settings.sections.mission?.trim() ||
+    "To serve authentic, 100% fresh Halal Peshawari Karahi and live charcoal BBQ cooked strictly to order with zero shortcuts — delivered piping hot to your dastarkhwan or served fresh in our family dining hall.";
+  const visionText =
+    settings.sections.vision?.trim() ||
+    "To be Rawalpindi's most trusted name for traditional Shinwari hospitality, transparent kitchen standards, and punctual 35-minute home delivery.";
+
   return (
-    <div className="min-h-screen bg-[#F8F9FB] text-zinc-900">
-      <Navbar settings={settings} cartCount={0} onOpenCart={() => {}} />
+    <div className="min-h-screen bg-[#07080b] text-white flex flex-col">
+      <Navbar
+        settings={settings}
+        cartCount={cart.reduce((s, i) => s + i.quantity, 0)}
+        onOpenCart={() => setCartOpen(true)}
+      />
 
-      <main className="pt-32 pb-20 px-4 sm:px-6 mx-auto max-w-5xl space-y-12">
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-goldSoft hover:text-zinc-950"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Menu
-        </Link>
+      <main className="flex-1 pt-28 pb-16 px-4 sm:px-6 mx-auto max-w-6xl w-full space-y-16">
+        {/* 1. Our Story ("The Shinwari Fire") */}
+        <section className="space-y-6">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-xs font-bold text-amber-300 hover:text-amber-200"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Home
+          </Link>
 
-        <div className="glass-light rounded-3xl overflow-hidden">
-          <div className="relative h-72 sm:h-96">
-            <img
-              src="/images/hero-karahi.jpg"
-              alt={settings.hotel_name}
-              className="h-full w-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-obsidian via-obsidian/40 to-transparent" />
-            <div className="absolute bottom-6 left-6 right-6">
-              <span className="text-xs font-semibold uppercase tracking-[0.2em] text-goldSoft">
-                Our Heritage
-              </span>
-              <h1 className="font-display text-3xl sm:text-5xl font-bold text-zinc-950 mt-2">
-                {settings.sections.about.title}
-              </h1>
+          <div className="glass-panel rounded-3xl p-7 sm:p-12 border border-white/10 space-y-5">
+            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-amber-400">
+              <Flame className="h-4 w-4" />
+              <span>Our Story &amp; Heritage</span>
             </div>
-          </div>
-
-          <div className="p-8 sm:p-12 space-y-6 text-zinc-700 leading-relaxed">
-            <p className="text-base sm:text-lg text-zinc-950">
+            <h1 className="font-display text-3xl sm:text-5xl font-bold leading-tight">
+              {settings.sections.about.title || "The Shinwari Fire"}
+            </h1>
+            <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-3xl">
               {settings.sections.about.body}
             </p>
-            <p className="text-sm sm:text-base">
-              At {settings.hotel_name} in {settings.location_label}, every order is prepared fresh over live charcoal embers — never pre-cooked or reheated. Whether you order Home Delivery, Takeaway, or Pre-Order Dine-In, our kitchen tracks every second so your meal arrives piping hot.
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4">
-              <div className="rounded-2xl bg-white/5 border border-white/10 p-5">
-                <Flame className="h-5 w-5 text-ember mb-2" />
-                <div className="font-semibold text-zinc-950 text-sm">
-                  Live Charcoal Prep
-                </div>
-                <div className="text-xs text-zinc-600 mt-1">
-                  Fresh cuts cooked to order with traditional rock salt & tomatoes.
-                </div>
-              </div>
-              <div className="rounded-2xl bg-white/5 border border-white/10 p-5">
-                <ShieldCheck className="h-5 w-5 text-emerald-400 mb-2" />
-                <div className="font-semibold text-zinc-950 text-sm">
-                  On-Time Guarantee
-                </div>
-                <div className="text-xs text-zinc-600 mt-1">
-                  Server-verified delivery timer & 5-digit OTP protection.
-                </div>
-              </div>
-              <div className="rounded-2xl bg-white/5 border border-white/10 p-5">
-                <MapPin className="h-5 w-5 text-goldSoft mb-2" />
-                <div className="font-semibold text-zinc-950 text-sm">
-                  {settings.sections.footer.address}
-                </div>
-                <div className="text-xs text-zinc-600 mt-1 flex items-center gap-1">
-                  <Clock className="h-3 w-3" /> {settings.opening_time} –{" "}
-                  {settings.closing_time}
-                </div>
-              </div>
+            <div className="flex flex-wrap gap-3 pt-2">
+              <Link
+                href="/menu"
+                className="rounded-full bg-gold hover:bg-amber-300 px-6 py-3 text-xs font-extrabold text-zinc-950 transition"
+              >
+                Explore Full Menu
+              </Link>
+              <a
+                href="#mission-vision"
+                className="rounded-full bg-white/10 hover:bg-white/20 border border-white/15 px-6 py-3 text-xs font-bold text-white transition"
+              >
+                Read Mission &amp; Vision
+              </a>
             </div>
           </div>
-        </div>
+        </section>
+
+        {/* 2. Owner & Founder Section */}
+        <section className="glass-panel rounded-3xl p-7 sm:p-10 border border-white/10 grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+          <div className="md:col-span-4 flex justify-center">
+            {owner?.image_url ? (
+              <img
+                src={owner.image_url}
+                alt={owner.name || "Founder"}
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).src = "/images/shinwari-logo.png";
+                }}
+                className="h-56 w-56 rounded-3xl object-cover border border-amber-400/30 shadow-2xl"
+              />
+            ) : (
+              <div className="h-56 w-56 rounded-3xl bg-amber-500/10 border border-amber-400/25 flex flex-col items-center justify-center gap-2 text-amber-300">
+                <UserCheck className="h-12 w-12" />
+                <span className="text-xs font-bold uppercase tracking-wider">Founder &amp; Host</span>
+              </div>
+            )}
+          </div>
+          <div className="md:col-span-8 space-y-3">
+            <div className="text-xs font-bold uppercase tracking-widest text-amber-400">
+              {owner?.role || "Founder & Head Host"}
+            </div>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold">
+              {owner?.name || `${settings.hotel_name} Management`}
+            </h2>
+            <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+              {owner?.bio ||
+                "Every single karahi leaves our kitchen after passing personal quality checks — fresh meat, pure tomatoes, and live charcoal smoke."}
+            </p>
+            <div className="pt-2 inline-flex items-center gap-2 text-xs font-bold text-emerald-400">
+              <ShieldCheck className="h-4 w-4" />
+              <span>100% Fresh Halal • Zero Artificial Flavors</span>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. Mission & Vision Section */}
+        <section id="mission-vision" className="scroll-mt-28 space-y-6">
+          <div>
+            <div className="text-xs font-bold uppercase tracking-widest text-amber-400">
+              What Drives Our Kitchen
+            </div>
+            <h2 className="mt-1 font-display text-3xl sm:text-4xl font-bold">
+              Our Mission &amp; Vision
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="glass-panel rounded-3xl p-7 border border-white/10 space-y-3">
+              <div className="h-10 w-10 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-400">
+                <Compass className="h-5 w-5" />
+              </div>
+              <h3 className="font-display text-2xl font-bold">Our Mission</h3>
+              <p className="text-sm text-slate-300 leading-relaxed">{missionText}</p>
+            </div>
+
+            <div className="glass-panel rounded-3xl p-7 border border-white/10 space-y-3">
+              <div className="h-10 w-10 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
+                <Eye className="h-5 w-5" />
+              </div>
+              <h3 className="font-display text-2xl font-bold">Our Vision</h3>
+              <p className="text-sm text-slate-300 leading-relaxed">{visionText}</p>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. Visit Shinwari Hotel (3D Interactive Model + Location) */}
+        <section className="glass-panel rounded-3xl overflow-hidden border border-white/10 grid grid-cols-1 lg:grid-cols-12 items-center">
+          <div className="lg:col-span-6">
+            <Hotel3DShowcase
+              hotelName={settings.hotel_name}
+              locationNote={exterior?.location_note || settings.sections.footer.address}
+            />
+          </div>
+          <div className="lg:col-span-6 p-7 sm:p-10 space-y-4">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold">
+              {exterior?.title || `Visit ${settings.hotel_name}`}
+            </h2>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              {exterior?.description ||
+                "Step into our family dining hall or pick up your fresh takeaway order right from our open charcoal kitchen."}
+            </p>
+            {settings.sections.footer.map_link && (
+              <a
+                href={settings.sections.footer.map_link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-5 py-2.5 text-xs font-extrabold text-zinc-950"
+              >
+                <MapPin className="h-3.5 w-3.5" />
+                Get Directions on Google Maps
+              </a>
+            )}
+          </div>
+        </section>
       </main>
 
       <Footer settings={settings} />
+      <CookieConsentBanner />
+
+      <CartCheckoutDrawer
+        isOpen={cartOpen}
+        onClose={() => setCartOpen(false)}
+        cart={cart}
+        onUpdateQty={(cartId, qty) => {
+          const next = qty <= 0 ? cart.filter((c) => c.cartId !== cartId) : cart.map((c) => (c.cartId === cartId ? { ...c, quantity: qty } : c));
+          setCart(next);
+          localStorage.setItem("shinwari_cart", JSON.stringify(next));
+        }}
+        onRemoveItem={(cartId) => {
+          const next = cart.filter((c) => c.cartId !== cartId);
+          setCart(next);
+          localStorage.setItem("shinwari_cart", JSON.stringify(next));
+        }}
+        onClearCart={() => {
+          setCart([]);
+          localStorage.setItem("shinwari_cart", "[]");
+        }}
+        settings={settings}
+        sla={sla}
+      />
     </div>
   );
 }

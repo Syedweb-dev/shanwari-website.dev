@@ -15,11 +15,20 @@ export interface OwnerProfile {
 }
 
 export interface ExteriorSection {
+  display_mode?: "3d" | "image";
   title?: string;
   subtitle?: string;
   description?: string;
   location_note?: string;
   image_url?: string;
+}
+
+export interface ReceptionistStaff {
+  id: string;
+  name: string;
+  phone?: string;
+  passcode: string;
+  is_active: boolean;
 }
 
 export interface TopVideoReel {
@@ -114,6 +123,10 @@ export interface SiteSections {
   top_videos?: TopVideosSectionConfig;
   reviews?: ReviewsSectionConfig;
   faqs?: FaqItem[];
+  mission?: string;
+  vision?: string;
+  delivery_fee_enabled?: boolean;
+  receptionists?: ReceptionistStaff[];
 }
 
 export interface SiteSettings {

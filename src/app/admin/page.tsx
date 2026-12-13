@@ -24,7 +24,6 @@ import {
   Tag,
   CupSoda,
   Search,
-  Sparkles,
   Minus,
   KeyRound,
   Image as ImageIcon,
@@ -177,6 +176,8 @@ export default function AdminDashboardPage() {
   const [newFaqQ, setNewFaqQ] = useState("");
   const [newFaqA, setNewFaqA] = useState("");
   const [editingPinId, setEditingPinId] = useState<string | null>(null);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [recForm, setRecForm] = useState({ name: "", phone: "", passcode: "" });
   const [editingPinVal, setEditingPinVal] = useState("");
 
   // Riders & Reports State
@@ -381,16 +382,20 @@ export default function AdminDashboardPage() {
 
   const handleAddProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    const { error } = await supabase.from("products").insert({
+    const payload = {
       ...prodForm,
       category_id: prodForm.category_id || null,
       variations: enableVariations ? variationsList : [],
       addons: enableAddons ? addonsList : [],
-      is_available: true,
-    });
+    };
+    const { error } = editingProductId
+      ? await supabase.from("products").update(payload).eq("id", editingProductId)
+      : await supabase.from("products").insert({ ...payload, is_available: true });
+
     if (error) showToast(error.message);
     else {
-      showToast("Dish added!");
+      showToast(editingProductId ? "Dish updated!" : "Dish added!");
+      setEditingProductId(null);
       setProdForm({
         name: "",
         description: "",
@@ -401,6 +406,8 @@ export default function AdminDashboardPage() {
         is_deal: false,
         deal_badge: "COMBO DEAL",
       });
+      setEnableVariations(false);
+      setEnableAddons(false);
       loadAll();
     }
   };
@@ -760,7 +767,7 @@ export default function AdminDashboardPage() {
     {
       id: "live_deals",
       label: "Today's Live Deals",
-      icon: Sparkles,
+      icon: Flame,
       badge: activeLiveDeals.length,
     },
     { id: "media", label: "Hero, Story & Owner", icon: Video },
@@ -1097,7 +1104,34 @@ export default function AdminDashboardPage() {
                     onSubmit={handleAddProduct}
                     className="glass-panel rounded-3xl p-5 space-y-3.5"
                   >
-                    <h2 className="font-display text-base font-bold">Add New Dish</h2>
+                    <div className="flex items-center justify-between">
+                      <h2 className="font-display text-base font-bold">
+                        {editingProductId ? "Edit Dish" : "Add New Dish"}
+                      </h2>
+                      {editingProductId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingProductId(null);
+                            setProdForm({
+                              name: "",
+                              description: "",
+                              category_id: "",
+                              base_price: 1200,
+                              image_url: "",
+                              is_special: false,
+                              is_deal: false,
+                              deal_badge: "COMBO DEAL",
+                            });
+                            setEnableVariations(false);
+                            setEnableAddons(false);
+                          }}
+                          className="text-xs font-bold text-slate-300 hover:text-white"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
                     <input
                       required
                       value={prodForm.name}
@@ -1283,7 +1317,7 @@ export default function AdminDashboardPage() {
                       type="submit"
                       className="w-full rounded-xl bg-gold hover:bg-amber-300 py-2.5 text-xs font-extrabold text-zinc-950"
                     >
-                      Save Dish to Menu
+                      {editingProductId ? "Update Dish" : "Save Dish to Menu"}
                     </button>
                   </form>
 
@@ -1334,6 +1368,31 @@ export default function AdminDashboardPage() {
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingProductId(p.id);
+                                setProdForm({
+                                  name: p.name,
+                                  description: p.description || "",
+                                  category_id: p.category_id || "",
+                                  base_price: p.base_price,
+                                  image_url: p.image_url || "",
+                                  is_special: p.is_special,
+                                  is_deal: p.is_deal,
+                                  deal_badge: p.deal_badge || "COMBO DEAL",
+                                });
+                                const hasVars = p.variations && p.variations.length > 0;
+                                setEnableVariations(Boolean(hasVars));
+                                if (hasVars) setVariationsList(p.variations);
+                                const hasAddons = p.addons && p.addons.length > 0;
+                                setEnableAddons(Boolean(hasAddons));
+                                if (hasAddons) setAddonsList(p.addons);
+                              }}
+                              className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-white/10 hover:bg-white/20 text-amber-200"
+                            >
+                              Edit
+                            </button>
                             <button
                               type="button"
                               onClick={async () => {
@@ -2617,9 +2676,30 @@ export default function AdminDashboardPage() {
 
               {/* Hotel Exterior & Location Note */}
               <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
-                <div className="text-xs font-bold text-goldSoft uppercase tracking-wider flex items-center gap-1.5">
-                  <MapPin className="h-3.5 w-3.5" />
-                  Hotel Exterior &amp; Location Showcase
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-bold text-goldSoft uppercase tracking-wider flex items-center gap-1.5">
+                    <MapPin className="h-3.5 w-3.5" />
+                    Hotel Exterior &amp; Location Showcase
+                  </div>
+                  <select
+                    value={settings.sections.exterior?.display_mode || "3d"}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        sections: {
+                          ...settings.sections,
+                          exterior: {
+                            ...(settings.sections.exterior || {}),
+                            display_mode: e.target.value as "3d" | "image",
+                          },
+                        },
+                      })
+                    }
+                    className="rounded-lg bg-zinc-900 border border-white/15 px-3 py-1.5 text-xs font-bold"
+                  >
+                    <option value="3d">Interactive 3D Hotel Model</option>
+                    <option value="image">Uploaded Exterior Photo</option>
+                  </select>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input
@@ -2977,7 +3057,7 @@ export default function AdminDashboardPage() {
               <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="text-xs font-bold text-goldSoft uppercase tracking-wider flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <CheckCircle2 className="h-3.5 w-3.5" />
                     Trusted By &amp; Google Reviews
                   </div>
                   <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
@@ -3202,6 +3282,37 @@ export default function AdminDashboardPage() {
                 )}
               </div>
 
+              {/* Mission & Vision */}
+              <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
+                <div className="text-xs font-bold text-goldSoft uppercase tracking-wider">
+                  Mission &amp; Vision (/about#mission-vision)
+                </div>
+                <textarea
+                  rows={2}
+                  value={settings.sections.mission || ""}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      sections: { ...settings.sections, mission: e.target.value },
+                    })
+                  }
+                  placeholder="Our Mission..."
+                  className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
+                />
+                <textarea
+                  rows={2}
+                  value={settings.sections.vision || ""}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      sections: { ...settings.sections, vision: e.target.value },
+                    })
+                  }
+                  placeholder="Our Vision..."
+                  className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
+                />
+              </div>
+
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 <input
                   value={navCfg.menu_label || "Menu"}
@@ -3289,6 +3400,29 @@ export default function AdminDashboardPage() {
                 placeholder="Banner message when SLA is OFF"
                 className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
               />
+
+              <label className="flex items-center justify-between rounded-2xl bg-white/[0.04] border border-white/10 p-4 cursor-pointer">
+                <div>
+                  <div className="text-sm font-bold">Charge Delivery Fee</div>
+                  <div className="text-xs text-slate-400">
+                    Default OFF (Free Delivery). On karne par niche wala Base Fee apply hoga.
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.sections.delivery_fee_enabled === true}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      sections: {
+                        ...settings.sections,
+                        delivery_fee_enabled: e.target.checked,
+                      },
+                    })
+                  }
+                  className="h-5 w-5"
+                />
+              </label>
 
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div>
@@ -3474,6 +3608,129 @@ export default function AdminDashboardPage() {
                     />
                   </div>
                 </div>
+              </div>
+
+              {/* Multiple Receptionists Manager */}
+              <div className="glass-panel rounded-3xl p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-lg font-bold">
+                      Receptionist Staff ({(settings.sections.receptionists || []).length})
+                    </h2>
+                    <p className="text-xs text-slate-400">
+                      Multiple receptionists add karein — har ek ka apna passcode aur active status hoga.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                  <input
+                    value={recForm.name}
+                    onChange={(e) => setRecForm({ ...recForm, name: e.target.value })}
+                    placeholder="Receptionist Name"
+                    className="rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                  />
+                  <input
+                    value={recForm.phone}
+                    onChange={(e) => setRecForm({ ...recForm, phone: e.target.value })}
+                    placeholder="Phone (Optional)"
+                    className="rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                  />
+                  <input
+                    value={recForm.passcode}
+                    onChange={(e) => setRecForm({ ...recForm, passcode: e.target.value })}
+                    placeholder="Staff Passcode"
+                    className="rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!recForm.name.trim() || !recForm.passcode.trim()) {
+                        showToast("Name aur Passcode dono zaroori hain!");
+                        return;
+                      }
+                      const existing = settings.sections.receptionists || [];
+                      const nextList = [
+                        ...existing,
+                        {
+                          id: `rec-${Date.now()}`,
+                          name: recForm.name.trim(),
+                          phone: recForm.phone.trim(),
+                          passcode: recForm.passcode.trim(),
+                          is_active: true,
+                        },
+                      ];
+                      const updated: SiteSettings = {
+                        ...settings,
+                        sections: { ...settings.sections, receptionists: nextList },
+                      };
+                      setSettings(updated);
+                      setRecForm({ name: "", phone: "", passcode: "" });
+                      await saveCmsSettings(updated);
+                    }}
+                    className="rounded-xl bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-extrabold text-zinc-950"
+                  >
+                    + Add Receptionist
+                  </button>
+                </div>
+
+                {(settings.sections.receptionists || []).length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {(settings.sections.receptionists || []).map((rec) => (
+                      <div
+                        key={rec.id}
+                        className="rounded-2xl bg-white/[0.04] border border-white/10 p-3 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-bold text-white truncate">{rec.name}</div>
+                          <div className="text-[11px] text-slate-400">
+                            {rec.phone ? `${rec.phone} • ` : ""}Passcode: {rec.passcode}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const nextList = (settings.sections.receptionists || []).map((x) =>
+                                x.id === rec.id ? { ...x, is_active: !x.is_active } : x
+                              );
+                              const updated: SiteSettings = {
+                                ...settings,
+                                sections: { ...settings.sections, receptionists: nextList },
+                              };
+                              setSettings(updated);
+                              await saveCmsSettings(updated);
+                            }}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold ${
+                              rec.is_active
+                                ? "bg-emerald-500/20 text-emerald-300"
+                                : "bg-red-500/20 text-red-300"
+                            }`}
+                          >
+                            {rec.is_active ? "Active" : "Off"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const nextList = (settings.sections.receptionists || []).filter(
+                                (x) => x.id !== rec.id
+                              );
+                              const updated: SiteSettings = {
+                                ...settings,
+                                sections: { ...settings.sections, receptionists: nextList },
+                              };
+                              setSettings(updated);
+                              await saveCmsSettings(updated);
+                            }}
+                            className="p-1.5 rounded-lg bg-red-500/15 text-red-300"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6 items-start">

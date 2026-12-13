@@ -65,8 +65,9 @@ export default function CartCheckoutDrawer({
     return sum + (item.unitBasePrice + addonsSum) * item.quantity;
   }, 0);
 
+  const deliveryFeeEnabled = settings.sections?.delivery_fee_enabled === true;
   const deliveryFee =
-    orderType === "delivery" && subtotal < settings.free_delivery_above
+    deliveryFeeEnabled && orderType === "delivery" && subtotal < settings.free_delivery_above
       ? settings.delivery_base_fee
       : 0;
 

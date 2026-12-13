@@ -154,6 +154,12 @@ export default function Navbar({
             >
               {aboutLabel}
             </Link>
+            <Link
+              href="/about#mission-vision"
+              className="rounded-full px-3.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/15 hover:text-amber-100 transition-colors"
+            >
+              Mission &amp; Vision
+            </Link>
             <button
               type="button"
               onClick={() => setTrackOpen(true)}

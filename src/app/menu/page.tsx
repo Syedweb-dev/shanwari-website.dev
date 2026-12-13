@@ -345,7 +345,7 @@ export default function FullMenuPage() {
                 onClick={() => (item.is_deal ? setSelectedDeal(item) : setSelectedProduct(item))}
                 className="glass-adaptive rounded-3xl overflow-hidden group cursor-pointer flex flex-col hover:shadow-2xl transition-shadow"
               >
-                <div className="relative h-48 bg-zinc-900 overflow-hidden">
+                <div className="relative aspect-square bg-zinc-900 overflow-hidden">
                   {item.image_url ? (
                     <img
                       src={item.image_url}
@@ -372,15 +372,7 @@ export default function FullMenuPage() {
                     >
                       {item.name}
                     </h3>
-                    {item.description && (
-                      <p
-                        className={`mt-1.5 text-xs sm:text-sm line-clamp-2 ${
-                          isDark ? "text-slate-300" : "text-zinc-600"
-                        }`}
-                      >
-                        {item.description}
-                      </p>
-                    )}
+
                   </div>
                   <div
                     className={`mt-5 pt-3 border-t flex items-center justify-between ${

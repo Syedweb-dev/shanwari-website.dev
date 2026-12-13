@@ -55,6 +55,7 @@ export default function ReceptionLiveDeskPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
+  const [staffPin, setStaffPin] = useState("");
 
   const [section, setSection] = useState<ReceptionSection>("dispatch");
   const [orders, setOrders] = useState<OrderRecord[]>([]);
@@ -155,6 +156,32 @@ export default function ReceptionLiveDeskPage() {
     }
     sessionStorage.setItem("shinwari_reception_unlocked", "true");
     setUserEmail(data.user?.email || email);
+    loadAll();
+  };
+
+  const handlePinUnlock = async () => {
+    setAuthError("");
+    const pin = staffPin.trim();
+    if (!pin) return;
+    const { data: sData } = await supabase
+      .from("site_settings")
+      .select("sections")
+      .eq("id", 1)
+      .maybeSingle();
+    const sections = (sData?.sections || {}) as {
+      reception_passcode?: string;
+      receptionists?: Array<{ name: string; passcode: string; is_active: boolean }>;
+    };
+    const matchedStaff = (sections.receptionists || []).find(
+      (r) => r.is_active && r.passcode === pin
+    );
+    const isMaster = sections.reception_passcode && sections.reception_passcode === pin;
+    if (!matchedStaff && !isMaster) {
+      setAuthError("Invalid or inactive Receptionist Passcode.");
+      return;
+    }
+    sessionStorage.setItem("shinwari_reception_unlocked", "true");
+    setUserEmail(matchedStaff ? `${matchedStaff.name} (Reception)` : "Reception Desk");
     loadAll();
   };
 
@@ -314,6 +341,28 @@ export default function ReceptionLiveDeskPage() {
           >
             Open Reception Desk
           </button>
+
+          <div className="pt-3 border-t border-white/10 space-y-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Or Staff Passcode Unlock
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="password"
+                value={staffPin}
+                onChange={(e) => setStaffPin(e.target.value)}
+                placeholder="Enter Staff Passcode"
+                className="flex-1 rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs text-white placeholder-zinc-400"
+              />
+              <button
+                type="button"
+                onClick={handlePinUnlock}
+                className="rounded-xl bg-white/15 hover:bg-white/25 px-4 py-2.5 text-xs font-bold text-white"
+              >
+                Unlock
+              </button>
+            </div>
+          </div>
         </form>
       </div>
     );

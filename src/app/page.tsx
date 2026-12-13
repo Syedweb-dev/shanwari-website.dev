@@ -240,7 +240,11 @@ export default function HomePage() {
       );
   }, [settings.sections.live_deals, products]);
 
-  const specials = products.filter((p) => p.is_special && !p.is_deal);
+  const explicitSpecials = products.filter((p) => p.is_special && !p.is_deal);
+  const specials =
+    explicitSpecials.length > 0
+      ? explicitSpecials
+      : products.filter((p) => !p.is_deal).slice(0, 6);
   const filteredMenu = products.filter((p) => {
     const matchesCategory =
       activeCategory === "all" || p.category_id === activeCategory;
@@ -269,11 +273,7 @@ export default function HomePage() {
           isMarquee ? "w-[285px] sm:w-[310px] shrink-0" : "w-full"
         }`}
       >
-        <div
-          className={`relative bg-zinc-900 overflow-hidden ${
-            item.is_deal ? "aspect-square" : "h-48"
-          }`}
-        >
+        <div className="relative aspect-square bg-zinc-900 overflow-hidden">
           {item.image_url ? (
             <img
               src={item.image_url}
@@ -306,15 +306,7 @@ export default function HomePage() {
             >
               {item.name}
             </h3>
-            {!item.is_deal && item.description && (
-              <p
-                className={`mt-1.5 text-xs sm:text-sm line-clamp-2 ${
-                  isDark ? "text-slate-300" : "text-zinc-600"
-                }`}
-              >
-                {item.description}
-              </p>
-            )}
+
           </div>
 
           <div
@@ -338,47 +330,33 @@ export default function HomePage() {
                 {formatRs(item.base_price)}
               </span>
             </div>
-            {item.is_deal ? (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSelectedDeal(item);
-                  }}
-                  className={`rounded-full px-3 py-2 text-[11px] font-bold transition ${
-                    isDark
-                      ? "bg-white/10 hover:bg-white/20 text-white"
-                      : "bg-zinc-100 hover:bg-zinc-200 text-zinc-900"
-                  }`}
-                >
-                  View Details
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSelectedDeal(item);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full bg-gold hover:bg-amber-300 px-3.5 py-2 text-[11px] font-extrabold text-zinc-950 transition-all active:scale-95 shadow-md"
-                >
-                  <Plus className="h-3 w-3" />
-                  Order
-                </button>
-              </div>
-            ) : (
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setSelectedProduct(item);
+                  openItem();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-bold text-zinc-950 transition-all active:scale-95 shadow-md"
+                className={`rounded-full px-3 py-2 text-[11px] font-bold transition ${
+                  isDark
+                    ? "bg-white/10 hover:bg-white/20 text-white"
+                    : "bg-zinc-100 hover:bg-zinc-200 text-zinc-900"
+                }`}
               >
-                <Plus className="h-3.5 w-3.5" />
+                View Details
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openItem();
+                }}
+                className="inline-flex items-center gap-1 rounded-full bg-gold hover:bg-amber-300 px-3.5 py-2 text-[11px] font-extrabold text-zinc-950 transition-all active:scale-95 shadow-md"
+              >
+                <Plus className="h-3 w-3" />
                 Order
               </button>
-            )}
+            </div>
           </div>
         </div>
       </motion.div>
@@ -661,13 +639,23 @@ export default function HomePage() {
                 <div className="text-[11px] opacity-80">On-Time Guarantee</div>
               </div>
             </div>
-            <div className="pt-2">
+            <div className="pt-2 flex flex-wrap gap-3">
               <Link
-                href={settings.sections.about.cta_url || "/about"}
+                href="/about"
                 className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-6 py-3 text-xs font-extrabold text-zinc-950 shadow-lg"
               >
-                {settings.sections.about.cta_label || "Read Full Story"}
+                {settings.sections.about.cta_label || "Read Our Story & About"}
                 <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/about#mission-vision"
+                className={`inline-flex items-center gap-2 rounded-full px-5 py-3 text-xs font-bold transition ${
+                  isDark
+                    ? "bg-white/10 hover:bg-white/20 text-white"
+                    : "bg-zinc-100 hover:bg-zinc-200 text-zinc-900"
+                }`}
+              >
+                Mission &amp; Vision
               </Link>
             </div>
           </div>
