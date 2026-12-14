@@ -14,8 +14,9 @@ import {
   KeyRound,
   QrCode,
 } from "lucide-react";
-import { CartItem, OrderRecord, SiteSettings, SlaSettings } from "@/lib/types";
+import { CartItem, OrderRecord, SiteSettings, SlaSettings, Product } from "@/lib/types";
 import { formatRs } from "@/lib/utils";
+import ColdDrinkPicker from "@/components/ColdDrinkPicker";
 import { supabase } from "@/lib/supabase";
 import {
   getDeterministicOtp,
