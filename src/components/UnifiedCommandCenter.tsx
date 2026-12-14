@@ -38,10 +38,13 @@ import {
   Store,
   Volume2,
   VolumeX,
+  AlertCircle,
+  MessageCircle,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import {
   Category,
+  ComplaintRecord,
   LiveDealSchedule,
   OrderRecord,
   Product,
@@ -69,7 +72,8 @@ type SidebarTab =
   | "dashboard"
   | "media"
   | "footer"
-  | "riders";
+  | "riders"
+  | "complaints";
 
 function playOrderChime() {
   try {
@@ -163,9 +167,25 @@ export default function UnifiedCommandCenter({
   const [posName, setPosName] = useState("Walk-In Customer");
   const [posPhone, setPosPhone] = useState("03000000000");
   const [posProductId, setPosProductId] = useState("");
+  const [posVariationLabel, setPosVariationLabel] = useState("Standard");
   const [posQty, setPosQty] = useState(1);
+  const [posSearch, setPosSearch] = useState("");
+  const [posNotes, setPosNotes] = useState("");
+  const [posDiscount, setPosDiscount] = useState(0);
+  const [posSubmitting, setPosSubmitting] = useState(false);
+  const [posCart, setPosCart] = useState<
+    Array<{
+      key: string;
+      product: Product;
+      variationLabel: string;
+      unitPrice: number;
+      quantity: number;
+    }>
+  >([]);
   const [posPaid, setPosPaid] = useState(true);
   const [posToast, setPosToast] = useState("");
+  const [complaints, setComplaints] = useState<ComplaintRecord[]>([]);
+  const [complaintsTableMissing, setComplaintsTableMissing] = useState(false);
   const [menuSubTab, setMenuSubTab] = useState<MenuSubTab>("dishes");
   const [dealsSubTab, setDealsSubTab] = useState<DealsSubTab>("builder");
 
@@ -298,6 +318,35 @@ export default function UnifiedCommandCenter({
     if (pRes.data) setProducts(pRes.data as Product[]);
     if (rRes.data) setRiders(rRes.data as Rider[]);
     if (oRes.data) setOrders(oRes.data as OrderRecord[]);
+
+    try {
+      const compRes = await supabase
+        .from("complaints")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(200);
+      if (compRes.error) {
+        if (
+          compRes.error.code === "42P01" ||
+          compRes.error.message.toLowerCase().includes("does not exist")
+        ) {
+          setComplaintsTableMissing(true);
+        }
+        try {
+          const localComps = JSON.parse(
+            localStorage.getItem("shinwari_local_complaints") || "[]"
+          );
+          if (Array.isArray(localComps)) setComplaints(localComps as ComplaintRecord[]);
+        } catch {
+          // ignore
+        }
+      } else {
+        setComplaintsTableMissing(false);
+        setComplaints((compRes.data || []) as ComplaintRecord[]);
+      }
+    } catch {
+      setComplaintsTableMissing(true);
+    }
   }, []);
 
   useEffect(() => {
@@ -358,6 +407,17 @@ export default function UnifiedCommandCenter({
       if (firstAvail) setPosProductId(firstAvail.id);
     }
   }, [products, posProductId]);
+
+  useEffect(() => {
+    const prod = products.find((p) => p.id === posProductId);
+    if (prod) {
+      if (prod.variations && prod.variations.length > 0) {
+        setPosVariationLabel(prod.variations[0].label);
+      } else {
+        setPosVariationLabel("Standard");
+      }
+    }
+  }, [posProductId, products]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -477,45 +537,110 @@ export default function UnifiedCommandCenter({
     else setActiveOrderTab("delivered");
   };
 
+  const addPosItem = (prod: Product, varLabel?: string, qtyToAdd = 1) => {
+    const chosenVar =
+      varLabel ||
+      (prod.variations && prod.variations.length > 0 ? prod.variations[0].label : "Standard");
+    const matchedVar = prod.variations?.find((v) => v.label === chosenVar);
+    const unitPrice = matchedVar ? matchedVar.price : prod.base_price;
+    const key = `${prod.id}::${chosenVar}`;
+    setPosCart((prev) => {
+      const existing = prev.find((item) => item.key === key);
+      if (existing) {
+        return prev.map((item) =>
+          item.key === key ? { ...item, quantity: item.quantity + qtyToAdd } : item
+        );
+      }
+      return [
+        ...prev,
+        {
+          key,
+          product: prod,
+          variationLabel: chosenVar,
+          unitPrice,
+          quantity: qtyToAdd,
+        },
+      ];
+    });
+  };
+
+  const updatePosCartQty = (key: string, delta: number) => {
+    setPosCart((prev) =>
+      prev
+        .map((item) =>
+          item.key === key ? { ...item, quantity: item.quantity + delta } : item
+        )
+        .filter((item) => item.quantity > 0)
+    );
+  };
+
+  const posSubtotal = useMemo(
+    () => posCart.reduce((acc, item) => acc + item.unitPrice * item.quantity, 0),
+    [posCart]
+  );
+  const posTaxAmount = useMemo(
+    () => Math.round((posSubtotal * (settings.gst_percent || 0)) / 100),
+    [posSubtotal, settings.gst_percent]
+  );
+  const posGrandTotal = Math.max(0, posSubtotal + posTaxAmount - (posDiscount || 0));
+
   const handleWalkInPos = async (e: React.FormEvent) => {
     e.preventDefault();
-    const prod = products.find((p) => p.id === posProductId);
-    if (!prod) return;
+    if (posCart.length === 0) {
+      setPosToast("Pehle kam az kam ek dish ya cold drink bill mein add karein.");
+      setTimeout(() => setPosToast(""), 3000);
+      return;
+    }
+    setPosSubmitting(true);
     const { data, error } = await supabase.rpc("create_order", {
       p_idempotency_key: `walkin-${Date.now()}`,
       p_order_type: "walk_in",
-      p_customer_name: posName,
-      p_customer_phone: posPhone,
+      p_customer_name: posName.trim() || "Walk-In Customer",
+      p_customer_phone: posPhone.trim() || "03000000000",
       p_delivery_address: "Walk-In Counter",
       p_delivery_lat: null,
       p_delivery_lng: null,
-      p_cooking_notes: "",
-      p_items: [
-        {
-          product_id: prod.id,
-          variation_label: "Standard",
-          addons: [],
-          quantity: posQty,
-        },
-      ],
+      p_cooking_notes: posNotes.trim(),
+      p_items: posCart.map((item) => ({
+        product_id: item.product.id,
+        variation_label: item.variationLabel,
+        addons: [],
+        quantity: item.quantity,
+      })),
     });
     if (error) {
       setPosToast(`Error: ${error.message}`);
+      setPosSubmitting(false);
       return;
     }
     const createdId = data?.order_id || data?.id;
-    if (posPaid && createdId) {
-      await supabase
-        .from("orders")
-        .update({ status: "delivered", delivered_at: new Date().toISOString() })
-        .eq("id", createdId);
-      await supabase
-        .from("invoices")
-        .update({ billing_status: "paid" })
-        .eq("order_id", createdId);
+    if (createdId) {
+      if (posDiscount > 0) {
+        await supabase
+          .from("invoices")
+          .update({
+            discount_amount: posDiscount,
+            grand_total: posGrandTotal,
+          })
+          .eq("order_id", createdId);
+      }
+      if (posPaid) {
+        await supabase
+          .from("orders")
+          .update({ status: "delivered", delivered_at: new Date().toISOString() })
+          .eq("id", createdId);
+        await supabase
+          .from("invoices")
+          .update({ billing_status: "paid" })
+          .eq("order_id", createdId);
+      }
     }
-    setPosToast(`Walk-In Order #${data?.order_number || ""} created!`);
-    setTimeout(() => setPosToast(""), 3500);
+    setPosCart([]);
+    setPosNotes("");
+    setPosDiscount(0);
+    setPosSubmitting(false);
+    setPosToast(`Walk-In Order #${data?.order_number || ""} (${formatRs(posGrandTotal)}) ban gaya!`);
+    setTimeout(() => setPosToast(""), 4000);
     loadAll();
   };
 
@@ -1118,6 +1243,12 @@ export default function UnifiedCommandCenter({
     badge?: string | number;
   }> = [
     { id: "dashboard", label: "Dashboard & Reports", icon: LayoutDashboard },
+    {
+      id: "complaints",
+      label: "Complaints & Feedback",
+      icon: AlertCircle,
+      badge: complaints.filter((c) => c.status !== "resolved").length || undefined,
+    },
     { id: "media", label: "Hero, Story & Owner", icon: Video },
     { id: "footer", label: "Location & Footer", icon: MapPin },
     { id: "riders", label: "Staff, Passwords & Riders", icon: KeyRound, badge: riders.length },
@@ -1722,71 +1853,273 @@ export default function UnifiedCommandCenter({
             </div>
           )}
 
-          {/* 0B. WALK-IN COUNTER POS */}
-          {tab === "walkin_pos" && (
-            <form
-              onSubmit={handleWalkInPos}
-              className="glass-panel rounded-3xl p-6 max-w-lg space-y-4"
-            >
-              <div>
-                <h2 className="font-display text-xl font-extrabold">Walk-In Counter POS</h2>
-                <p className="text-xs text-slate-400">
-                  Counter par walk-in customer ka instant bill banayein.
-                </p>
-              </div>
-              {posToast && (
-                <div className="rounded-xl bg-emerald-500/20 border border-emerald-400/40 p-3 text-xs font-bold text-emerald-300">
-                  {posToast}
+          {/* 0B. WALK-IN COUNTER POS (MULTI-ITEM BILL CALCULATOR) */}
+          {tab === "walkin_pos" && (() => {
+            const selectedPosProd = products.find((p) => p.id === posProductId);
+            const availPosProducts = products.filter((p) => p.is_available);
+            const quickPosList = availPosProducts.filter(
+              (p) =>
+                !posSearch.trim() ||
+                p.name.toLowerCase().includes(posSearch.toLowerCase())
+            );
+            return (
+              <div className="space-y-4">
+                <div className="glass-panel rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-xl font-extrabold">
+                      Walk-In Counter POS &amp; Bill Calculator
+                    </h2>
+                    <p className="text-xs text-slate-400">
+                      Dishes, cold drinks aur deals multiple quantities mein bill mein add karein — live total khud calculate hoga.
+                    </p>
+                  </div>
+                  {posCart.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setPosCart([])}
+                      className="rounded-xl bg-red-500/15 border border-red-400/30 px-3 py-1.5 text-xs font-bold text-red-300 hover:bg-red-500/25"
+                    >
+                      Clear Bill ({posCart.reduce((s, i) => s + i.quantity, 0)} items)
+                    </button>
+                  )}
                 </div>
-              )}
-              <input
-                value={posName}
-                onChange={(e) => setPosName(e.target.value)}
-                placeholder="Customer Name"
-                className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-              />
-              <input
-                value={posPhone}
-                onChange={(e) => setPosPhone(e.target.value)}
-                placeholder="Phone"
-                className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-              />
-              <select
-                value={posProductId}
-                onChange={(e) => setPosProductId(e.target.value)}
-                className="w-full rounded-xl bg-zinc-900 border border-white/15 px-3.5 py-2.5 text-sm"
-              >
-                {products
-                  .filter((p) => p.is_available)
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({formatRs(p.base_price)})
-                    </option>
-                  ))}
-              </select>
-              <input
-                type="number"
-                min={1}
-                value={posQty}
-                onChange={(e) => setPosQty(Number(e.target.value))}
-                className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-sm"
-              />
-              <label className="flex items-center gap-2 text-xs">
-                <input
-                  type="checkbox"
-                  checked={posPaid}
-                  onChange={(e) => setPosPaid(e.target.checked)}
-                />
-                Mark Paid Immediately
-              </label>
-              <button
-                type="submit"
-                className="w-full rounded-xl bg-gold hover:bg-amber-300 py-3 text-xs font-extrabold text-zinc-950"
-              >
-                Create Walk-In Bill
-              </button>
-            </form>
-          )}
+
+                {posToast && (
+                  <div className="rounded-2xl bg-emerald-500/20 border border-emerald-400/40 p-3.5 text-xs font-bold text-emerald-300">
+                    {posToast}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                  {/* Left: Item Picker & Quick-Tap Menu */}
+                  <div className="lg:col-span-7 glass-panel rounded-3xl p-5 space-y-4">
+                    <div className="text-xs font-bold uppercase tracking-wider text-goldSoft">
+                      1. Select Item, Size &amp; Quantity
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                      <select
+                        value={posProductId}
+                        onChange={(e) => setPosProductId(e.target.value)}
+                        className="sm:col-span-6 rounded-xl bg-zinc-900 border border-white/15 px-3 py-2.5 text-xs font-semibold"
+                      >
+                        {availPosProducts.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.is_deal ? "[DEAL] " : ""}
+                            {p.name} ({formatRs(p.base_price)})
+                          </option>
+                        ))}
+                      </select>
+
+                      <select
+                        value={posVariationLabel}
+                        onChange={(e) => setPosVariationLabel(e.target.value)}
+                        className="sm:col-span-3 rounded-xl bg-zinc-900 border border-white/15 px-3 py-2.5 text-xs"
+                      >
+                        {selectedPosProd?.variations && selectedPosProd.variations.length > 0 ? (
+                          selectedPosProd.variations.map((v) => (
+                            <option key={v.label} value={v.label}>
+                              {v.label} ({formatRs(v.price)})
+                            </option>
+                          ))
+                        ) : (
+                          <option value="Standard">
+                            Standard ({formatRs(selectedPosProd?.base_price || 0)})
+                          </option>
+                        )}
+                      </select>
+
+                      <input
+                        type="number"
+                        min={1}
+                        value={posQty}
+                        onChange={(e) => setPosQty(Math.max(1, Number(e.target.value) || 1))}
+                        className="sm:col-span-3 rounded-xl bg-white/10 border border-white/15 px-3 py-2.5 text-xs text-center font-bold"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (selectedPosProd) {
+                          addPosItem(selectedPosProd, posVariationLabel, posQty);
+                          setPosQty(1);
+                        }
+                      }}
+                      className="w-full rounded-xl bg-amber-500/20 border border-amber-400/40 hover:bg-amber-500/30 py-2.5 text-xs font-extrabold text-amber-200 flex items-center justify-center gap-1.5"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Add Selected Item to Bill
+                    </button>
+
+                    <div className="pt-2 border-t border-white/10 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                          Quick-Tap Menu
+                        </span>
+                        <div className="relative w-48">
+                          <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            value={posSearch}
+                            onChange={(e) => setPosSearch(e.target.value)}
+                            placeholder="Search item..."
+                            className="w-full rounded-lg bg-white/10 border border-white/15 pl-8 pr-2.5 py-1.5 text-xs"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1">
+                        {quickPosList.map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => addPosItem(p)}
+                            className="flex items-center justify-between gap-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-2 text-left transition"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold truncate">{p.name}</div>
+                              <div className="text-[11px] text-goldSoft font-semibold">
+                                {p.variations && p.variations.length > 0
+                                  ? `${p.variations[0].label}: ${formatRs(p.variations[0].price)}`
+                                  : formatRs(p.base_price)}
+                              </div>
+                            </div>
+                            <span className="shrink-0 h-7 w-7 rounded-lg bg-gold text-zinc-950 flex items-center justify-center font-extrabold">
+                              <Plus className="h-3.5 w-3.5" />
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right: Live Bill Calculator */}
+                  <form
+                    onSubmit={handleWalkInPos}
+                    className="lg:col-span-5 glass-panel rounded-3xl p-5 space-y-4"
+                  >
+                    <div className="text-xs font-bold uppercase tracking-wider text-goldSoft">
+                      2. Current Walk-In Bill
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <input
+                        value={posName}
+                        onChange={(e) => setPosName(e.target.value)}
+                        placeholder="Customer Name"
+                        className="rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                      />
+                      <input
+                        value={posPhone}
+                        onChange={(e) => setPosPhone(e.target.value)}
+                        placeholder="Phone"
+                        className="rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                      />
+                    </div>
+                    <input
+                      value={posNotes}
+                      onChange={(e) => setPosNotes(e.target.value)}
+                      placeholder="Table # / Cooking Notes (optional)"
+                      className="w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                    />
+
+                    <div className="rounded-2xl bg-black/25 border border-white/10 p-3 space-y-2 max-h-64 overflow-y-auto">
+                      {posCart.length === 0 ? (
+                        <div className="text-center py-6 text-xs text-slate-400">
+                          Bill abhi khali hai. Left side se dishes ya bottles add karein.
+                        </div>
+                      ) : (
+                        posCart.map((item) => (
+                          <div
+                            key={item.key}
+                            className="flex items-center justify-between gap-2 rounded-xl bg-white/5 px-3 py-2 text-xs"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="font-bold truncate">{item.product.name}</div>
+                              <div className="text-[11px] text-slate-400">
+                                {item.variationLabel} • {formatRs(item.unitPrice)} each
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => updatePosCartQty(item.key, -1)}
+                                className="h-6 w-6 rounded-md bg-white/10 hover:bg-white/20 flex items-center justify-center"
+                              >
+                                <Minus className="h-3 w-3" />
+                              </button>
+                              <span className="w-6 text-center font-extrabold">{item.quantity}</span>
+                              <button
+                                type="button"
+                                onClick={() => updatePosCartQty(item.key, 1)}
+                                className="h-6 w-6 rounded-md bg-white/10 hover:bg-white/20 flex items-center justify-center"
+                              >
+                                <Plus className="h-3 w-3" />
+                              </button>
+                            </div>
+                            <div className="w-20 text-right font-extrabold text-goldSoft shrink-0">
+                              {formatRs(item.unitPrice * item.quantity)}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => updatePosCartQty(item.key, -item.quantity)}
+                              className="p-1 text-red-400 hover:text-red-300 shrink-0"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5 pt-2 border-t border-white/10 text-xs">
+                      <div className="flex justify-between text-slate-300">
+                        <span>Subtotal</span>
+                        <span className="font-bold">{formatRs(posSubtotal)}</span>
+                      </div>
+                      {posTaxAmount > 0 && (
+                        <div className="flex justify-between text-slate-300">
+                          <span>GST ({settings.gst_percent}%)</span>
+                          <span className="font-bold">{formatRs(posTaxAmount)}</span>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between text-slate-300">
+                        <span>Discount (Rs.)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={posDiscount}
+                          onChange={(e) => setPosDiscount(Math.max(0, Number(e.target.value) || 0))}
+                          className="w-24 rounded-lg bg-white/10 border border-white/15 px-2 py-1 text-right text-xs font-bold"
+                        />
+                      </div>
+                      <div className="flex justify-between items-center pt-2 border-t border-white/10 text-sm font-extrabold">
+                        <span>Grand Total</span>
+                        <span className="text-lg text-goldSoft">{formatRs(posGrandTotal)}</span>
+                      </div>
+                    </div>
+
+                    <label className="flex items-center gap-2 text-xs">
+                      <input
+                        type="checkbox"
+                        checked={posPaid}
+                        onChange={(e) => setPosPaid(e.target.checked)}
+                      />
+                      Mark Paid Immediately
+                    </label>
+                    <button
+                      type="submit"
+                      disabled={posCart.length === 0 || posSubmitting}
+                      className="w-full rounded-xl bg-gold hover:bg-amber-300 disabled:opacity-50 py-3 text-xs font-extrabold text-zinc-950"
+                    >
+                      {posSubmitting
+                        ? "Creating Bill..."
+                        : `Generate Walk-In Bill • ${formatRs(posGrandTotal)}`}
+                    </button>
+                  </form>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* 0C. PAID BILLS */}
           {tab === "paid_bills" && (
@@ -5176,6 +5509,152 @@ export default function UnifiedCommandCenter({
               </div>
             </div>
           )}
+          {/* COMPLAINTS & FEEDBACK TAB */}
+          {tab === "complaints" && isAdminUnlocked && (
+            <div className="space-y-4">
+              <div className="glass-panel rounded-3xl p-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-xl font-extrabold">
+                    Customer Complaints &amp; Feedback
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Website footer ke Complaints Desk se aane wali saari complaints aur feedback yahan show hoti hain.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 text-xs font-bold">
+                  <span className="rounded-full bg-amber-500/20 border border-amber-400/40 px-3 py-1 text-amber-300">
+                    Open: {complaints.filter((c) => c.status !== "resolved").length}
+                  </span>
+                  <span className="rounded-full bg-emerald-500/20 border border-emerald-400/40 px-3 py-1 text-emerald-300">
+                    Resolved: {complaints.filter((c) => c.status === "resolved").length}
+                  </span>
+                </div>
+              </div>
+
+              {complaintsTableMissing && (
+                <div className="rounded-2xl bg-amber-500/15 border border-amber-400/40 p-4 space-y-2 text-xs">
+                  <div className="font-bold text-amber-200">
+                    Supabase mein `complaints` table abhi create nahi hua (filhal browser fallback show ho raha hai). Live sync ke liye yeh SQL Supabase SQL Editor mein run karein:
+                  </div>
+                  <pre className="rounded-xl bg-black/50 p-3 text-[11px] text-amber-100 overflow-x-auto select-all">{`CREATE TABLE IF NOT EXISTS public.complaints (
+  id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+  ticket_id text NOT NULL,
+  customer_name text NOT NULL,
+  customer_phone text NOT NULL,
+  order_number text,
+  message text NOT NULL,
+  status text DEFAULT 'open',
+  created_at timestamptz DEFAULT now()
+);
+ALTER TABLE public.complaints ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow public insert complaints" ON public.complaints FOR INSERT TO anon, authenticated WITH CHECK (true);
+CREATE POLICY "Allow staff manage complaints" ON public.complaints FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);`}</pre>
+                </div>
+              )}
+
+              {complaints.length === 0 ? (
+                <div className="glass-panel rounded-3xl p-8 text-center text-xs text-slate-400">
+                  Abhi tak koi complaint ya feedback receive nahi hui.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {complaints.map((c) => {
+                    const waNum = (c.customer_phone || "").replace(/[^0-9]/g, "");
+                    const waLink = waNum
+                      ? `https://wa.me/${waNum.startsWith("0") ? "92" + waNum.slice(1) : waNum}?text=${encodeURIComponent(
+                          `Assalam-o-Alaikum ${c.customer_name}, Shinwari Hotel Management ki taraf se aapki complaint (${c.ticket_id}) ke silsile mein rabta kar rahe hain.`
+                        )}`
+                      : undefined;
+                    return (
+                      <div
+                        key={c.id}
+                        className="glass-panel rounded-3xl p-5 space-y-3 border border-white/10"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="rounded-full bg-gold/20 border border-gold/40 px-2.5 py-0.5 text-[11px] font-extrabold text-goldSoft">
+                                {c.ticket_id}
+                              </span>
+                              {c.order_number && (
+                                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-slate-200">
+                                  Order #{c.order_number}
+                                </span>
+                              )}
+                            </div>
+                            <h3 className="font-bold text-sm mt-1.5">{c.customer_name}</h3>
+                            <div className="text-[11px] text-slate-400">
+                              {c.customer_phone} • {new Date(c.created_at).toLocaleString()}
+                            </div>
+                          </div>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
+                              c.status === "resolved"
+                                ? "bg-emerald-500/20 text-emerald-300"
+                                : "bg-red-500/20 text-red-300"
+                            }`}
+                          >
+                            {c.status || "open"}
+                          </span>
+                        </div>
+
+                        <p className="rounded-2xl bg-black/25 border border-white/10 p-3 text-xs text-slate-200 leading-relaxed">
+                          {c.message}
+                        </p>
+
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          {waLink && (
+                            <a
+                              href={waLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/35 px-3 py-1.5 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/30"
+                            >
+                              <MessageCircle className="h-3.5 w-3.5" />
+                              WhatsApp Reply
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const nextStatus = c.status === "resolved" ? "open" : "resolved";
+                              if (!complaintsTableMissing) {
+                                await supabase
+                                  .from("complaints")
+                                  .update({ status: nextStatus })
+                                  .eq("id", c.id);
+                              }
+                              setComplaints((prev) =>
+                                prev.map((item) =>
+                                  item.id === c.id ? { ...item, status: nextStatus } : item
+                                )
+                              );
+                            }}
+                            className="rounded-xl bg-white/10 hover:bg-white/20 px-3 py-1.5 text-[11px] font-bold"
+                          >
+                            {c.status === "resolved" ? "Reopen" : "Mark Resolved"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!complaintsTableMissing) {
+                                await supabase.from("complaints").delete().eq("id", c.id);
+                              }
+                              setComplaints((prev) => prev.filter((item) => item.id !== c.id));
+                            }}
+                            className="ml-auto p-1.5 rounded-xl bg-red-500/15 text-red-300 hover:bg-red-500/25"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
         </main>
       </div>
 

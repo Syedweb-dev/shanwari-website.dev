@@ -75,14 +75,28 @@ export default function Footer({
     setCompSubmitting(true);
     const ticketId = `SHW-${String(Date.now()).slice(-5)}`;
     try {
+      const payload = {
+        ticket_id: ticketId,
+        customer_name: compName.trim(),
+        customer_phone: compPhone.trim(),
+        order_number: compOrder.trim() || null,
+        message: compMsg.trim(),
+        status: "open" as const,
+      };
       if (isSupabaseConfigured) {
-        await supabase.from("complaints").insert({
-          ticket_id: ticketId,
-          customer_name: compName.trim(),
-          customer_phone: compPhone.trim(),
-          order_number: compOrder.trim() || null,
-          message: compMsg.trim(),
-        });
+        await supabase.from("complaints").insert(payload);
+      }
+      try {
+        const prev = JSON.parse(localStorage.getItem("shinwari_local_complaints") || "[]");
+        localStorage.setItem(
+          "shinwari_local_complaints",
+          JSON.stringify([
+            { id: ticketId, ...payload, created_at: new Date().toISOString() },
+            ...(Array.isArray(prev) ? prev : []),
+          ].slice(0, 50))
+        );
+      } catch {
+        // ignore storage errors
       }
     } catch {
       // fallback silently if complaints table is not yet created

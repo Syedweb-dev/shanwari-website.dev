@@ -259,3 +259,14 @@ export interface OrderRecord {
   invoice?: InvoiceData;
   invoices?: InvoiceData | InvoiceData[];
 }
+
+export interface ComplaintRecord {
+  id: string;
+  ticket_id: string;
+  customer_name: string;
+  customer_phone: string;
+  order_number?: string | null;
+  message: string;
+  status: "open" | "resolved";
+  created_at: string;
+}
