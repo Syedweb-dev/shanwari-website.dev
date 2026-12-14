@@ -25,8 +25,12 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Preinstalled Android SDK Licenses
+        run: |
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_DIR" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> $GITHUB_ENV
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
 
       - name: Load optional Supabase secrets
         run: |
@@ -52,41 +56,7 @@ jobs:
           node scripts/configure-android.mjs
 
       - name: Generate App Icons & Splash from src/app/icon.png
-        run: |
-          python3 - << 'PYEOF'
-          import os
-          from pathlib import Path
-          try:
-              from PIL import Image
-          except ImportError:
-              os.system("pip install -q Pillow")
-              from PIL import Image
-
-          icon_src = Path("src/app/icon.png")
-          if icon_src.exists():
-              img = Image.open(icon_src).convert("RGBA")
-              sizes = {
-                  "mipmap-mdpi": 48,
-                  "mipmap-hdpi": 72,
-                  "mipmap-xhdpi": 96,
-                  "mipmap-xxhdpi": 144,
-                  "mipmap-xxxhdpi": 192,
-              }
-              res_dir = Path("android/app/src/main/res")
-              for folder, sz in sizes.items():
-                  d = res_dir / folder
-                  d.mkdir(parents=True, exist_ok=True)
-                  resized = img.resize((sz, sz), Image.Resampling.LANCZOS)
-                  resized.save(d / "ic_launcher.png")
-                  resized.save(d / "ic_launcher_round.png")
-                  resized.save(d / "ic_launcher_foreground.png")
-              bg = Image.new("RGBA", (1080, 1920), (11, 14, 20, 255))
-              logo = img.resize((420, 420), Image.Resampling.LANCZOS)
-              bg.paste(logo, ((1080 - 420) // 2, (1920 - 420) // 2), logo)
-              (res_dir / "drawable").mkdir(parents=True, exist_ok=True)
-              bg.convert("RGB").save(res_dir / "drawable/splash.png")
-              print("Generated Android launcher icons & splash screen.")
-          PYEOF
+        run: python3 scripts/generate-icons.py
 
       - name: Prepare Release Keystore
         run: |
