@@ -59,6 +59,7 @@ import {
   formatRs,
 } from "@/lib/utils";
 import { uploadToCloudinary, uploadVideoToCloudinary } from "@/lib/cloudinary";
+import RiderPortalView, { RiderSession } from "@/components/RiderPortalView";
 
 type SidebarTab =
   | "live_orders"
@@ -139,15 +140,16 @@ export default function UnifiedCommandCenter({
   mode?: "admin" | "reception";
 }) {
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [riderSession, setRiderSession] = useState<RiderSession | null>(null);
+  const [loginLoading, setLoginLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [staffPin, setStaffPin] = useState("");
   const [authError, setAuthError] = useState("");
   const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(false);
   const [adminUnlockPin, setAdminUnlockPin] = useState("");
   const [adminUnlockError, setAdminUnlockError] = useState("");
 
-  const [tab, setTab] = useState<SidebarTab>(mode === "reception" ? "live_orders" : "dashboard");
+  const [tab, setTab] = useState<SidebarTab>("live_orders");
 
   // Reception Live Orders / POS / Paid Bills State
   const [activeOrderTab, setActiveOrderTab] = useState<string>("pending");
@@ -310,7 +312,7 @@ export default function UnifiedCommandCenter({
         .from("orders")
         .select("*, invoices(*)")
         .order("ordered_at", { ascending: false })
-        .limit(500),
+        .limit(150),
     ]);
     if (sRes.data) setSettings(sRes.data as SiteSettings);
     if (slaRes.data) setSla(slaRes.data as SlaSettings);
@@ -355,6 +357,16 @@ export default function UnifiedCommandCenter({
     sessionStorage.removeItem("shinwari_admin_unlocked");
     localStorage.removeItem("shinwari_admin_unlocked");
     setIsAdminUnlocked(false);
+
+    try {
+      const savedRider = localStorage.getItem("shinwari_rider_session");
+      if (savedRider) {
+        setRiderSession(JSON.parse(savedRider));
+        return;
+      }
+    } catch {
+      // ignore
+    }
 
     const savedRec = localStorage.getItem("shinwari_reception_unlocked") === "true";
     supabase.auth.getUser().then(({ data }) => {
@@ -422,51 +434,99 @@ export default function UnifiedCommandCenter({
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError("");
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) {
-      setAuthError(error.message);
+    const id = email.trim();
+    const pw = password.trim();
+    if (!id || !pw) {
+      setAuthError("User ID aur Password/PIN dono darj karein.");
       return;
     }
-    localStorage.setItem("shinwari_reception_unlocked", "true");
-    localStorage.setItem("shinwari_staff_label", data.user?.email || email);
-    setUserEmail(data.user?.email || email);
-    loadAll();
+    setLoginLoading(true);
+    try {
+      // 1. Check Rider Login (Phone + PIN)
+      const { data: riderData, error: riderErr } = await supabase.rpc("rider_login", {
+        p_phone: id,
+        p_pin: pw,
+      });
+      if (!riderErr && riderData) {
+        const nextRider: RiderSession = {
+          id: riderData.id,
+          name: riderData.name,
+          phone: riderData.phone,
+          pin: pw,
+          session_token: riderData.session_token,
+        };
+        localStorage.setItem("shinwari_rider_session", JSON.stringify(nextRider));
+        setRiderSession(nextRider);
+        setLoginLoading(false);
+        return;
+      }
+
+      // 2. Check Receptionist Staff or Master Reception Passcode
+      const { data: sData } = await supabase
+        .from("site_settings")
+        .select("sections")
+        .eq("id", 1)
+        .maybeSingle();
+      const sections = (sData?.sections || {}) as SiteSettings["sections"];
+
+      const matchedStaff = (sections.receptionists || []).find(
+        (r) =>
+          r.is_active &&
+          r.passcode === pw &&
+          ((r.phone || "").trim() === id || (r.name || "").trim().toLowerCase() === id.toLowerCase())
+      );
+
+      const isMasterRec =
+        Boolean(sections.reception_passcode && sections.reception_passcode === pw) &&
+        (id.toLowerCase() === "reception" || id.toLowerCase() === "receptionist");
+
+      if (matchedStaff || isMasterRec) {
+        const label = matchedStaff ? `${matchedStaff.name} (Reception)` : "Reception Desk";
+        localStorage.setItem("shinwari_reception_unlocked", "true");
+        localStorage.setItem("shinwari_staff_label", label);
+        setIsAdminUnlocked(false);
+        setTab("live_orders");
+        setUserEmail(label);
+        loadAll();
+        setLoginLoading(false);
+        return;
+      }
+
+      // 3. Check Supabase Email + Password (Opens Receptionist Desk ONLY — Admin stays locked)
+      if (id.includes("@")) {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: id,
+          password: pw,
+        });
+        if (!error && data.user) {
+          localStorage.setItem("shinwari_reception_unlocked", "true");
+          localStorage.setItem("shinwari_staff_label", data.user.email || id);
+          setIsAdminUnlocked(false);
+          setTab("live_orders");
+          setUserEmail(data.user.email || id);
+          loadAll();
+          setLoginLoading(false);
+          return;
+        }
+      }
+
+      setAuthError("Ghalat User ID ya Password / PIN.");
+    } catch {
+      setAuthError("Login check mein masla aaya, dobara koshish karein.");
+    } finally {
+      setLoginLoading(false);
+    }
   };
 
-  const handlePinUnlock = async () => {
-    setAuthError("");
-    const pin = staffPin.trim();
-    if (!pin) return;
-    const { data: sData } = await supabase
-      .from("site_settings")
-      .select("sections")
-      .eq("id", 1)
-      .maybeSingle();
-    const sections = (sData?.sections || {}) as SiteSettings["sections"];
-    const adminPass = (sections.admin_passcode || "shinwari786").trim();
-    const matchedStaff = (sections.receptionists || []).find(
-      (r) => r.is_active && r.passcode === pin
-    );
-    const isMasterRec = sections.reception_passcode && sections.reception_passcode === pin;
-    const isAdminPin = pin === adminPass;
-
-    if (!matchedStaff && !isMasterRec && !isAdminPin) {
-      setAuthError("Invalid or inactive Passcode.");
-      return;
+  const handleRiderLogout = async () => {
+    if (riderSession) {
+      await supabase.rpc("rider_logout", {
+        p_rider_id: riderSession.id,
+        p_pin: riderSession.pin,
+      });
     }
-
-    if (isAdminPin) {
-      setIsAdminUnlocked(true);
-    }
-    const label = isAdminPin
-      ? "Admin Session"
-      : matchedStaff
-      ? `${matchedStaff.name} (Reception)`
-      : "Reception Desk";
-    localStorage.setItem("shinwari_reception_unlocked", "true");
-    localStorage.setItem("shinwari_staff_label", label);
-    setUserEmail(label);
-    loadAll();
+    localStorage.removeItem("shinwari_rider_session");
+    setRiderSession(null);
   };
 
   const handleUnlockAdminSidebar = () => {
@@ -1085,6 +1145,19 @@ export default function UnifiedCommandCenter({
     a.click();
   };
 
+  if (riderSession) {
+    return (
+      <RiderPortalView
+        session={riderSession}
+        onLogout={handleRiderLogout}
+        onSessionExpired={() => {
+          localStorage.removeItem("shinwari_rider_session");
+          setRiderSession(null);
+        }}
+      />
+    );
+  }
+
   if (!userEmail) {
     return (
       <div className="min-h-screen bg-[#0a0c10] text-white flex items-center justify-center p-4 relative overflow-hidden">
@@ -1094,63 +1167,57 @@ export default function UnifiedCommandCenter({
         />
         <form
           onSubmit={handleLogin}
-          className="relative z-10 glass-panel rounded-3xl p-8 max-w-md w-full space-y-5"
+          className="relative z-10 glass-panel rounded-3xl p-7 sm:p-8 max-w-md w-full space-y-5"
         >
           <div>
             <span className="text-xs font-bold uppercase tracking-widest text-goldSoft">
-              Executive Operations
+              Shinwari Staff &amp; Rider Portal
             </span>
-            <h1 className="font-display text-3xl font-bold mt-1">Admin Control Login</h1>
+            <h1 className="font-display text-3xl font-bold mt-1">Control Login</h1>
+            <p className="text-xs text-zinc-400 mt-1">
+              Receptionist aur Rider apni User ID aur Password / PIN se login karein.
+            </p>
           </div>
           {authError && (
             <div className="rounded-xl bg-red-500/20 border border-red-400/40 p-3 text-xs text-red-200">
               {authError}
             </div>
           )}
-          <input
-            type="email"
-            required
-            placeholder="admin@shanwari.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-xl bg-white/10 border border-white/15 px-4 py-3 text-sm text-white placeholder-zinc-400"
-          />
-          <input
-            type="password"
-            required
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-xl bg-white/10 border border-white/15 px-4 py-3 text-sm text-white placeholder-zinc-400"
-          />
-          <button
-            type="submit"
-            className="w-full rounded-xl bg-gold hover:bg-amber-300 py-3 text-sm font-extrabold text-zinc-950"
-          >
-            {mode === "reception" ? "Open Reception & Operations Desk" : "Sign In to Command Center"}
-          </button>
-
-          <div className="pt-3 border-t border-white/10 space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              {mode === "reception" ? "Or Receptionist / Staff Passcode" : "Or Admin Passcode Unlock"}
+          <div className="space-y-3">
+            <div>
+              <label className="block text-[11px] font-semibold text-zinc-300 mb-1">
+                User ID (Phone Number / Email / Staff Name)
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. 03001234567 or staff@shanwari.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full rounded-xl bg-white/10 border border-white/15 px-4 py-3 text-sm text-white placeholder-zinc-400"
+              />
             </div>
-            <div className="flex gap-2">
+            <div>
+              <label className="block text-[11px] font-semibold text-zinc-300 mb-1">
+                Password / PIN
+              </label>
               <input
                 type="password"
-                value={staffPin}
-                onChange={(e) => setStaffPin(e.target.value)}
-                placeholder={mode === "reception" ? "Enter Staff Passcode" : "Enter Admin Passcode"}
-                className="flex-1 rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs text-white placeholder-zinc-400"
+                required
+                placeholder="Enter Password or PIN"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full rounded-xl bg-white/10 border border-white/15 px-4 py-3 text-sm text-white placeholder-zinc-400"
               />
-              <button
-                type="button"
-                onClick={handlePinUnlock}
-                className="rounded-xl bg-white/15 hover:bg-white/25 px-4 py-2.5 text-xs font-bold text-white"
-              >
-                Unlock
-              </button>
             </div>
           </div>
+          <button
+            type="submit"
+            disabled={loginLoading}
+            className="w-full rounded-xl bg-gold hover:bg-amber-300 disabled:opacity-60 py-3 text-sm font-extrabold text-zinc-950 transition"
+          >
+            {loginLoading ? "Verifying..." : "Sign In"}
+          </button>
         </form>
       </div>
     );
