@@ -1,0 +1,124 @@
+name: Build Shinwari Android APK & AAB
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Load optional Supabase secrets
+        run: |
+          if [ -n "${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}" ]; then
+            echo "NEXT_PUBLIC_SUPABASE_URL=${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}" >> $GITHUB_ENV
+          fi
+          if [ -n "${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}" ]; then
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}" >> $GITHUB_ENV
+          fi
+
+      - name: Install dependencies & build Next.js static export
+        run: |
+          npm clean-install --progress=false
+          npx next build
+
+      - name: Install Capacitor & build Android project
+        run: |
+          npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6 @capacitor/status-bar@6 @capacitor/splash-screen@6
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+          node scripts/configure-android.mjs
+
+      - name: Generate App Icons & Splash from src/app/icon.png
+        run: |
+          python3 - << 'PYEOF'
+          import os
+          from pathlib import Path
+          try:
+              from PIL import Image
+          except ImportError:
+              os.system("pip install -q Pillow")
+              from PIL import Image
+
+          icon_src = Path("src/app/icon.png")
+          if icon_src.exists():
+              img = Image.open(icon_src).convert("RGBA")
+              sizes = {
+                  "mipmap-mdpi": 48,
+                  "mipmap-hdpi": 72,
+                  "mipmap-xhdpi": 96,
+                  "mipmap-xxhdpi": 144,
+                  "mipmap-xxxhdpi": 192,
+              }
+              res_dir = Path("android/app/src/main/res")
+              for folder, sz in sizes.items():
+                  d = res_dir / folder
+                  d.mkdir(parents=True, exist_ok=True)
+                  resized = img.resize((sz, sz), Image.Resampling.LANCZOS)
+                  resized.save(d / "ic_launcher.png")
+                  resized.save(d / "ic_launcher_round.png")
+                  resized.save(d / "ic_launcher_foreground.png")
+              bg = Image.new("RGBA", (1080, 1920), (11, 14, 20, 255))
+              logo = img.resize((420, 420), Image.Resampling.LANCZOS)
+              bg.paste(logo, ((1080 - 420) // 2, (1920 - 420) // 2), logo)
+              (res_dir / "drawable").mkdir(parents=True, exist_ok=True)
+              bg.convert("RGB").save(res_dir / "drawable/splash.png")
+              print("Generated Android launcher icons & splash screen.")
+          PYEOF
+
+      - name: Prepare Release Keystore
+        run: |
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > android/shinwari-release.keystore
+            echo "KEYSTORE_FILE=$GITHUB_WORKSPACE/android/shinwari-release.keystore" >> $GITHUB_ENV
+            echo "KEYSTORE_PASSWORD=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> $GITHUB_ENV
+            echo "KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS }}" >> $GITHUB_ENV
+            echo "KEY_PASSWORD=${{ secrets.ANDROID_KEY_PASSWORD }}" >> $GITHUB_ENV
+          else
+            keytool -genkey -v -keystore android/shinwari-release.keystore               -alias shinwari -keyalg RSA -keysize 2048 -validity 10000               -storepass shinwari786 -keypass shinwari786               -dname "CN=Shinwari Hotel, OU=IT, O=Shinwari Hotel, L=Rawalpindi, ST=Punjab, C=PK"
+            echo "KEYSTORE_FILE=$GITHUB_WORKSPACE/android/shinwari-release.keystore" >> $GITHUB_ENV
+            echo "KEYSTORE_PASSWORD=shinwari786" >> $GITHUB_ENV
+            echo "KEY_ALIAS=shinwari" >> $GITHUB_ENV
+            echo "KEY_PASSWORD=shinwari786" >> $GITHUB_ENV
+          fi
+
+      - name: Build Signed APK & AAB
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon
+
+      - name: Collect APK & AAB Artifacts
+        run: |
+          mkdir -p android-outputs
+          cp android/app/build/outputs/apk/release/*.apk android-outputs/shinwari-hotel-release.apk
+          cp android/app/build/outputs/bundle/release/*.aab android-outputs/shinwari-hotel-release.aab
+
+      - name: Upload APK & AAB to GitHub Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: shinwari-android-apk-and-aab
+          path: android-outputs/
+          retention-days: 30

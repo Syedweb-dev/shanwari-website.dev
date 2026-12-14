@@ -28,6 +28,34 @@ export default function Navbar({
   const [activeOrders, setActiveOrders] = useState<StoredActiveOrder[]>([]);
 
   useEffect(() => {
+    const cap = (
+      window as unknown as {
+        Capacitor?: {
+          isNativePlatform?: () => boolean;
+          Plugins?: {
+            StatusBar?: { setBackgroundColor?: (o: { color: string }) => void };
+            App?: { addListener?: (ev: string, cb: (d: { canGoBack?: boolean }) => void) => { remove?: () => void } };
+          };
+        };
+      }
+    ).Capacitor;
+    if (!cap?.isNativePlatform?.()) return;
+    try {
+      cap.Plugins?.StatusBar?.setBackgroundColor?.({ color: "#0b0e14" });
+      const handle = cap.Plugins?.App?.addListener?.("backButton", ({ canGoBack }) => {
+        if (trackOpen) setTrackOpen(false);
+        else if (mobileOpen) setMobileOpen(false);
+        else if (canGoBack) window.history.back();
+      });
+      return () => {
+        handle?.remove?.();
+      };
+    } catch {
+      // ignore on web
+    }
+  }, [trackOpen, mobileOpen]);
+
+  useEffect(() => {
     const syncActive = async () => {
       const list = readStoredActiveOrders();
       setActiveOrders(list);
