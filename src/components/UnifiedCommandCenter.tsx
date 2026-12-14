@@ -288,7 +288,6 @@ export default function UnifiedCommandCenter({
   const [editingLiveDealPrice, setEditingLiveDealPrice] = useState("");
   const [editingLiveDealQty, setEditingLiveDealQty] = useState(1);
   const [editingLiveDealDays, setEditingLiveDealDays] = useState(1);
-  const [recForm, setRecForm] = useState({ name: "", phone: "", passcode: "" });
   const [editingPinVal, setEditingPinVal] = useState("");
 
   // Riders & Reports State
@@ -469,19 +468,11 @@ export default function UnifiedCommandCenter({
         .maybeSingle();
       const sections = (sData?.sections || {}) as SiteSettings["sections"];
 
-      const matchedStaff = (sections.receptionists || []).find(
-        (r) =>
-          r.is_active &&
-          r.passcode === pw &&
-          ((r.phone || "").trim() === id || (r.name || "").trim().toLowerCase() === id.toLowerCase())
-      );
+      const expectedRecId = (sections.reception_login_id || "receptionist@shanwari.com").trim().toLowerCase();
+      const expectedRecPw = (sections.reception_passcode || "Shinwari@2026").trim();
 
-      const isMasterRec =
-        Boolean(sections.reception_passcode && sections.reception_passcode === pw) &&
-        (id.toLowerCase() === "reception" || id.toLowerCase() === "receptionist");
-
-      if (matchedStaff || isMasterRec) {
-        const label = matchedStaff ? `${matchedStaff.name} (Reception)` : "Reception Desk";
+      if (id.toLowerCase() === expectedRecId && pw === expectedRecPw) {
+        const label = "Reception Desk";
         localStorage.setItem("shinwari_reception_unlocked", "true");
         localStorage.setItem("shinwari_staff_label", label);
         setIsAdminUnlocked(false);
@@ -5291,10 +5282,10 @@ export default function UnifiedCommandCenter({
                   <div>
                     <h2 className="font-display text-lg font-bold flex items-center gap-2">
                       <KeyRound className="h-5 w-5 text-goldSoft" />
-                      Admin &amp; Receptionist Passwords
+                      Receptionist Login &amp; Admin Passcode
                     </h2>
                     <p className="text-xs text-slate-400">
-                      Yahan se Admin Panel aur Reception Desk ke passcodes set ya update karein.
+                      Ek hi Receptionist account hai. Receptionist apni Login ID aur Password se /control par login karega, aur Admin Controls sirf Admin Passcode se unlock honge.
                     </p>
                   </div>
                   <button
@@ -5303,168 +5294,62 @@ export default function UnifiedCommandCenter({
                     className="inline-flex items-center gap-1.5 rounded-xl bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-extrabold text-zinc-950"
                   >
                     <Save className="h-3.5 w-3.5" />
-                    Save Passwords
+                    Save Credentials
                   </button>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="space-y-1">
                     <label className="text-[11px] font-bold text-slate-300">
-                      Admin Panel Passcode
+                      Receptionist Login ID
                     </label>
                     <input
                       type="text"
-                      value={settings.sections.admin_passcode || ""}
+                      value={settings.sections.reception_login_id || "receptionist@shanwari.com"}
                       onChange={(e) =>
                         setSettings({
                           ...settings,
-                          sections: { ...settings.sections, admin_passcode: e.target.value },
+                          sections: { ...settings.sections, reception_login_id: e.target.value },
                         })
                       }
-                      placeholder="Set Admin Passcode (e.g. shinwari786)"
+                      placeholder="e.g. receptionist@shanwari.com"
                       className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
                     />
                   </div>
                   <div className="space-y-1">
                     <label className="text-[11px] font-bold text-slate-300">
-                      Reception Desk Passcode
+                      Receptionist Password
                     </label>
                     <input
                       type="text"
-                      value={settings.sections.reception_passcode || ""}
+                      value={settings.sections.reception_passcode || "Shinwari@2026"}
                       onChange={(e) =>
                         setSettings({
                           ...settings,
                           sections: { ...settings.sections, reception_passcode: e.target.value },
                         })
                       }
-                      placeholder="Set Reception Passcode (e.g. desk786)"
+                      placeholder="e.g. Shinwari@2026"
+                      className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-300">
+                      Admin Unlock Passcode
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.sections.admin_passcode || "shinwari786"}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          sections: { ...settings.sections, admin_passcode: e.target.value },
+                        })
+                      }
+                      placeholder="e.g. shinwari786"
                       className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
                     />
                   </div>
                 </div>
-              </div>
-
-              {/* Multiple Receptionists Manager */}
-              <div className="glass-panel rounded-3xl p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="font-display text-lg font-bold">
-                      Receptionist Staff ({(settings.sections.receptionists || []).length})
-                    </h2>
-                    <p className="text-xs text-slate-400">
-                      Multiple receptionists add karein — har ek ka apna passcode aur active status hoga.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-                  <input
-                    value={recForm.name}
-                    onChange={(e) => setRecForm({ ...recForm, name: e.target.value })}
-                    placeholder="Receptionist Name"
-                    className="rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
-                  />
-                  <input
-                    value={recForm.phone}
-                    onChange={(e) => setRecForm({ ...recForm, phone: e.target.value })}
-                    placeholder="Phone (Optional)"
-                    className="rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
-                  />
-                  <input
-                    value={recForm.passcode}
-                    onChange={(e) => setRecForm({ ...recForm, passcode: e.target.value })}
-                    placeholder="Staff Passcode"
-                    className="rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      if (!recForm.name.trim() || !recForm.passcode.trim()) {
-                        showToast("Name aur Passcode dono zaroori hain!");
-                        return;
-                      }
-                      const existing = settings.sections.receptionists || [];
-                      const nextList = [
-                        ...existing,
-                        {
-                          id: `rec-${Date.now()}`,
-                          name: recForm.name.trim(),
-                          phone: recForm.phone.trim(),
-                          passcode: recForm.passcode.trim(),
-                          is_active: true,
-                        },
-                      ];
-                      const updated: SiteSettings = {
-                        ...settings,
-                        sections: { ...settings.sections, receptionists: nextList },
-                      };
-                      setSettings(updated);
-                      setRecForm({ name: "", phone: "", passcode: "" });
-                      await saveCmsSettings(updated);
-                    }}
-                    className="rounded-xl bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-extrabold text-zinc-950"
-                  >
-                    + Add Receptionist
-                  </button>
-                </div>
-
-                {(settings.sections.receptionists || []).length > 0 && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {(settings.sections.receptionists || []).map((rec) => (
-                      <div
-                        key={rec.id}
-                        className="rounded-2xl bg-white/[0.04] border border-white/10 p-3 flex items-center justify-between gap-2 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <div className="font-bold text-white truncate">{rec.name}</div>
-                          <div className="text-[11px] text-slate-400">
-                            {rec.phone ? `${rec.phone} • ` : ""}Passcode: {rec.passcode}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const nextList = (settings.sections.receptionists || []).map((x) =>
-                                x.id === rec.id ? { ...x, is_active: !x.is_active } : x
-                              );
-                              const updated: SiteSettings = {
-                                ...settings,
-                                sections: { ...settings.sections, receptionists: nextList },
-                              };
-                              setSettings(updated);
-                              await saveCmsSettings(updated);
-                            }}
-                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold ${
-                              rec.is_active
-                                ? "bg-emerald-500/20 text-emerald-300"
-                                : "bg-red-500/20 text-red-300"
-                            }`}
-                          >
-                            {rec.is_active ? "Active" : "Off"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              const nextList = (settings.sections.receptionists || []).filter(
-                                (x) => x.id !== rec.id
-                              );
-                              const updated: SiteSettings = {
-                                ...settings,
-                                sections: { ...settings.sections, receptionists: nextList },
-                              };
-                              setSettings(updated);
-                              await saveCmsSettings(updated);
-                            }}
-                            className="p-1.5 rounded-lg bg-red-500/15 text-red-300"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6 items-start">

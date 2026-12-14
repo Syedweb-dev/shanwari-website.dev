@@ -117,6 +117,7 @@ export interface SiteSections {
   menu_download_url?: string;
   store_closed_reason?: string;
   admin_passcode?: string;
+  reception_login_id?: string;
   reception_passcode?: string;
   owner?: OwnerProfile;
   exterior?: ExteriorSection;
