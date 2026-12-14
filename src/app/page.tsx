@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -243,19 +243,51 @@ export default function HomePage() {
     () => products.filter((p) => p.is_special && !p.is_deal && p.is_available !== false),
     [products]
   );
+  const coldDrinkCatIds = useMemo(
+    () =>
+      new Set(
+        categories
+          .filter(
+            (c) =>
+              c.slug.includes("cold") ||
+              c.slug.includes("drink") ||
+              c.slug.includes("beverage") ||
+              c.name.toLowerCase().includes("cold drink")
+          )
+          .map((c) => c.id)
+      ),
+    [categories]
+  );
+
+  const isColdDrinkItem = useCallback(
+    (p: Product) =>
+      !p.is_deal &&
+      ((p.category_id && coldDrinkCatIds.has(p.category_id)) ||
+        /pepsi|coke|coca|sprite|7up|fanta|dew|sting|water/i.test(p.name)),
+    [coldDrinkCatIds]
+  );
+
+  const coldDrinks = useMemo(
+    () => products.filter((p) => p.is_available !== false && isColdDrinkItem(p)),
+    [products, isColdDrinkItem]
+  );
+
   const dishCategories = useMemo(
     () =>
       categories.filter(
         (c) =>
           !c.slug.includes("deal") &&
+          !coldDrinkCatIds.has(c.id) &&
           products.some((p) => !p.is_deal && p.category_id === c.id && p.is_available !== false)
       ),
-    [categories, products]
+    [categories, coldDrinkCatIds, products]
   );
+
   const filteredMenu = useMemo(
     () =>
       products.filter((p) => {
         if (p.is_deal || p.is_available === false) return false;
+        if (activeCategory === "all" && isColdDrinkItem(p)) return false;
         const matchesCategory =
           activeCategory === "all" || p.category_id === activeCategory;
         const matchesSearch =
@@ -264,7 +296,7 @@ export default function HomePage() {
           p.description?.toLowerCase().includes(searchQuery.toLowerCase());
         return matchesCategory && matchesSearch;
       }),
-    [products, activeCategory, searchQuery]
+    [products, activeCategory, searchQuery, isColdDrinkItem]
   );
 
   const totalCartItems = cart.reduce((sum, i) => sum + i.quantity, 0);
@@ -549,6 +581,16 @@ export default function HomePage() {
               <LayoutGrid className="h-3.5 w-3.5" />
               {viewAllMenu ? "Marquee View" : "View All"}
             </button>
+            <a
+              href="#cold-drinks"
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+                isDark
+                  ? "bg-sky-500/20 border border-sky-400/40 text-sky-200 hover:bg-sky-500/30"
+                  : "bg-sky-100 text-sky-900 hover:bg-sky-200"
+              }`}
+            >
+              Cold Drinks ({coldDrinks.length})
+            </a>
             <Link
               href="/menu"
               className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-extrabold text-zinc-950 shadow-md"
@@ -608,6 +650,39 @@ export default function HomePage() {
           </MarqueeRow>
         )}
       </motion.section>
+
+      {/* Section 3B: Cold Drinks (Static Grid — No Marquee) */}
+      {coldDrinks.length > 0 && (
+        <motion.section
+          id="cold-drinks"
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.12 }}
+          className="relative z-10 py-10 px-4 sm:px-6 mx-auto max-w-7xl"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-sky-400">
+                Chilled Beverages
+              </span>
+              <h2
+                className={`mt-1 font-display text-2xl sm:text-3xl font-bold ${
+                  isDark ? "text-white" : "text-zinc-950"
+                }`}
+              >
+                Cold Drinks &amp; Refreshments
+              </h2>
+              <p className={`mt-1 text-xs sm:text-sm ${isDark ? "text-slate-300" : "text-zinc-600"}`}>
+                Apne meal ke sath chilled bottles aur cans add karein — sab ek hi bill mein shamil hoga.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {coldDrinks.map((item) => renderProductCard(item, false))}
+          </div>
+        </motion.section>
+      )}
 
       <SectionAmbientGlow align="left" />
 

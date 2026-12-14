@@ -206,7 +206,7 @@ export default function HeroFireBase() {
         ctx.clearRect(0, 0, w, h);
         ctx.globalCompositeOperation = "lighter";
 
-        const tongues = 28;
+        const tongues = w < 640 ? 16 : 28;
         for (let i = 0; i < tongues; i++) {
           const x = ((i + 0.5) / tongues) * w;
           const flameH = h * (0.45 + 0.42 * Math.abs(Math.sin(t * 1.3 + i * 1.9)));
@@ -239,7 +239,7 @@ export default function HeroFireBase() {
   return (
     <div
       aria-hidden="true"
-      className="relative w-full h-20 sm:h-28 -mt-20 sm:-mt-28 overflow-hidden pointer-events-none select-none z-20"
+      className="relative w-full h-14 sm:h-24 -mt-14 sm:-mt-24 overflow-hidden pointer-events-none select-none z-20"
     >
       <div
         className="absolute inset-x-0 bottom-0 h-10"

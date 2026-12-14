@@ -139,14 +139,18 @@ html[data-theme="light"] .shinwari-divider-track {
 @media (max-width: 640px) {
   .shinwari-hero-shell > section,
   .shinwari-hero-shell > div > section {
-    min-height: 465px !important;
-    max-height: 520px !important;
-    padding-top: 5.25rem !important;
-    padding-bottom: 3.5rem !important;
+    min-height: 420px !important;
+    height: auto !important;
+    padding-top: 5.75rem !important;
+    padding-bottom: 4.5rem !important;
   }
   .shinwari-hero-shell h1 {
-    font-size: 2.25rem !important;
-    line-height: 1.06 !important;
+    font-size: 2rem !important;
+    line-height: 1.12 !important;
+  }
+  .shinwari-hero-shell p {
+    font-size: 0.9rem !important;
+    line-height: 1.45 !important;
   }
 }
 

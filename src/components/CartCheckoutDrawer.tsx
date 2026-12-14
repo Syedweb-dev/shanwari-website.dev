@@ -464,7 +464,7 @@ export default function CartCheckoutDrawer({
                       />
                       <span>
                         I consent to the processing of my order &amp; contact details per the{" "}
-                        <a href="/privacy-policy" target="_blank" className="underline text-goldSoft">
+                        <a href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="underline font-bold text-goldSoft hover:text-amber-200">
                           Privacy Policy &amp; Terms
                         </a>
                         .

@@ -139,7 +139,7 @@ export default function UnifiedCommandCenter({
   const [password, setPassword] = useState("");
   const [staffPin, setStaffPin] = useState("");
   const [authError, setAuthError] = useState("");
-  const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(mode === "admin");
+  const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(false);
   const [adminUnlockPin, setAdminUnlockPin] = useState("");
   const [adminUnlockError, setAdminUnlockError] = useState("");
 
@@ -302,24 +302,22 @@ export default function UnifiedCommandCenter({
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
-    const savedAdmin = sessionStorage.getItem("shinwari_admin_unlocked") === "true";
-    const savedRec = sessionStorage.getItem("shinwari_reception_unlocked") === "true";
-    if (savedAdmin || mode === "admin") {
-      setIsAdminUnlocked(true);
-    }
+    // Security: Admin Controls ALWAYS lock on page refresh (never stored in localStorage/sessionStorage)
+    sessionStorage.removeItem("shinwari_admin_unlocked");
+    localStorage.removeItem("shinwari_admin_unlocked");
+    setIsAdminUnlocked(false);
+
+    const savedRec = localStorage.getItem("shinwari_reception_unlocked") === "true";
     supabase.auth.getUser().then(({ data }) => {
       if (data.user?.email) {
         setUserEmail(data.user.email);
         loadAll();
-      } else if (savedRec && mode === "reception") {
-        setUserEmail(sessionStorage.getItem("shinwari_staff_label") || "Reception Desk");
-        loadAll();
-      } else if (savedAdmin) {
-        setUserEmail("Admin Passcode Session");
+      } else if (savedRec) {
+        setUserEmail(localStorage.getItem("shinwari_staff_label") || "Reception Desk");
         loadAll();
       }
     });
-  }, [loadAll, mode]);
+  }, [loadAll]);
 
   useEffect(() => {
     if (!userEmail || !isSupabaseConfigured) return;
@@ -369,12 +367,8 @@ export default function UnifiedCommandCenter({
       setAuthError(error.message);
       return;
     }
-    if (mode === "admin") {
-      setIsAdminUnlocked(true);
-      sessionStorage.setItem("shinwari_admin_unlocked", "true");
-    } else {
-      sessionStorage.setItem("shinwari_reception_unlocked", "true");
-    }
+    localStorage.setItem("shinwari_reception_unlocked", "true");
+    localStorage.setItem("shinwari_staff_label", data.user?.email || email);
     setUserEmail(data.user?.email || email);
     loadAll();
   };
@@ -396,26 +390,21 @@ export default function UnifiedCommandCenter({
     const isMasterRec = sections.reception_passcode && sections.reception_passcode === pin;
     const isAdminPin = pin === adminPass;
 
-    if (mode === "admin" && !isAdminPin) {
-      setAuthError("Invalid Admin Passcode.");
-      return;
-    }
-    if (mode === "reception" && !matchedStaff && !isMasterRec && !isAdminPin) {
-      setAuthError("Invalid or inactive Receptionist Passcode.");
+    if (!matchedStaff && !isMasterRec && !isAdminPin) {
+      setAuthError("Invalid or inactive Passcode.");
       return;
     }
 
     if (isAdminPin) {
       setIsAdminUnlocked(true);
-      sessionStorage.setItem("shinwari_admin_unlocked", "true");
     }
     const label = isAdminPin
-      ? "Admin (Passcode)"
+      ? "Admin Session"
       : matchedStaff
       ? `${matchedStaff.name} (Reception)`
       : "Reception Desk";
-    sessionStorage.setItem("shinwari_reception_unlocked", "true");
-    sessionStorage.setItem("shinwari_staff_label", label);
+    localStorage.setItem("shinwari_reception_unlocked", "true");
+    localStorage.setItem("shinwari_staff_label", label);
     setUserEmail(label);
     loadAll();
   };
@@ -429,17 +418,17 @@ export default function UnifiedCommandCenter({
     }
     setIsAdminUnlocked(true);
     setAdminUnlockPin("");
-    sessionStorage.setItem("shinwari_admin_unlocked", "true");
-    showToast("Admin Controls unlocked!");
+    showToast("Admin Controls unlocked (Session only — locks on refresh)!");
   };
 
   const handleLogout = async () => {
+    localStorage.removeItem("shinwari_reception_unlocked");
+    localStorage.removeItem("shinwari_staff_label");
     sessionStorage.removeItem("shinwari_reception_unlocked");
     sessionStorage.removeItem("shinwari_admin_unlocked");
-    sessionStorage.removeItem("shinwari_staff_label");
     await supabase.auth.signOut();
     setUserEmail(null);
-    setIsAdminUnlocked(mode === "admin");
+    setIsAdminUnlocked(false);
   };
 
   const updateOrderStatus = async (
@@ -482,7 +471,7 @@ export default function UnifiedCommandCenter({
 
     setVerifiedOrder(match);
     if (match.status === "pending") setActiveOrderTab("pending");
-    else if (match.status === "cooking" || match.status === "ready") setActiveOrderTab("cooking");
+    else if (match.status === "cooking" || match.status === "ready") setActiveOrderTab("takeaway");
     else if (match.status === "out_for_delivery" || match.status === "arrived")
       setActiveOrderTab("out_for_delivery");
     else setActiveOrderTab("delivered");
@@ -1137,9 +1126,13 @@ export default function UnifiedCommandCenter({
   const orderTabs = [
     { key: "pending", label: "Pending", count: orders.filter((o) => o.status === "pending").length },
     {
-      key: "cooking",
-      label: "Cooking / Ready",
-      count: orders.filter((o) => o.status === "cooking" || o.status === "ready").length,
+      key: "takeaway",
+      label: "Takeaway",
+      count: orders.filter(
+        (o) =>
+          o.order_type === "takeaway" &&
+          (o.status === "cooking" || o.status === "ready")
+      ).length,
     },
     {
       key: "out_for_delivery",
@@ -1150,9 +1143,12 @@ export default function UnifiedCommandCenter({
   ];
 
   const filteredLiveOrders = orders.filter((o) => {
-    if (activeOrderTab === "cooking") return o.status === "cooking" || o.status === "ready";
-    if (activeOrderTab === "out_for_delivery")
+    if (activeOrderTab === "takeaway") {
+      return o.order_type === "takeaway" && (o.status === "cooking" || o.status === "ready");
+    }
+    if (activeOrderTab === "out_for_delivery") {
       return o.status === "out_for_delivery" || o.status === "arrived";
+    }
     return o.status === activeOrderTab;
   });
 
@@ -1638,7 +1634,7 @@ export default function UnifiedCommandCenter({
                             }
                             className="w-full rounded-xl bg-gold py-2.5 text-xs font-extrabold text-zinc-950"
                           >
-                            Accept &amp; Check-In Order
+                            Accept &amp; Move to Takeaway
                           </button>
                         )}
 

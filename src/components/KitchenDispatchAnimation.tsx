@@ -233,6 +233,70 @@ function buildSphere(radius: number, latSegs = 10, lonSegs = 14): MeshData {
   };
 }
 
+// Hammered Copper/Steel Serving Tray Mesh
+function buildTrayMesh(radialSegs = 40): MeshData {
+  const profile: Array<[number, number]> = [
+    [0.0, 0.0],
+    [0.52, 0.0],
+    [0.64, 0.08],
+    [0.66, 0.11],
+    [0.59, 0.09],
+    [0.49, 0.025],
+    [0.0, 0.025],
+  ];
+  return buildLathe(profile, radialSegs);
+}
+
+// Sculpted Organic 3D Meat Chunk (Boti) — asymmetric, seared silhouette (not a sphere)
+function buildBotiMesh(seed = 1, latSegs = 14, lonSegs = 18): MeshData {
+  const pos: number[] = [];
+  const norm: number[] = [];
+  const idx: number[] = [];
+
+  for (let i = 0; i <= latSegs; i++) {
+    const theta = (i / latSegs) * Math.PI;
+    const st = Math.sin(theta);
+    const ct = Math.cos(theta);
+    for (let j = 0; j <= lonSegs; j++) {
+      const phi = (j / lonSegs) * Math.PI * 2;
+      const sp = Math.sin(phi);
+      const cp = Math.cos(phi);
+
+      const lump =
+        1.0 +
+        0.22 * Math.sin(phi * 2.0 + seed * 1.7) * st +
+        0.16 * Math.cos(theta * 3.0 + seed * 2.3) +
+        0.11 * Math.sin(phi * 3.0 - theta * 2.0 + seed);
+      const rx = 0.21 * lump;
+      const ry = 0.14 * lump;
+      const rz = 0.16 * lump;
+
+      const nx = st * cp;
+      const ny = ct;
+      const nz = st * sp;
+      pos.push(nx * rx, ny * ry, nz * rz);
+      norm.push(nx, ny, nz);
+    }
+  }
+
+  const stride = lonSegs + 1;
+  for (let i = 0; i < latSegs; i++) {
+    for (let j = 0; j < lonSegs; j++) {
+      const a = i * stride + j;
+      const b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + (j + 1);
+      const d = i * stride + (j + 1);
+      idx.push(a, b, d, b, c, d);
+    }
+  }
+
+  return {
+    positions: new Float32Array(pos),
+    normals: new Float32Array(norm),
+    indices: new Uint16Array(idx),
+  };
+}
+
 const MESH_VERT = `
   attribute vec3 a_pos;
   attribute vec3 a_norm;
@@ -396,12 +460,14 @@ export default function KitchenDispatchAnimation({
 
     const centerX = window.innerWidth / 2;
     const centerY = window.innerHeight / 2;
+    const stageCenterX = window.innerWidth - (window.innerWidth < 640 ? 185 : 260);
+    const stageCenterY = window.innerHeight - (window.innerWidth < 640 ? 195 : 250);
     const destX = targetRect
-      ? targetRect.left + targetRect.width / 2 - centerX
-      : window.innerWidth * 0.36;
+      ? targetRect.left + targetRect.width / 2 - stageCenterX
+      : 40;
     const destY = targetRect
-      ? targetRect.top + targetRect.height / 2 - centerY
-      : -window.innerHeight * 0.42;
+      ? targetRect.top + targetRect.height / 2 - stageCenterY
+      : -window.innerHeight * 0.72;
 
     if (!gl) return;
 
@@ -477,7 +543,14 @@ export default function KitchenDispatchAnimation({
 
     const sideHandleMesh = createBuffers(buildHalfTorus(0.24, 0.048, -0.4, Math.PI + 0.4));
     const lidHandleMesh = createBuffers(buildHalfTorus(0.18, 0.038, 0, Math.PI));
-    const coalMesh = createBuffers(buildSphere(0.16, 10, 12));
+    const trayMesh = createBuffers(buildTrayMesh(44));
+    const botiMeshes = [
+      createBuffers(buildBotiMesh(1.3)),
+      createBuffers(buildBotiMesh(2.7)),
+      createBuffers(buildBotiMesh(4.1)),
+      createBuffers(buildBotiMesh(5.5)),
+      createBuffers(buildBotiMesh(6.9)),
+    ];
 
     const fireQuad = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, fireQuad);
@@ -551,12 +624,12 @@ export default function KitchenDispatchAnimation({
         const enter = easeOutCubic(p / 0.12);
         setStageStyle({
           opacity: enter,
-          transform: `translate(-50%, -50%) scale(${0.75 + enter * 0.25})`,
+          transform: `translate(0px, 0px) scale(${0.78 + enter * 0.22})`,
         });
       } else if (p < 0.68) {
         setStageStyle({
           opacity: 1,
-          transform: "translate(-50%, -50%) scale(1)",
+          transform: "translate(0px, 0px) scale(1)",
         });
       } else {
         const fly = easeInOutCubic((p - 0.68) / 0.32);
@@ -566,35 +639,22 @@ export default function KitchenDispatchAnimation({
         const op = p > 0.88 ? 1 - (p - 0.88) / 0.12 : 1;
         setStageStyle({
           opacity: Math.max(0, op),
-          transform: `translate(calc(-50% + ${tx}px), calc(-50% + ${ty}px)) scale(${sc})`,
+          transform: `translate(${tx}px, ${ty}px) scale(${sc})`,
         });
       }
 
-      // Dish image appears above, then sizzling meat/chicken pieces lift out & drop into the open Karahi
-      if (p >= 0.12 && p <= 0.38) {
-        const dp = (p - 0.12) / 0.26;
-        const arcY = -125 + easeInOutCubic(dp) * 35;
-        const op = dp < 0.7 ? Math.min(1, dp * 4.0) : 1 - (dp - 0.7) / 0.3;
+      // Dish image appears on left of Karahi; 3D Tray + Meat Botiyan lift out of it into Karahi
+      if (p >= 0.08 && p <= 0.42) {
+        const dp = (p - 0.08) / 0.34;
+        const op = dp < 0.2 ? dp * 5 : dp > 0.78 ? (1 - dp) / 0.22 : 1;
         setDishStyle({
           opacity: Math.max(0, op),
-          transform: `translate(-50%, calc(-50% + ${arcY}px)) scale(${0.95 - dp * 0.15})`,
+          transform: `translate(-140px, -65px) scale(${0.92 + Math.sin(dp * Math.PI) * 0.08})`,
         });
       } else {
         setDishStyle({ opacity: 0 });
       }
-
-      if (p >= 0.22 && p <= 0.52) {
-        const mp = (p - 0.22) / 0.30;
-        const dropY = -95 + easeInOutCubic(mp) * 115;
-        const mScale = 1.1 - mp * 0.5;
-        const mOp = mp < 0.78 ? Math.min(1, mp * 5.0) : 1 - (mp - 0.78) / 0.22;
-        setMeatPiecesStyle({
-          opacity: Math.max(0, mOp),
-          transform: `translate(-50%, calc(-50% + ${dropY}px)) scale(${mScale})`,
-        });
-      } else {
-        setMeatPiecesStyle({ opacity: 0 });
-      }
+      setMeatPiecesStyle({ opacity: 0 });
 
       // Lid opens 0..0.18, stays open 0.18..0.50, closes 0.50..0.66
       let lidLift = 0;
@@ -680,6 +740,52 @@ export default function KitchenDispatchAnimation({
 
 
 
+      // 3D Serving Tray lifting from dish image (left) and pouring realistic meat botiyan into Karahi
+      if (p >= 0.12 && p <= 0.50) {
+        const tp = (p - 0.12) / 0.38;
+        const moveK = easeInOutCubic(Math.min(1, tp * 1.45));
+        const trayX = -1.35 + moveK * 1.15;
+        const trayY = 0.55 + Math.sin(Math.min(1, tp * 1.35) * Math.PI) * 0.72;
+        const tiltK = tp > 0.42 ? Math.min(1, (tp - 0.42) / 0.28) : 0;
+        const trayTilt = -tiltK * 0.62;
+
+        let trayModel = mat4Translate(baseModel, trayX, trayY, 0.15);
+        trayModel = mat4RotateZ(trayModel, trayTilt);
+        drawMesh(
+          trayMesh,
+          mat4Multiply(proj, mat4Multiply(view, trayModel)),
+          trayModel,
+          [0.52, 0.36, 0.20],
+          [0.95, 0.72, 0.35],
+          0.25
+        );
+
+        const botiOffsets: Array<[number, number, number]> = [
+          [-0.18, 0.08, 0.06],
+          [0.05, 0.10, -0.08],
+          [0.18, 0.08, 0.08],
+          [-0.08, 0.11, 0.12],
+          [0.08, 0.09, 0.02],
+        ];
+        botiOffsets.forEach(([bx, by, bz], idx) => {
+          const dropK = tp > 0.46 ? easeInOutCubic(Math.min(1, (tp - 0.46 - idx * 0.04) / 0.34)) : 0;
+          const bX = trayX + bx * (1 - dropK * 0.55) + dropK * 0.22;
+          const bY = trayY + by - dropK * (trayY - 0.08);
+          const bZ = 0.15 + bz * (1 - dropK * 0.4);
+          let bModel = mat4Translate(baseModel, bX, bY, bZ);
+          bModel = mat4RotateY(bModel, idx * 1.1 + dropK * 1.8);
+          bModel = mat4RotateX(bModel, dropK * 1.4);
+          drawMesh(
+            botiMeshes[idx],
+            mat4Multiply(proj, mat4Multiply(view, bModel)),
+            bModel,
+            [0.44, 0.16, 0.08],
+            [0.92, 0.52, 0.16],
+            fireIntensity * 0.45
+          );
+        });
+      }
+
       let lidModel = mat4Translate(baseModel, 0, 0.29 + lidLift, 0);
       lidModel = mat4RotateX(lidModel, lidTilt);
       drawMesh(
@@ -721,7 +827,7 @@ export default function KitchenDispatchAnimation({
 
       <div
         style={stageStyle}
-        className="fixed left-1/2 top-1/2 w-[340px] h-[340px] sm:w-[440px] sm:h-[440px] flex items-center justify-center"
+        className="fixed right-2 sm:right-10 bottom-6 sm:bottom-12 w-[320px] h-[320px] sm:w-[420px] sm:h-[420px] flex items-center justify-center"
       >
         <canvas ref={webglRef} className="w-full h-full" />
 

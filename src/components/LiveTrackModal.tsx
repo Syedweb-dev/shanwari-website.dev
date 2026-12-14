@@ -113,6 +113,8 @@ export default function LiveTrackModal({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [liveRecords, setLiveRecords] = useState<Record<string, OrderRecord>>({});
   const [loading, setLoading] = useState(false);
+  const [promisedMinutes, setPromisedMinutes] = useState(35);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const syncOrders = useCallback(async () => {
     const list = readStoredActiveOrders();
@@ -121,7 +123,20 @@ export default function LiveTrackModal({
       setSelectedId(list[0].orderId);
     }
 
-    if (!isSupabaseConfigured || list.length === 0) return;
+    if (!isSupabaseConfigured) return;
+
+    supabase
+      .from("sla_settings")
+      .select("promised_minutes")
+      .eq("id", 1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data?.promised_minutes) {
+          setPromisedMinutes(Number(data.promised_minutes));
+        }
+      });
+
+    if (list.length === 0) return;
 
     setLoading(true);
     const updatedMap: Record<string, OrderRecord> = {};
@@ -173,7 +188,11 @@ export default function LiveTrackModal({
     if (!isOpen) return;
     syncOrders();
     const timer = setInterval(syncOrders, 4000);
-    return () => clearInterval(timer);
+    const tick = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => {
+      clearInterval(timer);
+      clearInterval(tick);
+    };
   }, [isOpen, syncOrders]);
 
   if (!isOpen) return null;
@@ -205,16 +224,16 @@ export default function LiveTrackModal({
   const isTakeaway = orderType === "takeaway";
   const steps = isTakeaway
     ? [
-        { key: "pending", label: "Received" },
+        { key: "pending", label: "Pending" },
         { key: "cooking", label: "Preparing" },
-        { key: "ready", label: "Ready for Pickup" },
+        { key: "ready", label: "Ready" },
         { key: "delivered", label: "Verified & Paid" },
       ]
     : [
-        { key: "pending", label: "Received" },
+        { key: "pending", label: "Pending" },
         { key: "cooking", label: "Preparing" },
-        { key: "out_for_delivery", label: "On Way" },
-        { key: "arrived", label: "At Gate" },
+        { key: "out_for_delivery", label: "On the Way" },
+        { key: "arrived", label: "At the Gate" },
         { key: "delivered", label: "Delivered" },
       ];
 
@@ -233,6 +252,52 @@ export default function LiveTrackModal({
         steps.findIndex((s) => s.key === status)
       );
 
+  // Circular Timer & Status Calculation
+  const startIso = live?.accepted_at || live?.ordered_at || activeItem?.createdAt;
+  const startMs = startIso ? new Date(startIso).getTime() : nowMs;
+  const totalSec = Math.max(1, promisedMinutes * 60);
+  const elapsedSec = Math.max(0, Math.floor((nowMs - startMs) / 1000));
+  const remSec = Math.max(0, totalSec - elapsedSec);
+  const minsLeft = String(Math.floor(remSec / 60)).padStart(2, "0");
+  const secsLeft = String(remSec % 60).padStart(2, "0");
+
+  const statusLabel =
+    status === "pending"
+      ? "Pending"
+      : status === "cooking" || status === "ready"
+      ? isTakeaway
+        ? "Ready for Pickup"
+        : "Preparing"
+      : status === "out_for_delivery"
+      ? "On the Way"
+      : status === "arrived"
+      ? "At the Gate"
+      : "Delivered";
+
+  const statusColor =
+    status === "arrived"
+      ? "#34d399"
+      : status === "out_for_delivery"
+      ? "#f59e0b"
+      : status === "pending"
+      ? "#94a3b8"
+      : "#fbbf24";
+
+  const ringRadius = 74;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const statusRatio =
+    status === "delivered"
+      ? 1
+      : status === "arrived"
+      ? 0.9
+      : status === "out_for_delivery"
+      ? 0.68
+      : status === "cooking" || status === "ready"
+      ? 0.42
+      : 0.18;
+  const ringRatio = !isTakeaway && startIso ? Math.max(0.08, remSec / totalSec) : statusRatio;
+  const ringDashOffset = ringCircumference * (1 - ringRatio);
+
   return (
     <div
       className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-md"
@@ -240,10 +305,10 @@ export default function LiveTrackModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-[#0e121a] border border-white/15 text-white shadow-[0_28px_80px_rgba(0,0,0,0.75)]"
+        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl bg-[#0e121a] border border-white/15 text-white shadow-[0_28px_80px_rgba(0,0,0,0.75)]"
       >
         {/* Formal Header */}
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-6 py-4 bg-[#0e121a]/95 backdrop-blur-xl border-b border-white/10">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-5 sm:px-6 py-4 bg-[#0e121a]/95 backdrop-blur-xl border-b border-white/10">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">
               {hotelName} • Live Order Desk
@@ -313,37 +378,110 @@ export default function LiveTrackModal({
                 </div>
               )}
 
-              {/* Order Summary Banner */}
-              <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 sm:p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-display text-2xl font-extrabold text-amber-300">
-                        Order #{orderNumber}
-                      </span>
-                      <span className="rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-                        {orderType === "takeaway" ? "Takeaway Pickup" : "Home Delivery"}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      Identity Ref: <span className="font-mono text-slate-200">{identityNumber}</span>
-                    </p>
+              {/* TOP: Formal OTP + QR Code Verification Card */}
+              <div className="rounded-2xl bg-gradient-to-br from-amber-500/15 via-[#171c28] to-emerald-500/10 border border-amber-400/35 p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-4 items-center">
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-display text-xl font-extrabold text-amber-300">
+                      Order #{orderNumber}
+                    </span>
+                    <span className="rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                      {isTakeaway ? "Takeaway Pickup" : "Home Delivery"}
+                    </span>
                   </div>
 
-                  <div className="text-right">
-                    <div className="text-[10px] uppercase tracking-widest text-slate-400">
-                      Current Status
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 border border-amber-400/30 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                    <KeyRound className="h-3 w-3" />
+                    {isTakeaway
+                      ? "Counter Payment & Pickup OTP"
+                      : "Rider Handover 5-Digit OTP"}
+                  </div>
+
+                  <div className="font-mono text-3xl sm:text-4xl font-black tracking-[0.26em] text-white">
+                    {otpCode}
+                  </div>
+
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    {isTakeaway
+                      ? "Counter par payment aur order receive karne ke liye yehi OTP ya QR code dikhayein."
+                      : "Rider ke gate par pohanchne par ye 5-digit OTP verify karwayein."}
+                  </p>
+                </div>
+
+                <div className="flex flex-col items-center gap-1.5 bg-white rounded-2xl p-2.5 shadow-lg mx-auto sm:mx-0">
+                  <img
+                    src={qrUrl}
+                    alt={`Order #${orderNumber} QR Pass`}
+                    className="h-24 w-24 sm:h-28 sm:w-28 object-contain"
+                  />
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-zinc-800">
+                    <QrCode className="h-3 w-3" />
+                    #{orderNumber} • {otpCode}
+                  </span>
+                </div>
+              </div>
+
+              {/* CIRCULAR TIMER & LIVE STATUS DIAL */}
+              <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-5 flex flex-col items-center gap-5">
+                <div className="relative h-44 w-44 flex items-center justify-center">
+                  <svg className="h-44 w-44 -rotate-90" viewBox="0 0 180 180">
+                    <circle
+                      cx="90"
+                      cy="90"
+                      r={ringRadius}
+                      fill="none"
+                      stroke="rgba(255,255,255,0.08)"
+                      strokeWidth="10"
+                    />
+                    <circle
+                      cx="90"
+                      cy="90"
+                      r={ringRadius}
+                      fill="none"
+                      stroke={statusColor}
+                      strokeWidth="10"
+                      strokeLinecap="round"
+                      strokeDasharray={ringCircumference}
+                      strokeDashoffset={ringDashOffset}
+                      className="transition-all duration-700"
+                    />
+                  </svg>
+
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
+                    {!isTakeaway && (
+                      <div className="inline-flex items-center gap-1 font-mono text-2xl font-black text-white">
+                        <Clock className="h-4 w-4 text-amber-300" />
+                        <span>
+                          {minsLeft}:{secsLeft}
+                        </span>
+                      </div>
+                    )}
+                    <div
+                      className={`font-display text-sm font-extrabold uppercase tracking-wider mt-1 ${
+                        status === "arrived"
+                          ? "text-emerald-300"
+                          : status === "out_for_delivery"
+                          ? "text-amber-300"
+                          : "text-slate-200"
+                      }`}
+                    >
+                      {statusLabel}
                     </div>
-                    <div className="text-sm font-extrabold uppercase text-white flex items-center justify-end gap-1.5">
-                      <Clock className="h-3.5 w-3.5 text-amber-300" />
-                      {status.replace(/_/g, " ")}
-                    </div>
+                    {!isTakeaway && (
+                      <div className="text-[10px] text-slate-400 mt-0.5">
+                        {status === "pending"
+                          ? "Confirming order..."
+                          : status === "arrived"
+                          ? "Rider is at your gate"
+                          : `${promisedMinutes}m SLA Timer`}
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 {/* Progress Bar */}
                 <div
-                  className={`grid gap-2 pt-1 ${
+                  className={`w-full grid gap-2 ${
                     isTakeaway ? "grid-cols-4" : "grid-cols-5"
                   }`}
                 >
@@ -368,45 +506,6 @@ export default function LiveTrackModal({
                       </div>
                     );
                   })}
-                </div>
-              </div>
-
-              {/* Formal OTP + QR Code Verification Card */}
-              <div className="rounded-2xl bg-gradient-to-br from-amber-500/15 via-[#171c28] to-emerald-500/10 border border-amber-400/35 p-5 grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-5 items-center">
-                <div className="space-y-3">
-                  <div className="inline-flex items-center gap-2 rounded-full bg-amber-400/15 border border-amber-400/30 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                    <KeyRound className="h-3.5 w-3.5" />
-                    {isTakeaway
-                      ? "Counter Payment & Pickup OTP"
-                      : "Rider Handover Verification OTP"}
-                  </div>
-
-                  <div>
-                    <div className="text-[11px] text-slate-400 uppercase tracking-widest">
-                      5-Digit Security OTP
-                    </div>
-                    <div className="mt-1 font-mono text-3xl sm:text-4xl font-black tracking-[0.26em] text-white">
-                      {otpCode}
-                    </div>
-                  </div>
-
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    {isTakeaway
-                      ? "Counter par payment aur order receive karne se pehle receptionist ko yehi 5-digit OTP batayein ya QR code scan karwayein."
-                      : "Rider ke pohanchne par order receive karte waqt ye 5-digit OTP verify karwayein."}
-                  </p>
-                </div>
-
-                <div className="flex flex-col items-center gap-2 bg-white rounded-2xl p-3 shadow-lg mx-auto sm:mx-0">
-                  <img
-                    src={qrUrl}
-                    alt={`Order #${orderNumber} QR Pass`}
-                    className="h-28 w-28 sm:h-32 sm:w-32 object-contain"
-                  />
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-zinc-800">
-                    <QrCode className="h-3 w-3" />
-                    #{orderNumber} • {otpCode}
-                  </span>
                 </div>
               </div>
 

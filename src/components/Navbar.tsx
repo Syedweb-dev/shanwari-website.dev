@@ -109,7 +109,7 @@ export default function Navbar({
   return (
     <>
       <header className="fixed top-3 inset-x-0 z-50 px-3 sm:px-6 pointer-events-none">
-        <div className="mx-auto max-w-7xl pointer-events-auto rounded-full bg-zinc-950/80 backdrop-blur-2xl border border-white/15 shadow-[0_18px_45px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.22)] px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div className="mx-auto max-w-7xl pointer-events-auto rounded-full bg-zinc-950/85 backdrop-blur-2xl border border-white/15 shadow-[0_18px_45px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.22)] px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
           {/* Brand */}
           <Link href="/" className="flex items-center gap-3 min-w-0">
             <img
@@ -122,13 +122,13 @@ export default function Navbar({
               onError={(e) => {
                 (e.currentTarget as HTMLImageElement).src = "/images/shinwari-logo.png";
               }}
-              className="h-10 w-10 rounded-xl object-cover shrink-0"
+              className="h-8 w-8 sm:h-10 sm:w-10 rounded-xl object-cover shrink-0"
             />
             <div className="min-w-0">
               <div className="font-display text-sm sm:text-base font-extrabold tracking-wide text-white truncate">
                 {settings.hotel_name}
               </div>
-              <div className="text-[10px] font-semibold tracking-widest uppercase text-amber-200/80 truncate">
+              <div className="hidden sm:block text-[10px] font-semibold tracking-widest uppercase text-amber-200/80 truncate">
                 {settings.location_label}
               </div>
             </div>
@@ -160,6 +160,12 @@ export default function Navbar({
             >
               Mission &amp; Vision
             </Link>
+            <Link
+              href="/privacy-policy"
+              className="rounded-full px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:bg-white/10 hover:text-white transition-colors"
+            >
+              Privacy Policy
+            </Link>
             <button
               type="button"
               onClick={() => setTrackOpen(true)}
@@ -188,7 +194,7 @@ export default function Navbar({
               ref={cartIconRef}
               type="button"
               onClick={onOpenCart}
-              className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-extrabold text-zinc-950 shadow-[0_8px_22px_rgba(212,175,55,0.4)] transition-all active:scale-95"
+              className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-gold hover:bg-amber-300 px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-extrabold text-zinc-950 shadow-[0_8px_22px_rgba(212,175,55,0.4)] transition-all active:scale-95"
             >
               <ShoppingBag className="h-3.5 w-3.5" />
               <span>{orderBtnLabel}</span>
@@ -204,7 +210,7 @@ export default function Navbar({
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
               aria-label="Toggle Menu"
-              className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white"
+              className="md:hidden inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white shrink-0"
             >
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -259,6 +265,20 @@ export default function Navbar({
               className="block rounded-2xl px-4 py-3 text-sm font-semibold text-white hover:bg-white/10"
             >
               {aboutLabel} Us
+            </Link>
+            <Link
+              href="/about#mission-vision"
+              onClick={() => setMobileOpen(false)}
+              className="block rounded-2xl px-4 py-3 text-sm font-semibold text-amber-200 hover:bg-white/10"
+            >
+              Mission &amp; Vision
+            </Link>
+            <Link
+              href="/privacy-policy"
+              onClick={() => setMobileOpen(false)}
+              className="block rounded-2xl px-4 py-3 text-sm font-semibold text-zinc-200 hover:bg-white/10"
+            >
+              Privacy Policy
             </Link>
             <button
               type="button"
