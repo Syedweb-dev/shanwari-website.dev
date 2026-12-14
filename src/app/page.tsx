@@ -92,7 +92,7 @@ export default function HomePage() {
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const updateCart = useCallback((updater: (prev: CartItem[]) => CartItem[]) => {
-    updateCart((prev) => {
+    setCart((prev) => {
       const next = updater(prev);
       try {
         localStorage.setItem("shinwari_cart", JSON.stringify(next));
@@ -238,7 +238,7 @@ export default function HomePage() {
   };
 
   const handleUpdateQuantity = (cartId: string, delta: number) => {
-    setCart((prev) =>
+    updateCart((prev) =>
       prev
         .map((item) =>
           item.cartId === cartId

@@ -63,7 +63,7 @@ export default function FullMenuPage() {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const updateCart = useCallback((updater: (prev: CartItem[]) => CartItem[]) => {
-    updateCart((prev) => {
+    setCart((prev) => {
       const next = updater(prev);
       try {
         localStorage.setItem("shinwari_cart", JSON.stringify(next));
@@ -197,7 +197,7 @@ export default function FullMenuPage() {
   };
 
   const handleUpdateQuantity = (cartId: string, delta: number) => {
-    setCart((prev) =>
+    updateCart((prev) =>
       prev
         .map((item) =>
           item.cartId === cartId
