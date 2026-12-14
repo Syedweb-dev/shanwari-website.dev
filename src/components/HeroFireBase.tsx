@@ -37,7 +37,7 @@ const FRAG_SRC = `
   float fbm(vec2 p) {
     float v = 0.0;
     float amp = 0.5;
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < 3; i++) {
       v += amp * noise(p);
       p = p * 2.02 + vec2(3.1, 7.4);
       amp *= 0.5;
@@ -103,7 +103,7 @@ export default function HeroFireBase() {
     const startTime = performance.now();
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+      const dpr = 1.0;
       const rect = canvas.getBoundingClientRect();
       canvas.width = Math.max(1, Math.floor(rect.width * dpr));
       canvas.height = Math.max(1, Math.floor(rect.height * dpr));
@@ -169,7 +169,10 @@ export default function HeroFireBase() {
               : null;
           if (observer) observer.observe(canvas);
 
-          const render = (now: number) => {
+          let lastFrame = 0;
+    const render = (now: number) => {
+      if (now - lastFrame < 33) { rafId = requestAnimationFrame(render); return; }
+      lastFrame = now;
             if (!isVisible) {
               rafId = 0;
               return;

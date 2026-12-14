@@ -93,7 +93,7 @@ export default function FullMenuPage() {
     const loadData = async () => {
       try {
         const timeout = new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("timeout")), 6500)
+          setTimeout(() => reject(new Error("timeout")), 4000)
         );
         const fetchAll = Promise.all([
           supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),

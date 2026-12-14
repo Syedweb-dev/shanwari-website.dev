@@ -420,14 +420,14 @@ export default function RiderPortalPage() {
                       }`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2.5 text-xs font-bold"
+                      className="inline-flex items-center justify-center gap-1.5 rounded border border-[#c3c4c7] bg-[#f6f7f7] hover:bg-[#e5e7eb] text-[#1d2327] py-2.5 text-xs font-bold"
                     >
                       <Navigation className="h-3.5 w-3.5 text-sky-400" />
                       Maps
                     </a>
                     <a
                       href={`tel:${o.customer_phone}`}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2.5 text-xs font-bold"
+                      className="inline-flex items-center justify-center gap-1.5 rounded border border-[#c3c4c7] bg-[#f6f7f7] hover:bg-[#e5e7eb] text-[#1d2327] py-2.5 text-xs font-bold"
                     >
                       <Phone className="h-3.5 w-3.5 text-emerald-400" />
                       Call
@@ -435,7 +435,7 @@ export default function RiderPortalPage() {
                     <button
                       disabled={!within100m || o.status === "arrived"}
                       onClick={() => handleReachedGate(o)}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-500/20 disabled:opacity-40 py-2.5 text-xs font-bold text-amber-200"
+                      className="inline-flex items-center justify-center gap-1.5 rounded bg-[#d97706] hover:bg-[#b45309] disabled:bg-[#e5e7eb] disabled:text-[#6b7280] disabled:border disabled:border-[#d1d5db] py-2.5 text-xs font-bold text-white transition"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Reached Gate

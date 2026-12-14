@@ -104,7 +104,7 @@ interface MeshData {
   indices: Uint16Array;
 }
 
-function buildLathe(profile: [number, number][], radialSegs = 56): MeshData {
+function buildLathe(profile: [number, number][], radialSegs = 84): MeshData {
   const pos: number[] = [];
   const norm: number[] = [];
   const idx: number[] = [];
@@ -153,8 +153,8 @@ function buildHalfTorus(
   minorR: number,
   arcStart: number,
   arcEnd: number,
-  uSegs = 22,
-  vSegs = 14
+  uSegs = 32,
+  vSegs = 18
 ): MeshData {
   const pos: number[] = [];
   const norm: number[] = [];
@@ -367,6 +367,7 @@ export default function KitchenDispatchAnimation({
   const webglRef = useRef<HTMLCanvasElement>(null);
   const [phaseLabel, setPhaseLabel] = useState("Opening Karahi...");
   const [dishStyle, setDishStyle] = useState<React.CSSProperties>({ opacity: 0 });
+  const [meatPiecesStyle, setMeatPiecesStyle] = useState<React.CSSProperties>({ opacity: 0 });
   const [stageStyle, setStageStyle] = useState<React.CSSProperties>({
     opacity: 0,
     transform: "translate(-50%, -50%) scale(0.75)",
@@ -384,7 +385,7 @@ export default function KitchenDispatchAnimation({
       antialias: true,
     });
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     const size = window.innerWidth < 640 ? 340 : 440;
     canvas.width = size * dpr;
     canvas.height = size * dpr;
@@ -569,20 +570,30 @@ export default function KitchenDispatchAnimation({
         });
       }
 
-      // Dish drops smoothly into the open Karahi (0.16 -> 0.50), then lid immediately closes
-      if (p >= 0.16 && p <= 0.50) {
-        const dp = (p - 0.16) / 0.34;
-        const arcY = dp < 0.45
-          ? 165 - easeOutCubic(dp / 0.45) * 245
-          : -80 + easeInOutCubic((dp - 0.45) / 0.55) * 95;
-        const sc = dp < 0.45 ? 0.78 + dp * 0.45 : Math.max(0.28, 1.0 - (dp - 0.45) * 1.25);
-        const op = dp > 0.82 ? 1 - (dp - 0.82) / 0.18 : Math.min(1, dp * 4.5);
+      // Dish image appears above, then sizzling meat/chicken pieces lift out & drop into the open Karahi
+      if (p >= 0.12 && p <= 0.38) {
+        const dp = (p - 0.12) / 0.26;
+        const arcY = -125 + easeInOutCubic(dp) * 35;
+        const op = dp < 0.7 ? Math.min(1, dp * 4.0) : 1 - (dp - 0.7) / 0.3;
         setDishStyle({
           opacity: Math.max(0, op),
-          transform: `translate(-50%, calc(-50% + ${arcY}px)) scale(${sc}) rotate(${(dp - 0.5) * 10}deg)`,
+          transform: `translate(-50%, calc(-50% + ${arcY}px)) scale(${0.95 - dp * 0.15})`,
         });
       } else {
         setDishStyle({ opacity: 0 });
+      }
+
+      if (p >= 0.22 && p <= 0.52) {
+        const mp = (p - 0.22) / 0.30;
+        const dropY = -95 + easeInOutCubic(mp) * 115;
+        const mScale = 1.1 - mp * 0.5;
+        const mOp = mp < 0.78 ? Math.min(1, mp * 5.0) : 1 - (mp - 0.78) / 0.22;
+        setMeatPiecesStyle({
+          opacity: Math.max(0, mOp),
+          transform: `translate(-50%, calc(-50% + ${dropY}px)) scale(${mScale})`,
+        });
+      } else {
+        setMeatPiecesStyle({ opacity: 0 });
       }
 
       // Lid opens 0..0.18, stays open 0.18..0.50, closes 0.50..0.66
@@ -667,23 +678,9 @@ export default function KitchenDispatchAnimation({
         fireIntensity * 0.4
       );
 
-      coalOffsets.forEach(([cx, cy, cz, sc], idx) => {
-        let coalM = mat4Translate(baseModel, cx, cy, cz);
-        coalM = mat4RotateY(coalM, idx * 1.1);
-        coalM = mat4Scale(coalM, sc, sc * 0.75, sc);
-        const pulse = 0.55 + 0.3 * Math.sin(elapsed * 0.008 + idx);
-        drawMesh(
-          coalMesh,
-          mat4Multiply(proj, mat4Multiply(view, coalM)),
-          coalM,
-          [0.24, 0.06, 0.02],
-          [1.0, 0.42, 0.05],
-          fireIntensity,
-          pulse * 0.85
-        );
-      });
 
-      let lidModel = mat4Translate(baseModel, 0, 0.32 + lidLift, 0);
+
+      let lidModel = mat4Translate(baseModel, 0, 0.29 + lidLift, 0);
       lidModel = mat4RotateX(lidModel, lidTilt);
       drawMesh(
         lidMesh,
@@ -730,13 +727,23 @@ export default function KitchenDispatchAnimation({
 
         <div
           style={dishStyle}
-          className="absolute left-1/2 top-1/2 w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden shadow-[0_18px_45px_rgba(249,115,22,0.55)] ring-2 ring-amber-400/80"
+          className="absolute left-1/2 top-1/2 w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden shadow-[0_18px_45px_rgba(249,115,22,0.55)] ring-2 ring-amber-400/80"
         >
           <img
             src={activeDispatch.image}
             alt={activeDispatch.name}
             className="w-full h-full object-cover"
           />
+        </div>
+
+        {/* Sizzling Meat / Tikka Pieces Lifting & Dropping into Open Karahi */}
+        <div
+          style={meatPiecesStyle}
+          className="absolute left-1/2 top-1/2 flex items-center justify-center gap-1.5 pointer-events-none"
+        >
+          <span className="h-5 w-6 rounded-[45%] bg-gradient-to-br from-amber-700 via-orange-800 to-stone-900 border border-amber-400/60 shadow-[0_0_12px_rgba(249,115,22,0.8)] rotate-12" />
+          <span className="h-6 w-7 rounded-[42%] bg-gradient-to-br from-orange-700 via-red-900 to-stone-950 border border-amber-400/70 shadow-[0_0_16px_rgba(249,115,22,0.9)] -translate-y-2 -rotate-6" />
+          <span className="h-5 w-6 rounded-[48%] bg-gradient-to-br from-amber-600 via-orange-900 to-stone-900 border border-amber-400/60 shadow-[0_0_12px_rgba(249,115,22,0.8)] -rotate-12" />
         </div>
 
         <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap px-4 py-1.5 rounded-full bg-black/75 border border-amber-500/40 text-amber-300 text-xs font-bold tracking-wide shadow-lg">

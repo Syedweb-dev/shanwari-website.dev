@@ -2,12 +2,12 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Shield } from "lucide-react";
-import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import { DEFAULT_SITE_SETTINGS } from "@/lib/utils";
-import { SiteSettings } from "@/lib/types";
+import { ArrowLeft, ShieldCheck, Lock, MapPin, Cookie } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { SiteSettings } from "@/lib/types";
+import { DEFAULT_SITE_SETTINGS } from "@/lib/utils";
 
 export default function PrivacyPolicyPage() {
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
@@ -25,64 +25,87 @@ export default function PrivacyPolicyPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#F8F9FB] text-zinc-900">
+    <div className="min-h-screen bg-[#07080b] text-white flex flex-col">
       <Navbar settings={settings} cartCount={0} onOpenCart={() => {}} />
 
-      <main className="pt-32 pb-20 px-4 sm:px-6 mx-auto max-w-4xl space-y-8">
+      <main className="flex-1 pt-28 pb-16 px-4 sm:px-6 mx-auto max-w-4xl w-full space-y-8">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-goldSoft hover:text-zinc-950"
+          className="inline-flex items-center gap-2 text-xs font-bold text-amber-300 hover:text-amber-200"
         >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Menu
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to Home
         </Link>
 
-        <div className="glass-light rounded-3xl p-8 sm:p-12 space-y-6">
-          <div className="flex items-center gap-3">
-            <Shield className="h-6 w-6 text-goldSoft" />
-            <h1 className="font-display text-3xl sm:text-4xl font-bold text-zinc-950">
-              Privacy Policy
+        <div className="glass-panel rounded-3xl p-7 sm:p-10 border border-white/10 space-y-6">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-amber-400">
+              <ShieldCheck className="h-4 w-4" />
+              <span>Privacy Policy &amp; Terms</span>
+            </div>
+            <h1 className="font-display text-3xl sm:text-4xl font-bold">
+              {settings.hotel_name} — Privacy Policy
             </h1>
+            <p className="text-xs text-slate-400">
+              Last updated: December 2026 • {settings.location_label}
+            </p>
           </div>
 
-          <div className="space-y-5 text-sm text-zinc-700 leading-relaxed">
-            <section>
-              <h2 className="text-base font-bold text-zinc-950 mb-1.5">
-                1. Information We Collect
+          <div className="space-y-5 text-sm text-slate-300 leading-relaxed">
+            <section className="space-y-2">
+              <h2 className="font-display text-lg font-bold text-white flex items-center gap-2">
+                <Lock className="h-4 w-4 text-amber-400" />
+                1. Information We Collect When You Order
               </h2>
               <p>
-                When you place an order with {settings.hotel_name}, we collect your name, mobile number, delivery address, and optional GPS coordinates solely to prepare and deliver your food accurately.
+                To prepare and deliver your food accurately, we collect only the details you provide during checkout:
+              </p>
+              <ul className="list-disc pl-5 space-y-1 text-slate-300">
+                <li><strong>Name &amp; Mobile Number:</strong> Used to confirm your order, send your 5-digit OTP/QR verification pass, and contact you upon rider arrival.</li>
+                <li><strong>Delivery Address &amp; Cooking Notes:</strong> Used by our kitchen and delivery rider to fulfill your order accurately.</li>
+                <li><strong>Optional GPS Location (Latitude/Longitude):</strong> Collected only if you grant browser location permission during delivery checkout to verify our 35-Minute On-Time Delivery radius and help the rider reach your gate faster.</li>
+              </ul>
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="font-display text-lg font-bold text-white flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-amber-400" />
+                2. How We Use &amp; Protect Your Data
+              </h2>
+              <p>
+                Your order details are stored securely in our database solely to process your order, generate your digital invoice/tracking pass, and verify delivery via OTP. We <strong>never sell, rent, or share</strong> your personal phone number or address with third-party marketers.
               </p>
             </section>
 
-            <section>
-              <h2 className="text-base font-bold text-zinc-950 mb-1.5">
-                2. GPS Location Permission
+            <section className="space-y-2">
+              <h2 className="font-display text-lg font-bold text-white flex items-center gap-2">
+                <Cookie className="h-4 w-4 text-amber-400" />
+                3. Cookies &amp; Local Browser Storage
               </h2>
               <p>
-                Your browser GPS pin is only requested with your explicit permission during Home Delivery checkout. It is shared strictly with the assigned rider to locate your doorstep and verify our On-Time Delivery Guarantee.
+                We use essential browser storage (`localStorage` and cookies) to keep items in your cart, remember your theme preference (Dark/Light), and display your active Live Track order pass without requiring you to create an account.
               </p>
             </section>
 
-            <section>
-              <h2 className="text-base font-bold text-zinc-950 mb-1.5">
-                3. 5-Digit Delivery OTP & Invoice Records
+            <section className="space-y-2">
+              <h2 className="font-display text-lg font-bold text-white">
+                4. 35-Minute Delivery Guarantee Terms
               </h2>
               <p>
-                Each order generates a private 5-digit OTP visible only on your tracking screen so your order cannot be handed to the wrong person. Digital invoice snapshots are retained securely for billing and customer support.
+                When our On-Time Guarantee is active, orders placed within the eligible delivery radius carry a live countdown timer. Force majeure events, severe weather, or incorrect address/unreachable phone numbers may affect eligibility.
               </p>
             </section>
 
-            <section>
-              <h2 className="text-base font-bold text-zinc-950 mb-1.5">
-                4. Contact Us
+            <section className="space-y-2 pt-3 border-t border-white/10">
+              <h2 className="font-display text-lg font-bold text-white">
+                5. Contact Us
               </h2>
               <p>
-                For any questions regarding your order data or privacy, contact us at{" "}
-                <span className="text-goldSoft font-semibold">
+                For any questions or to request removal of your order contact details, reach us at{" "}
+                <a href={`tel:${settings.phone_number}`} className="text-amber-300 font-bold hover:underline">
                   {settings.phone_number}
-                </span>
-                .
+                </a>{" "}
+                or visit us at {settings.sections.footer.address}.
               </p>
             </section>
           </div>
