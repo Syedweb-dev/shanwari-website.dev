@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 
 export interface KitchenDispatchPayload {
-  id: string;
+  id: string | number;
   name: string;
   image: string;
 }
