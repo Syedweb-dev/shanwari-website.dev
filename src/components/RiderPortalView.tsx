@@ -2,9 +2,11 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  Banknote,
   Bike,
   CheckCircle2,
   ChevronDown,
+  Eye,
   KeyRound,
   LogOut,
   MapPin,
@@ -14,6 +16,21 @@ import {
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { OrderRecord } from "@/lib/types";
+
+interface RiderOrderItem {
+  name: string;
+  variation?: string;
+  quantity: number;
+  unit_price?: number;
+  line_total?: number;
+  addons?: Array<{ label: string; price?: number }>;
+}
+
+type RiderOrderRecord = OrderRecord & {
+  grand_total?: number;
+  billing_status?: string;
+  items?: RiderOrderItem[];
+};
 import { formatRs } from "@/lib/utils";
 
 export interface RiderSession {
@@ -49,9 +66,9 @@ export default function RiderPortalView({
   const [riderAcc, setRiderAcc] = useState<number | null>(null);
   const [gpsError, setGpsError] = useState("");
 
-  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [orders, setOrders] = useState<RiderOrderRecord[]>([]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [otpModalOrder, setOtpModalOrder] = useState<OrderRecord | null>(null);
+  const [otpModalOrder, setOtpModalOrder] = useState<RiderOrderRecord | null>(null);
   const [otpInput, setOtpInput] = useState("");
   const [actionMsg, setActionMsg] = useState("");
 
@@ -89,7 +106,7 @@ export default function RiderPortalView({
       }
       return;
     }
-    if (Array.isArray(data)) setOrders(data as OrderRecord[]);
+    if (Array.isArray(data)) setOrders(data as RiderOrderRecord[]);
   }, [session, onSessionExpired]);
 
   useEffect(() => {
@@ -98,7 +115,7 @@ export default function RiderPortalView({
     return () => clearInterval(poll);
   }, [fetchOrders]);
 
-  const handleReachedGate = async (o: OrderRecord) => {
+  const handleReachedGate = async (o: RiderOrderRecord) => {
     if (!session || riderLat == null || riderLng == null) return;
     const { error } = await supabase.rpc("rider_reached_gate", {
       p_order_id: o.id,
@@ -247,6 +264,12 @@ export default function RiderPortalView({
                   : null;
               const within100m = distMeters !== null && distMeters <= 100;
               const inv = Array.isArray(o.invoices) ? o.invoices[0] : o.invoices;
+              const orderTotal = Number(o.grand_total ?? inv?.grand_total ?? 0);
+              const orderItems = Array.isArray(o.items)
+                ? o.items
+                : Array.isArray(inv?.items_snapshot)
+                ? inv.items_snapshot
+                : [];
               const expanded = expandedId === o.id;
 
               return (
@@ -276,11 +299,14 @@ export default function RiderPortalView({
                       <div className="text-xs text-slate-600 break-words">{o.delivery_address}</div>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="font-bold text-sm text-[#2271b1]">
-                        {formatRs(inv?.grand_total || 0)}
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        Total Bill
+                      </div>
+                      <div className="font-extrabold text-base text-[#2271b1]">
+                        {formatRs(orderTotal)}
                       </div>
                       <ChevronDown
-                        className={`h-4 w-4 ml-auto mt-2 transition-transform ${
+                        className={`h-4 w-4 ml-auto mt-1 transition-transform ${
                           expanded ? "rotate-180" : ""
                         }`}
                       />
@@ -288,21 +314,57 @@ export default function RiderPortalView({
                   </div>
 
                   {expanded && (
-                    <div className="border-t border-slate-200 pt-3 text-xs space-y-1 text-slate-700">
-                      {inv?.items_snapshot?.map((it, idx) => (
-                        <div key={idx}>
-                          {it.quantity}x {it.name}
+                    <div className="border-t border-slate-200 pt-3 text-xs space-y-2 text-slate-700 bg-slate-50 rounded-lg p-3">
+                      <div className="font-bold uppercase tracking-wider text-[10px] text-slate-500">
+                        Order Items &amp; Bill Details
+                      </div>
+                      {orderItems.length === 0 ? (
+                        <div className="text-slate-500">No item breakdown available.</div>
+                      ) : (
+                        <div className="space-y-1.5">
+                          {orderItems.map((it, idx) => (
+                            <div key={idx} className="flex items-start justify-between gap-2">
+                              <div>
+                                <span className="font-semibold text-[#1d2327]">
+                                  {it.quantity}x {it.name}
+                                </span>
+                                {it.variation && (
+                                  <span className="text-slate-500"> ({it.variation})</span>
+                                )}
+                                {Array.isArray(it.addons) && it.addons.length > 0 && (
+                                  <div className="text-[11px] text-slate-500">
+                                    + {it.addons.map((a) => a.label).join(", ")}
+                                  </div>
+                                )}
+                              </div>
+                              <span className="font-bold text-[#1d2327] shrink-0">
+                                {formatRs(Number(it.line_total ?? (it.unit_price || 0) * it.quantity))}
+                              </span>
+                            </div>
+                          ))}
                         </div>
-                      ))}
+                      )}
+                      <div className="border-t border-slate-200 pt-2 flex items-center justify-between font-extrabold text-sm text-[#2271b1]">
+                        <span>Total Payable</span>
+                        <span>{formatRs(orderTotal)}</span>
+                      </div>
                       {o.cooking_notes && (
                         <div className="text-amber-700 font-semibold pt-1">
-                          Note: {o.cooking_notes}
+                          Cooking Note: {o.cooking_notes}
                         </div>
                       )}
                     </div>
                   )}
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedId(expanded ? null : o.id)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded border border-[#c3c4c7] bg-[#f6f7f7] hover:bg-[#e5e7eb] text-[#1d2327] py-2.5 text-xs font-bold"
+                    >
+                      <Eye className="h-3.5 w-3.5 text-[#2271b1]" />
+                      {expanded ? "Hide Details" : "View Details"}
+                    </button>
                     <a
                       href={`https://www.google.com/maps/dir/?api=1&destination=${
                         o.delivery_lat && o.delivery_lng
@@ -333,10 +395,10 @@ export default function RiderPortalView({
                     </button>
                     <button
                       onClick={() => setOtpModalOrder(o)}
-                      className="inline-flex items-center justify-center gap-1.5 rounded bg-[#2271b1] hover:bg-[#135e96] py-2.5 text-xs font-extrabold text-white"
+                      className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 rounded bg-emerald-600 hover:bg-emerald-700 py-2.5 px-2 text-xs font-extrabold text-white transition"
                     >
-                      <KeyRound className="h-3.5 w-3.5" />
-                      Delivered
+                      <Banknote className="h-3.5 w-3.5" />
+                      Receive Payment
                     </button>
                   </div>
                 </div>
@@ -352,9 +414,14 @@ export default function RiderPortalView({
             onSubmit={handleVerifyOtp}
             className="glass-panel rounded-2xl p-6 max-w-sm w-full space-y-4"
           >
-            <h2 className="font-display text-xl font-bold">
-              Verify 5-Digit OTP (#{otpModalOrder.order_number})
-            </h2>
+            <div>
+              <h2 className="font-display text-xl font-bold">
+                Receive Payment &amp; Verify OTP (#{otpModalOrder.order_number})
+              </h2>
+              <p className="text-xs font-bold text-emerald-700 mt-1">
+                Collect Cash: {formatRs(Number(otpModalOrder.grand_total ?? (Array.isArray(otpModalOrder.invoices) ? otpModalOrder.invoices[0]?.grand_total : otpModalOrder.invoices?.grand_total) ?? 0))}
+              </p>
+            </div>
             <input
               required
               maxLength={5}
@@ -376,7 +443,7 @@ export default function RiderPortalView({
                 type="submit"
                 className="flex-1 rounded bg-[#2271b1] py-2.5 text-xs font-extrabold text-white"
               >
-                Verify &amp; Close
+                Confirm Payment &amp; Deliver
               </button>
             </div>
           </form>

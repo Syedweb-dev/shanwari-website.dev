@@ -201,7 +201,7 @@ function buildTrayMesh(radialSegs = 48): MeshData {
 }
 
 // Sculpted Organic 3D Chicken/Mutton Boti (Asymmetric seared chunk with realistic silhouette)
-function buildBotiMesh(seed = 1, latSegs = 18, lonSegs = 24): MeshData {
+function buildBotiMesh(seed = 1, latSegs = 12, lonSegs = 16): MeshData {
   const pos: number[] = [];
   const norm: number[] = [];
   const idx: number[] = [];
@@ -268,7 +268,7 @@ const MESH_VERT = `
 `;
 
 const MESH_FRAG = `
-  precision highp float;
+  precision mediump float;
   varying vec3 v_norm;
   varying vec3 v_worldPos;
   varying vec3 v_localPos;
@@ -278,56 +278,32 @@ const MESH_FRAG = `
   uniform float u_emissive;
   uniform float u_isMeat;
 
-  float hash3(vec3 p) {
-    p = fract(p * 0.3183099 + 0.1);
-    p *= 17.0;
-    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-  }
-
-  float noise3(vec3 x) {
-    vec3 i = floor(x);
-    vec3 f = fract(x);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(mix(hash3(i + vec3(0,0,0)), hash3(i + vec3(1,0,0)), f.x),
-          mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
-      mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x),
-          mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y),
-      f.z
-    );
-  }
-
   void main() {
     vec3 N = normalize(v_norm);
-    float grain = noise3(v_localPos * (u_isMeat > 0.5 ? 14.0 : 20.0));
-    N = normalize(N + (grain - 0.5) * (u_isMeat > 0.5 ? 0.28 : 0.14));
-
+    float grain = 0.5 + 0.5 * sin(v_localPos.x * 18.0 + v_localPos.y * 13.0) * cos(v_localPos.z * 16.0);
     vec3 V = normalize(vec3(0.0, 0.35, 1.0));
     vec3 keyL = normalize(vec3(0.45, 0.85, 0.65));
     vec3 fireL = normalize(vec3(0.0, -1.0, 0.25));
 
     float keyDiff = max(dot(N, keyL), 0.0);
     float fireDiff = max(dot(N, fireL), 0.0) * u_fireBoost;
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.4);
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.2);
 
     vec3 H = normalize(keyL + V);
-    float spec = pow(max(dot(N, H), 0.0), u_isMeat > 0.5 ? 18.0 : 42.0);
+    float spec = pow(max(dot(N, H), 0.0), u_isMeat > 0.5 ? 16.0 : 38.0);
 
     vec3 baseCol = u_baseColor;
     if (u_isMeat > 0.5) {
-      // Seared char edges + golden masala highlights
       float charMask = smoothstep(0.42, 0.78, grain);
-      vec3 seared = vec3(0.18, 0.06, 0.03);
-      vec3 masala = vec3(0.72, 0.28, 0.08);
-      baseCol = mix(masala, seared, charMask * 0.65);
+      baseCol = mix(vec3(0.72, 0.28, 0.08), vec3(0.18, 0.06, 0.03), charMask * 0.6);
     } else {
-      baseCol = u_baseColor * (0.88 + 0.24 * grain);
+      baseCol = u_baseColor * (0.9 + 0.16 * grain);
     }
 
-    vec3 col = baseCol * (0.28 + 0.82 * keyDiff);
-    col += u_rimColor * fireDiff * 0.68;
-    col += vec3(1.0, 0.88, 0.65) * spec * (u_isMeat > 0.5 ? 0.32 : 0.52);
-    col += u_rimColor * fresnel * 0.32;
+    vec3 col = baseCol * (0.3 + 0.8 * keyDiff);
+    col += u_rimColor * fireDiff * 0.65;
+    col += vec3(1.0, 0.88, 0.65) * spec * (u_isMeat > 0.5 ? 0.3 : 0.5);
+    col += u_rimColor * fresnel * 0.3;
     col += baseCol * u_emissive;
 
     gl_FragColor = vec4(col, 1.0);
@@ -344,7 +320,7 @@ const FIRE_VERT = `
 `;
 
 const FIRE_FRAG = `
-  precision highp float;
+  precision mediump float;
   varying vec2 v_uv;
   uniform float u_time;
   uniform float u_intensity;
@@ -367,7 +343,7 @@ const FIRE_FRAG = `
   float fbm(vec2 p) {
     float v = 0.0;
     float a = 0.5;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 2; i++) {
       v += a * noise(p);
       p *= 2.04;
       a *= 0.5;
@@ -418,8 +394,8 @@ export default function KitchenDispatchAnimation({
       }
     };
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.2);
-    const size = window.innerWidth < 640 ? 350 : 460;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const size = window.innerWidth < 640 ? 280 : 340;
     canvas.width = size * dpr;
     canvas.height = size * dpr;
 
@@ -490,7 +466,7 @@ export default function KitchenDispatchAnimation({
         [0.72, -0.34],
         [0.36, -0.47],
         [0.01, -0.49],
-      ], 84)
+      ], 40)
     );
 
     const lidMesh = createBuffers(
@@ -501,12 +477,12 @@ export default function KitchenDispatchAnimation({
         [0.82, 0.29],
         [0.44, 0.40],
         [0.01, 0.44],
-      ], 84)
+      ], 40)
     );
 
     const sideHandleMesh = createBuffers(buildHalfTorus(0.23, 0.045, -0.35, Math.PI + 0.35));
     const lidHandleMesh = createBuffers(buildHalfTorus(0.17, 0.036, 0, Math.PI));
-    const trayMesh = createBuffers(buildTrayMesh(48));
+    const trayMesh = createBuffers(buildTrayMesh(32));
     const botiMeshes = [
       createBuffers(buildBotiMesh(1.2)),
       createBuffers(buildBotiMesh(2.5)),
@@ -524,6 +500,20 @@ export default function KitchenDispatchAnimation({
       gl.STATIC_DRAW
     );
 
+    const aPosLoc = gl.getAttribLocation(meshProg, "a_pos");
+    const aNormLoc = gl.getAttribLocation(meshProg, "a_norm");
+    const uMvpLoc = gl.getUniformLocation(meshProg, "u_mvp");
+    const uModelLoc = gl.getUniformLocation(meshProg, "u_model");
+    const uBaseColorLoc = gl.getUniformLocation(meshProg, "u_baseColor");
+    const uRimColorLoc = gl.getUniformLocation(meshProg, "u_rimColor");
+    const uFireBoostLoc = gl.getUniformLocation(meshProg, "u_fireBoost");
+    const uEmissiveLoc = gl.getUniformLocation(meshProg, "u_emissive");
+    const uIsMeatLoc = gl.getUniformLocation(meshProg, "u_isMeat");
+
+    const fPosLoc = gl.getAttribLocation(fireProg, "a_pos");
+    const uTimeLoc = gl.getUniformLocation(fireProg, "u_time");
+    const uIntensityLoc = gl.getUniformLocation(fireProg, "u_intensity");
+
     const drawMesh = (
       buffers: ReturnType<typeof createBuffers>,
       mvp: Mat4,
@@ -534,24 +524,21 @@ export default function KitchenDispatchAnimation({
       emissive = 0,
       isMeat = false
     ) => {
-      const aPos = gl.getAttribLocation(meshProg, "a_pos");
-      const aNorm = gl.getAttribLocation(meshProg, "a_norm");
-
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers.vbo);
-      gl.enableVertexAttribArray(aPos);
-      gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+      gl.enableVertexAttribArray(aPosLoc);
+      gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
 
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers.nbo);
-      gl.enableVertexAttribArray(aNorm);
-      gl.vertexAttribPointer(aNorm, 3, gl.FLOAT, false, 0, 0);
+      gl.enableVertexAttribArray(aNormLoc);
+      gl.vertexAttribPointer(aNormLoc, 3, gl.FLOAT, false, 0, 0);
 
-      gl.uniformMatrix4fv(gl.getUniformLocation(meshProg, "u_mvp"), false, mvp);
-      gl.uniformMatrix4fv(gl.getUniformLocation(meshProg, "u_model"), false, model);
-      gl.uniform3fv(gl.getUniformLocation(meshProg, "u_baseColor"), baseColor);
-      gl.uniform3fv(gl.getUniformLocation(meshProg, "u_rimColor"), rimColor);
-      gl.uniform1f(gl.getUniformLocation(meshProg, "u_fireBoost"), fireBoost);
-      gl.uniform1f(gl.getUniformLocation(meshProg, "u_emissive"), emissive);
-      gl.uniform1f(gl.getUniformLocation(meshProg, "u_isMeat"), isMeat ? 1.0 : 0.0);
+      gl.uniformMatrix4fv(uMvpLoc, false, mvp);
+      gl.uniformMatrix4fv(uModelLoc, false, model);
+      gl.uniform3fv(uBaseColorLoc, baseColor);
+      gl.uniform3fv(uRimColorLoc, rimColor);
+      gl.uniform1f(uFireBoostLoc, fireBoost);
+      gl.uniform1f(uEmissiveLoc, emissive);
+      gl.uniform1f(uIsMeatLoc, isMeat ? 1.0 : 0.0);
 
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.ibo);
       gl.drawElements(gl.TRIANGLES, buffers.count, gl.UNSIGNED_SHORT, 0);
@@ -561,7 +548,7 @@ export default function KitchenDispatchAnimation({
     const easeInOutCubic = (x: number) =>
       x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 
-    const TOTAL_MS = 2700;
+    const TOTAL_MS = 1900;
     const startTime = performance.now();
     let rafId = 0;
 
@@ -638,11 +625,10 @@ export default function KitchenDispatchAnimation({
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.useProgram(fireProg);
       gl.bindBuffer(gl.ARRAY_BUFFER, fireQuad);
-      const fPos = gl.getAttribLocation(fireProg, "a_pos");
-      gl.enableVertexAttribArray(fPos);
-      gl.vertexAttribPointer(fPos, 2, gl.FLOAT, false, 0, 0);
-      gl.uniform1f(gl.getUniformLocation(fireProg, "u_time"), elapsed * 0.001);
-      gl.uniform1f(gl.getUniformLocation(fireProg, "u_intensity"), fireIntensity);
+      gl.enableVertexAttribArray(fPosLoc);
+      gl.vertexAttribPointer(fPosLoc, 2, gl.FLOAT, false, 0, 0);
+      gl.uniform1f(uTimeLoc, elapsed * 0.001);
+      gl.uniform1f(uIntensityLoc, fireIntensity);
       gl.viewport(0, 0, canvas.width, Math.floor(canvas.height * 0.54));
       gl.drawArrays(gl.TRIANGLES, 0, 6);
 
@@ -783,12 +769,12 @@ export default function KitchenDispatchAnimation({
       aria-live="polite"
       className="fixed inset-0 pointer-events-none z-[90] overflow-hidden"
     >
-      <div className="absolute inset-0 bg-black/30 backdrop-blur-[1px]" />
+      <div className="absolute inset-0 bg-black/15" />
 
       <div
         ref={stageRef}
         style={{ opacity: 0, willChange: "transform, opacity" }}
-        className="fixed right-3 sm:right-8 bottom-6 sm:bottom-10 w-[350px] h-[350px] sm:w-[460px] sm:h-[460px] flex items-center justify-center"
+        className="fixed right-3 sm:right-8 bottom-6 sm:bottom-10 w-[280px] h-[280px] sm:w-[340px] sm:h-[340px] flex items-center justify-center"
       >
         <canvas ref={webglRef} className="w-full h-full" />
 
