@@ -1,10 +1,14 @@
-import os
+import subprocess
+import sys
 from pathlib import Path
 
 try:
     from PIL import Image
 except ImportError:
-    os.system("pip install -q Pillow")
+    subprocess.run(
+        [sys.executable, "-m", "pip", "install", "--break-system-packages", "-q", "Pillow"],
+        check=False,
+    )
     from PIL import Image
 
 icon_src = Path("src/app/icon.png")

@@ -56,7 +56,9 @@ jobs:
           node scripts/configure-android.mjs
 
       - name: Generate App Icons & Splash from src/app/icon.png
-        run: python3 scripts/generate-icons.py
+        run: |
+          python3 -m pip install --break-system-packages -q Pillow || sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil || true
+          python3 scripts/generate-icons.py
 
       - name: Prepare Release Keystore
         run: |
