@@ -220,9 +220,9 @@ function buildBotiMesh(seed = 1, latSegs = 18, lonSegs = 24): MeshData {
         0.24 * Math.sin(phi * 2.0 + seed * 1.7) * st +
         0.18 * Math.cos(theta * 3.0 + seed * 2.3) +
         0.12 * Math.sin(phi * 3.0 - theta * 2.0 + seed);
-      const rx = 0.22 * lump;
-      const ry = 0.15 * lump;
-      const rz = 0.17 * lump;
+      const rx = 0.26 * lump;
+      const ry = 0.16 * lump;
+      const rz = 0.19 * lump;
 
       const nx = st * cp;
       const ny = ct;

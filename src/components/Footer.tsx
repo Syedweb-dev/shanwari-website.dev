@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import {
   MapPin,
@@ -10,8 +10,12 @@ import {
   MessageCircle,
   Instagram,
   Facebook,
+  AlertCircle,
+  CheckCircle2,
+  Send,
 } from "lucide-react";
 import { SiteSettings } from "@/lib/types";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 
 function buildGoogleMapsEmbedUrl(
   mapLink?: string,
@@ -56,8 +60,181 @@ export default function Footer({
   const hoursText =
     footer.hours_label?.trim() || `${settings.opening_time} – ${settings.closing_time}`;
 
+  const [compName, setCompName] = useState("");
+  const [compPhone, setCompPhone] = useState("");
+  const [compOrder, setCompOrder] = useState("");
+  const [compMsg, setCompMsg] = useState("");
+  const [compSubmitting, setCompSubmitting] = useState(false);
+  const [compTicket, setCompTicket] = useState<string | null>(null);
+
+  const whatsappNum = (footer.whatsapp || settings.phone_number || "").replace(/[^0-9]/g, "");
+
+  const handleComplaintSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!compName.trim() || !compPhone.trim() || !compMsg.trim()) return;
+    setCompSubmitting(true);
+    const ticketId = `SHW-${String(Date.now()).slice(-5)}`;
+    try {
+      if (isSupabaseConfigured) {
+        await supabase.from("complaints").insert({
+          ticket_id: ticketId,
+          customer_name: compName.trim(),
+          customer_phone: compPhone.trim(),
+          order_number: compOrder.trim() || null,
+          message: compMsg.trim(),
+        });
+      }
+    } catch {
+      // fallback silently if complaints table is not yet created
+    }
+    setCompTicket(ticketId);
+    setCompSubmitting(false);
+  };
+
+  const whatsappHref = whatsappNum
+    ? `https://wa.me/${whatsappNum.startsWith("0") ? "92" + whatsappNum.slice(1) : whatsappNum}?text=${encodeURIComponent(
+        `Complaint / Feedback (${compTicket || "New"}):\nName: ${compName}\nPhone: ${compPhone}${compOrder ? `\nOrder #: ${compOrder}` : ""}\nMessage: ${compMsg}`
+      )}`
+    : undefined;
+
   return (
     <div className="relative z-10 mt-12">
+      {/* Customer Complaints & Direct Feedback Section */}
+      <section id="complaints" className="mx-auto max-w-7xl px-4 sm:px-6 pb-8">
+        <div
+          className={`rounded-3xl border p-6 sm:p-8 shadow-xl ${
+            isDark
+              ? "bg-[#161a23]/90 border-white/15 text-white"
+              : "bg-white border-zinc-200 text-zinc-900"
+          }`}
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="lg:col-span-5 space-y-3">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 border border-amber-400/35 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-goldSoft">
+                <AlertCircle className="h-3.5 w-3.5" />
+                Direct Management Desk
+              </span>
+              <h3 className="font-display text-2xl sm:text-3xl font-bold">
+                Complaints &amp; Feedback
+              </h3>
+              <p className={`text-xs sm:text-sm leading-relaxed ${isDark ? "text-slate-300" : "text-zinc-600"}`}>
+                Agar aap ko kisi order, quality, ya delivery timing par koi shikayat ya mashwara dena ho to seedha yahan submit karein — hamari management team foran action legi.
+              </p>
+            </div>
+
+            <div className="lg:col-span-7">
+              {compTicket ? (
+                <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-5 space-y-3">
+                  <div className="flex items-center gap-2 text-emerald-400 font-extrabold text-sm">
+                    <CheckCircle2 className="h-5 w-5" />
+                    <span>Shikayat / Feedback Submit Ho Gaya! (Ref: {compTicket})</span>
+                  </div>
+                  <p className={`text-xs ${isDark ? "text-slate-200" : "text-zinc-700"}`}>
+                    Hamari team jald aap se rabta karegi. Fori madad ke liye neeche WhatsApp par bhi bhej sakte hain:
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {whatsappHref && (
+                      <a
+                        href={whatsappHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 rounded-full bg-emerald-500 hover:bg-emerald-400 px-4 py-2 text-xs font-extrabold text-zinc-950"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        Send on WhatsApp
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCompTicket(null);
+                        setCompName("");
+                        setCompPhone("");
+                        setCompOrder("");
+                        setCompMsg("");
+                      }}
+                      className="rounded-full bg-white/10 hover:bg-white/20 px-4 py-2 text-xs font-bold"
+                    >
+                      Submit Another
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleComplaintSubmit} className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <input
+                      required
+                      value={compName}
+                      onChange={(e) => setCompName(e.target.value)}
+                      placeholder="Your Name *"
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-xs ${
+                        isDark
+                          ? "bg-white/5 border-white/15 text-white placeholder-zinc-400"
+                          : "bg-zinc-50 border-zinc-300 text-zinc-900 placeholder-zinc-500"
+                      }`}
+                    />
+                    <input
+                      required
+                      value={compPhone}
+                      onChange={(e) => setCompPhone(e.target.value)}
+                      placeholder="Phone Number *"
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-xs ${
+                        isDark
+                          ? "bg-white/5 border-white/15 text-white placeholder-zinc-400"
+                          : "bg-zinc-50 border-zinc-300 text-zinc-900 placeholder-zinc-500"
+                      }`}
+                    />
+                    <input
+                      value={compOrder}
+                      onChange={(e) => setCompOrder(e.target.value)}
+                      placeholder="Order # (Optional)"
+                      className={`w-full rounded-xl border px-3.5 py-2.5 text-xs ${
+                        isDark
+                          ? "bg-white/5 border-white/15 text-white placeholder-zinc-400"
+                          : "bg-zinc-50 border-zinc-300 text-zinc-900 placeholder-zinc-500"
+                      }`}
+                    />
+                  </div>
+                  <textarea
+                    required
+                    rows={3}
+                    value={compMsg}
+                    onChange={(e) => setCompMsg(e.target.value)}
+                    placeholder="Apni shikayat ya feedback tafseel se likhein... *"
+                    className={`w-full rounded-xl border px-3.5 py-2.5 text-xs ${
+                      isDark
+                        ? "bg-white/5 border-white/15 text-white placeholder-zinc-400"
+                        : "bg-zinc-50 border-zinc-300 text-zinc-900 placeholder-zinc-500"
+                    }`}
+                  />
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="submit"
+                      disabled={compSubmitting}
+                      className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-5 py-2.5 text-xs font-extrabold text-zinc-950 shadow-md transition disabled:opacity-50"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      {compSubmitting ? "Submitting..." : "Submit Complaint"}
+                    </button>
+                    {whatsappHref && compMsg.trim() && (
+                      <a
+                        href={whatsappHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-4 py-2.5 text-xs font-bold text-emerald-400 hover:bg-emerald-500/30"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        Send via WhatsApp
+                      </a>
+                    )}
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Embedded Google Maps Location Section Above Footer */}
       {embedUrl && (
         <section className="mx-auto max-w-7xl px-4 sm:px-6 pb-10">

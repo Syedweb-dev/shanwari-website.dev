@@ -641,39 +641,6 @@ export default function HomePage() {
         )}
       </motion.section>
 
-      {/* Section 3B: Cold Drinks (Static Grid — No Marquee) */}
-      {coldDrinks.length > 0 && (
-        <motion.section
-          id="cold-drinks"
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.12 }}
-          className="relative z-10 py-10 px-4 sm:px-6 mx-auto max-w-7xl"
-        >
-          <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
-            <div>
-              <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-sky-400">
-                Chilled Beverages
-              </span>
-              <h2
-                className={`mt-1 font-display text-2xl sm:text-3xl font-bold ${
-                  isDark ? "text-white" : "text-zinc-950"
-                }`}
-              >
-                Cold Drinks &amp; Refreshments
-              </h2>
-              <p className={`mt-1 text-xs sm:text-sm ${isDark ? "text-slate-300" : "text-zinc-600"}`}>
-                Apne meal ke sath chilled bottles aur cans add karein — sab ek hi bill mein shamil hoga.
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {coldDrinks.map((item) => renderProductCard(item, false))}
-          </div>
-        </motion.section>
-      )}
-
       <SectionAmbientGlow align="left" />
 
       {/* Section 4: The Shinwari Fire & Owner */}
