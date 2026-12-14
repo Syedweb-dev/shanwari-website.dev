@@ -188,6 +188,27 @@ export default function FullMenuPage() {
     return matchesCategory && matchesSearch;
   });
 
+  const coldDrinks = useMemo(() => {
+    const cdCatIds = new Set(
+      categories
+        .filter(
+          (c) =>
+            c.slug.includes("cold") ||
+            c.slug.includes("drink") ||
+            c.slug.includes("beverage") ||
+            c.name.toLowerCase().includes("cold drink")
+        )
+        .map((c) => c.id)
+    );
+    return products.filter(
+      (p) =>
+        p.is_available !== false &&
+        !p.is_deal &&
+        ((p.category_id && cdCatIds.has(p.category_id)) ||
+          /pepsi|coke|coca|sprite|7up|fanta|dew|sting|water/i.test(p.name))
+    );
+  }, [categories, products]);
+
   const totalCartItems = cart.reduce((sum, i) => sum + i.quantity, 0);
   const cartRect = cartBtnRef.current?.getBoundingClientRect();
   const menuDownloadUrl = settings.sections.menu_download_url?.trim();
@@ -423,6 +444,10 @@ export default function FullMenuPage() {
         onClose={() => setSelectedProduct(null)}
         onAddToCart={handleAddToCart}
         theme={theme}
+        coldDrinks={coldDrinks}
+        onAddColdDrink={(drink, varLabel, unitPrice) =>
+          handleAddToCart(drink, varLabel, unitPrice, [], 1)
+        }
       />
       <DealDetailsModal
         deal={selectedDeal}
@@ -431,6 +456,10 @@ export default function FullMenuPage() {
           handleAddToCart(dealItem, "Combo Deal", dealItem.base_price, [], qty);
         }}
         theme={theme}
+        coldDrinks={coldDrinks}
+        onAddColdDrink={(drink, varLabel, unitPrice) =>
+          handleAddToCart(drink, varLabel, unitPrice, [], 1)
+        }
       />
       <CookieConsentBanner />
 
@@ -444,6 +473,10 @@ export default function FullMenuPage() {
         onClearCart={() => setCart([])}
         settings={settings}
         sla={sla}
+        coldDrinks={coldDrinks}
+        onAddColdDrink={(drink, varLabel, unitPrice) =>
+          handleAddToCart(drink, varLabel, unitPrice, [], 1)
+        }
       />
     </div>
   );

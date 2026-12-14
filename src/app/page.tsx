@@ -581,16 +581,6 @@ export default function HomePage() {
               <LayoutGrid className="h-3.5 w-3.5" />
               {viewAllMenu ? "Marquee View" : "View All"}
             </button>
-            <a
-              href="#cold-drinks"
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
-                isDark
-                  ? "bg-sky-500/20 border border-sky-400/40 text-sky-200 hover:bg-sky-500/30"
-                  : "bg-sky-100 text-sky-900 hover:bg-sky-200"
-              }`}
-            >
-              Cold Drinks ({coldDrinks.length})
-            </a>
             <Link
               href="/menu"
               className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-extrabold text-zinc-950 shadow-md"
@@ -801,6 +791,10 @@ export default function HomePage() {
         onClose={() => setSelectedProduct(null)}
         onAddToCart={handleAddToCart}
         theme={theme}
+        coldDrinks={coldDrinks}
+        onAddColdDrink={(drink, varLabel, unitPrice) =>
+          handleAddToCart(drink, varLabel, unitPrice, [], 1)
+        }
       />
 
       <DealDetailsModal
@@ -810,6 +804,10 @@ export default function HomePage() {
           handleAddToCart(dealItem, "Combo Deal", dealItem.base_price, [], qty);
         }}
         theme={theme}
+        coldDrinks={coldDrinks}
+        onAddColdDrink={(drink, varLabel, unitPrice) =>
+          handleAddToCart(drink, varLabel, unitPrice, [], 1)
+        }
       />
 
       <CookieConsentBanner />
@@ -824,6 +822,10 @@ export default function HomePage() {
         onClearCart={() => setCart([])}
         settings={settings}
         sla={sla}
+        coldDrinks={coldDrinks}
+        onAddColdDrink={(drink, varLabel, unitPrice) =>
+          handleAddToCart(drink, varLabel, unitPrice, [], 1)
+        }
       />
 
       {/* Today's Live Deals Slide-Over Drawer (Scheduled Date/Duration Deals Only) */}

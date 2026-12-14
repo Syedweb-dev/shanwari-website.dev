@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Flame, Minus, Plus, X, Check } from "lucide-react";
 import { Product, ProductOption } from "@/lib/types";
 import { formatRs } from "@/lib/utils";
+import ColdDrinkPicker from "@/components/ColdDrinkPicker";
 
 interface ProductModalProps {
   product: Product | null;
@@ -16,6 +17,8 @@ interface ProductModalProps {
     quantity: number
   ) => void;
   theme?: "dark" | "light";
+  coldDrinks?: Product[];
+  onAddColdDrink?: (drink: Product, variationLabel: string, unitPrice: number) => void;
 }
 
 export default function ProductModal({
@@ -23,6 +26,8 @@ export default function ProductModal({
   onClose,
   onAddToCart,
   theme = "dark",
+  coldDrinks = [],
+  onAddColdDrink,
 }: ProductModalProps) {
   const [selectedVariation, setSelectedVariation] = useState<ProductOption | null>(null);
   const [selectedAddons, setSelectedAddons] = useState<ProductOption[]>([]);
@@ -176,7 +181,10 @@ export default function ProductModal({
           )}
 
           {/* Quantity & Add to Order */}
-          <div className="pt-2 flex items-center gap-3">
+  {onAddColdDrink && coldDrinks.length > 0 && (
+          <ColdDrinkPicker coldDrinks={coldDrinks} onAddColdDrink={onAddColdDrink} theme={theme} />
+        )}
+                <div className="pt-2 flex items-center gap-3">
             <div
               className={`inline-flex items-center gap-2 rounded-xl border px-2 py-1.5 ${
                 isDark ? "border-white/15 bg-white/5" : "border-zinc-300 bg-zinc-100"

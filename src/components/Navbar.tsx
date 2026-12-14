@@ -44,6 +44,11 @@ export default function Navbar({
             p_tracking_token: item.token,
           });
           const rec = (Array.isArray(data) ? data[0] : data) as OrderRecord | null;
+          if (!error && !rec) {
+            // Order deleted from database -> prune from localStorage
+            changed = true;
+            continue;
+          }
           if (!error && rec) {
             if (rec.status === "delivered" || rec.status === "cancelled") {
               changed = true;
@@ -60,8 +65,10 @@ export default function Navbar({
             });
             continue;
           }
+          refreshed.push(item);
+        } else {
+          changed = true;
         }
-        refreshed.push(item);
       }
 
       if (changed) {

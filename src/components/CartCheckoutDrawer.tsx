@@ -31,6 +31,8 @@ interface CartCheckoutDrawerProps {
   onClearCart: () => void;
   settings: SiteSettings;
   sla: SlaSettings;
+  coldDrinks?: Product[];
+  onAddColdDrink?: (drink: Product, variationLabel: string, unitPrice: number) => void;
 }
 
 export default function CartCheckoutDrawer({
@@ -41,6 +43,8 @@ export default function CartCheckoutDrawer({
   onClearCart,
   settings,
   sla,
+  coldDrinks = [],
+  onAddColdDrink,
 }: CartCheckoutDrawerProps) {
   const [orderType, setOrderType] = useState<"delivery" | "takeaway">("delivery");
   const [name, setName] = useState("");
@@ -356,7 +360,15 @@ export default function CartCheckoutDrawer({
                     })}
                   </div>
 
-                  {/* Order Mode Selector: Delivery & Takeaway ONLY (No Dine-In) */}
+                  {onAddColdDrink && coldDrinks.length > 0 && (
+                    <ColdDrinkPicker
+                      coldDrinks={coldDrinks}
+                      onAddColdDrink={onAddColdDrink}
+                      theme="dark"
+                    />
+                  )}
+
+                                    {/* Order Mode Selector: Delivery & Takeaway ONLY (No Dine-In) */}
                   <div>
                     <div className="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
                       Order Mode

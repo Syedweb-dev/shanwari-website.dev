@@ -5,12 +5,15 @@ import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, Flame, Minus, Plus, ShoppingBag, X } from "lucide-react";
 import { Product } from "@/lib/types";
 import { formatRs } from "@/lib/utils";
+import ColdDrinkPicker from "@/components/ColdDrinkPicker";
 
 interface DealDetailsModalProps {
   deal: Product | null;
   onClose: () => void;
   onOrderDeal: (deal: Product, quantity: number) => void;
   theme?: "dark" | "light";
+  coldDrinks?: Product[];
+  onAddColdDrink?: (drink: Product, variationLabel: string, unitPrice: number) => void;
 }
 
 function parseDealItems(description: string): string[] {
@@ -28,6 +31,8 @@ export default function DealDetailsModal({
   onClose,
   onOrderDeal,
   theme = "dark",
+  coldDrinks = [],
+  onAddColdDrink,
 }: DealDetailsModalProps) {
   const [qty, setQty] = useState(1);
   const isDark = theme === "dark";
@@ -125,7 +130,11 @@ export default function DealDetailsModal({
               )}
             </div>
 
-            {/* Quantity & Order CTA (Fixed Deal — No Custom Edits) */}
+            {onAddColdDrink && coldDrinks.length > 0 && (
+              <ColdDrinkPicker coldDrinks={coldDrinks} onAddColdDrink={onAddColdDrink} theme={theme} />
+            )}
+
+                        {/* Quantity & Order CTA (Fixed Deal — No Custom Edits) */}
             <div className="flex items-center gap-3 pt-1">
               <div
                 className={`inline-flex items-center gap-2 rounded-full px-3 py-2 border ${

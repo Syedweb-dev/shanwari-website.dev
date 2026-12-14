@@ -149,6 +149,10 @@ export default function LiveTrackModal({
           p_tracking_token: item.token,
         });
         const rec = (Array.isArray(data) ? data[0] : data) as OrderRecord | null;
+        if (!error && !rec) {
+          // Order no longer exists in database -> remove from localStorage
+          continue;
+        }
         if (!error && rec) {
           updatedMap[item.orderId] = rec;
           if (rec.status !== "delivered" && rec.status !== "cancelled") {
@@ -161,8 +165,8 @@ export default function LiveTrackModal({
           }
           continue;
         }
+        stillActive.push(item);
       }
-      stillActive.push(item);
     }
 
     setLiveRecords((prev) => ({ ...prev, ...updatedMap }));
