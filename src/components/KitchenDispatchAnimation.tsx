@@ -400,14 +400,23 @@ export default function KitchenDispatchAnimation({
   targetRect,
 }: KitchenDispatchAnimationProps) {
   const webglRef = useRef<HTMLCanvasElement | null>(null);
-  const [stageStyle, setStageStyle] = useState<React.CSSProperties>({ opacity: 0 });
-  const [dishStyle, setDishStyle] = useState<React.CSSProperties>({ opacity: 0 });
-  const [phaseLabel, setPhaseLabel] = useState("Opening 3D Karahi...");
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const dishRef = useRef<HTMLDivElement | null>(null);
+  const targetRectRef = useRef<DOMRect | null>(targetRect ?? null);
+  targetRectRef.current = targetRect ?? null;
+  const [phaseLabel, setPhaseLabel] = useState("Heating Wrought-Iron Karahi...");
 
   useEffect(() => {
     if (!activeDispatch) return;
     const canvas = webglRef.current;
     if (!canvas) return;
+    let lastPhase = "";
+    const updatePhase = (lbl: string) => {
+      if (lbl !== lastPhase) {
+        lastPhase = lbl;
+        updatePhase(lbl);
+      }
+    };
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2.2);
     const size = window.innerWidth < 640 ? 350 : 460;
@@ -423,11 +432,12 @@ export default function KitchenDispatchAnimation({
     const stageCenterX = window.innerWidth - stageRightOffset - stageW / 2;
     const stageCenterY = window.innerHeight - stageBottomOffset - stageW / 2;
 
-    const destX = targetRect
-      ? targetRect.left + targetRect.width / 2 - stageCenterX
+    const tr = targetRectRef.current;
+    const destX = tr
+      ? tr.left + tr.width / 2 - stageCenterX
       : 30;
-    const destY = targetRect
-      ? targetRect.top + targetRect.height / 2 - stageCenterY
+    const destY = tr
+      ? tr.top + tr.height / 2 - stageCenterY
       : -window.innerHeight * 0.75;
 
     const compileShader = (type: number, src: string) => {
@@ -560,48 +570,44 @@ export default function KitchenDispatchAnimation({
       const p = Math.min(elapsed / TOTAL_MS, 1);
 
       if (p < 0.16) {
-        setPhaseLabel("Heating Wrought-Iron Karahi...");
+        updatePhase("Heating Wrought-Iron Karahi...");
       } else if (p < 0.52) {
-        setPhaseLabel(`Searing ${activeDispatch.name}...`);
+        updatePhase(`Searing ${activeDispatch.name}...`);
       } else if (p < 0.68) {
-        setPhaseLabel("Sealing Hot Karahi...");
+        updatePhase("Sealing Hot Karahi...");
       } else {
-        setPhaseLabel("Added to Your Order!");
+        updatePhase("Added to Your Order!");
       }
 
-      if (p < 0.12) {
-        const enter = easeOutCubic(p / 0.12);
-        setStageStyle({
-          opacity: enter,
-          transform: `translate(0px, 0px) scale(${0.8 + enter * 0.2})`,
-        });
-      } else if (p < 0.68) {
-        setStageStyle({
-          opacity: 1,
-          transform: "translate(0px, 0px) scale(1)",
-        });
-      } else {
-        const fly = easeInOutCubic((p - 0.68) / 0.32);
-        const tx = destX * fly;
-        const ty = destY * fly;
-        const sc = 1 - fly * 0.85;
-        const op = p > 0.88 ? 1 - (p - 0.88) / 0.12 : 1;
-        setStageStyle({
-          opacity: Math.max(0, op),
-          transform: `translate(${tx}px, ${ty}px) scale(${sc})`,
-        });
+      if (stageRef.current) {
+        if (p < 0.12) {
+          const enter = easeOutCubic(p / 0.12);
+          stageRef.current.style.opacity = String(enter);
+          stageRef.current.style.transform = `translate3d(0px, 0px, 0px) scale(${0.8 + enter * 0.2})`;
+        } else if (p < 0.68) {
+          stageRef.current.style.opacity = "1";
+          stageRef.current.style.transform = "translate3d(0px, 0px, 0px) scale(1)";
+        } else {
+          const fly = easeInOutCubic((p - 0.68) / 0.32);
+          const tx = destX * fly;
+          const ty = destY * fly;
+          const sc = 1 - fly * 0.85;
+          const op = p > 0.88 ? 1 - (p - 0.88) / 0.12 : 1;
+          stageRef.current.style.opacity = String(Math.max(0, op));
+          stageRef.current.style.transform = `translate3d(${tx}px, ${ty}px, 0px) scale(${sc})`;
+        }
       }
 
       // Dish card appears safely inside upper-left of stage
-      if (p >= 0.06 && p <= 0.44) {
-        const dp = (p - 0.06) / 0.38;
-        const op = dp < 0.2 ? dp * 5 : dp > 0.78 ? (1 - dp) / 0.22 : 1;
-        setDishStyle({
-          opacity: Math.max(0, op),
-          transform: `scale(${0.94 + Math.sin(dp * Math.PI) * 0.06})`,
-        });
-      } else {
-        setDishStyle({ opacity: 0 });
+      if (dishRef.current) {
+        if (p >= 0.05 && p <= 0.54) {
+          const dp = (p - 0.05) / 0.49;
+          const op = dp < 0.18 ? dp / 0.18 : dp > 0.8 ? (1 - dp) / 0.2 : 1;
+          dishRef.current.style.opacity = String(Math.max(0, op));
+          dishRef.current.style.transform = `scale(${0.94 + Math.sin(dp * Math.PI) * 0.08})`;
+        } else {
+          dishRef.current.style.opacity = "0";
+        }
       }
 
       // Lid opens 0..0.16, stays open 0.16..0.52, closes 0.52..0.67
@@ -768,7 +774,7 @@ export default function KitchenDispatchAnimation({
 
     rafId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafId);
-  }, [activeDispatch, targetRect]);
+  }, [activeDispatch?.id]);
 
   if (!activeDispatch) return null;
 
@@ -780,14 +786,16 @@ export default function KitchenDispatchAnimation({
       <div className="absolute inset-0 bg-black/30 backdrop-blur-[1px]" />
 
       <div
-        style={stageStyle}
+        ref={stageRef}
+        style={{ opacity: 0, willChange: "transform, opacity" }}
         className="fixed right-3 sm:right-8 bottom-6 sm:bottom-10 w-[350px] h-[350px] sm:w-[460px] sm:h-[460px] flex items-center justify-center"
       >
         <canvas ref={webglRef} className="w-full h-full" />
 
         {/* Dish Image Card inside upper-left of stage where 3D Tray rises */}
         <div
-          style={dishStyle}
+          ref={dishRef}
+          style={{ opacity: 0, willChange: "transform, opacity" }}
           className="absolute left-3 sm:left-6 top-8 sm:top-12 w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden shadow-[0_14px_35px_rgba(249,115,22,0.5)] ring-2 ring-amber-400/80 bg-zinc-900"
         >
           <img

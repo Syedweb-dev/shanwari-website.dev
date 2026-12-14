@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
@@ -59,9 +59,20 @@ export default function FullMenuPage() {
   const [kitchenDispatch, setKitchenDispatch] =
     useState<KitchenDispatchPayload | null>(null);
   const cartBtnRef = useRef<HTMLButtonElement>(null);
-  const cartHydrated = useRef(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const updateCart = useCallback((updater: (prev: CartItem[]) => CartItem[]) => {
+    updateCart((prev) => {
+      const next = updater(prev);
+      try {
+        localStorage.setItem("shinwari_cart", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     const readCart = () => {
@@ -76,25 +87,9 @@ export default function FullMenuPage() {
       }
     };
     readCart();
-    cartHydrated.current = true;
-    const onSync = () => readCart();
-    window.addEventListener("storage", onSync);
-    window.addEventListener("shinwari_cart_updated", onSync);
-    return () => {
-      window.removeEventListener("storage", onSync);
-      window.removeEventListener("shinwari_cart_updated", onSync);
-    };
+    window.addEventListener("storage", readCart);
+    return () => window.removeEventListener("storage", readCart);
   }, []);
-
-  useEffect(() => {
-    if (!cartHydrated.current) return;
-    try {
-      localStorage.setItem("shinwari_cart", JSON.stringify(cart));
-      window.dispatchEvent(new Event("shinwari_cart_updated"));
-    } catch {
-      // ignore
-    }
-  }, [cart]);
 
   useEffect(() => {
     try {
@@ -176,7 +171,7 @@ export default function FullMenuPage() {
       .sort()
       .join("|")}`;
 
-    setCart((prev) => {
+    updateCart((prev) => {
       const existing = prev.find((i) => i.cartId === cartId);
       if (existing) {
         return prev.map((i) =>
@@ -512,10 +507,10 @@ export default function FullMenuPage() {
         onClose={() => setCartOpen(false)}
         cart={cart}
         onRemoveItem={(id) =>
-          setCart((prev) => prev.filter((item) => item.cartId !== id))
+          updateCart((prev) => prev.filter((item) => item.cartId !== id))
         }
         onUpdateQuantity={handleUpdateQuantity}
-        onClearCart={() => setCart([])}
+        onClearCart={() => updateCart(() => [])}
         settings={settings}
         sla={sla}
         coldDrinks={coldDrinks}

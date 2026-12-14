@@ -15,18 +15,21 @@ export default function MarqueeRow({
 
   return (
     <div
-      className="relative overflow-hidden py-3 group touch-pan-y"
+      className={`marquee-container relative overflow-hidden py-3 touch-pan-y ${
+        paused ? "is-paused" : ""
+      }`}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onPointerDown={() => setPaused(true)}
       onPointerUp={() => setPaused(false)}
       onPointerCancel={() => setPaused(false)}
+      onTouchStart={() => setPaused(true)}
+      onTouchEnd={() => setPaused(false)}
     >
       <div
-        className="flex w-max animate-marquee group-hover:[animation-play-state:paused] group-focus-within:[animation-play-state:paused]"
+        className="marquee-track flex w-max animate-marquee"
         style={{
           animationDuration: `${speedSeconds}s`,
-          animationPlayState: paused ? "paused" : "running",
         }}
       >
         {/* First seamless half (repeated 4x so even 1-2 items fill wide monitors with zero gap) */}

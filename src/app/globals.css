@@ -56,6 +56,12 @@ body {
   -webkit-backface-visibility: hidden;
 }
 
+.marquee-container:hover .marquee-track,
+.marquee-container:focus-within .marquee-track,
+.marquee-container.is-paused .marquee-track {
+  animation-play-state: paused !important;
+}
+
 @keyframes shine-sweep {
   0% {
     transform: translate3d(-100%, 0, 0);
