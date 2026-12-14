@@ -67,7 +67,7 @@ export default function Footer({
   const [compSubmitting, setCompSubmitting] = useState(false);
   const [compTicket, setCompTicket] = useState<string | null>(null);
 
-  const whatsappNum = (footer.whatsapp || settings.phone_number || "").replace(/[^0-9]/g, "");
+  const whatsappNum = (footer.whatsapp_number || settings.phone_number || "").replace(/[^0-9]/g, "");
 
   const handleComplaintSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
