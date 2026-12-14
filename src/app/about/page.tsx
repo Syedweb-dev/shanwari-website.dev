@@ -18,9 +18,21 @@ export default function AboutPage() {
   const [cartOpen, setCartOpen] = useState(false);
 
   useEffect(() => {
+    const syncCart = () => {
+      try {
+        const saved = localStorage.getItem("shinwari_cart");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) setCart(parsed);
+        }
+      } catch {
+        // ignore
+      }
+    };
+    syncCart();
+    window.addEventListener("storage", syncCart);
+    window.addEventListener("shinwari_cart_updated", syncCart);
     try {
-      const saved = localStorage.getItem("shinwari_cart");
-      if (saved) setCart(JSON.parse(saved));
       const cached = localStorage.getItem("shinwari_home_cache_v1");
       if (cached) {
         const parsed = JSON.parse(cached);
@@ -31,14 +43,19 @@ export default function AboutPage() {
       // ignore storage errors
     }
 
-    if (!isSupabaseConfigured) return;
-    Promise.all([
-      supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
-      supabase.from("sla_settings").select("*").eq("id", 1).maybeSingle(),
-    ]).then(([sRes, slaRes]) => {
-      if (sRes.data) setSettings(sRes.data as SiteSettings);
-      if (slaRes.data) setSla(slaRes.data as SlaSettings);
-    });
+    if (isSupabaseConfigured) {
+      Promise.all([
+        supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
+        supabase.from("sla_settings").select("*").eq("id", 1).maybeSingle(),
+      ]).then(([sRes, slaRes]) => {
+        if (sRes.data) setSettings(sRes.data as SiteSettings);
+        if (slaRes.data) setSla(slaRes.data as SlaSettings);
+      });
+    }
+    return () => {
+      window.removeEventListener("storage", syncCart);
+      window.removeEventListener("shinwari_cart_updated", syncCart);
+    };
   }, []);
 
   const owner = settings.sections.owner;
@@ -202,10 +219,20 @@ export default function AboutPage() {
           const next = cart.filter((c) => c.cartId !== cartId);
           setCart(next);
           localStorage.setItem("shinwari_cart", JSON.stringify(next));
+          window.dispatchEvent(new Event("shinwari_cart_updated"));
+        }}
+        onUpdateQuantity={(cartId, delta) => {
+          const next = cart
+            .map((c) => (c.cartId === cartId ? { ...c, quantity: c.quantity + delta } : c))
+            .filter((c) => c.quantity > 0);
+          setCart(next);
+          localStorage.setItem("shinwari_cart", JSON.stringify(next));
+          window.dispatchEvent(new Event("shinwari_cart_updated"));
         }}
         onClearCart={() => {
           setCart([]);
           localStorage.setItem("shinwari_cart", "[]");
+          window.dispatchEvent(new Event("shinwari_cart_updated"));
         }}
         settings={settings}
         sla={sla}

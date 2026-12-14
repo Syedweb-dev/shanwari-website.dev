@@ -40,6 +40,7 @@ import DealDetailsModal from "@/components/DealDetailsModal";
 import TopVideosSection from "@/components/TopVideosSection";
 import HotelSections from "@/components/HotelSections";
 import CookieConsentBanner from "@/components/CookieConsentBanner";
+import CartToast from "@/components/CartToast";
 import KitchenDispatchAnimation, {
   KitchenDispatchPayload,
 } from "@/components/KitchenDispatchAnimation";
@@ -53,16 +54,15 @@ function SectionAmbientGlow({ align = "left" }: { align?: "left" | "right" }) {
   return (
     <div className="relative h-14 w-full overflow-hidden pointer-events-none flex items-center justify-center">
       <div
-        className={`shinwari-ambient-mist absolute top-1/2 -translate-y-1/2 h-44 w-[520px] rounded-full blur-[90px] transition-opacity duration-500 ${
+        className={`shinwari-ambient-mist absolute top-1/2 -translate-y-1/2 h-44 w-[520px] rounded-full transition-opacity duration-500 ${
           align === "left" ? "-left-24" : "-right-24"
         }`}
       />
-      <div className="shinwari-ambient-mist absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-10 w-80 rounded-full blur-2xl" />
       <div className="relative mx-auto w-full max-w-5xl h-[2px] overflow-hidden rounded-full">
         <div className="shinwari-divider-track h-full w-full" />
         <div className="animate-shine absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white to-transparent opacity-90" />
       </div>
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-white shadow-[0_0_18px_4px_rgba(255,255,255,0.85)]" />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-white shadow-[0_0_14px_3px_rgba(255,255,255,0.75)]" />
     </div>
   );
 }
@@ -86,22 +86,43 @@ export default function HomePage() {
   const [dealsDrawerOpen, setDealsDrawerOpen] = useState(false);
   const [kitchenDispatch, setKitchenDispatch] =
     useState<KitchenDispatchPayload | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const cartBtnRef = useRef<HTMLButtonElement>(null);
+  const cartHydrated = useRef(false);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const saved = localStorage.getItem("shinwari_cart");
-    if (saved) {
+    const readCart = () => {
       try {
-        setCart(JSON.parse(saved));
+        const saved = localStorage.getItem("shinwari_cart");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) setCart(parsed);
+        }
       } catch {
         // ignore
       }
-    }
+    };
+    readCart();
+    cartHydrated.current = true;
+    const onSync = () => readCart();
+    window.addEventListener("storage", onSync);
+    window.addEventListener("shinwari_cart_updated", onSync);
+    return () => {
+      window.removeEventListener("storage", onSync);
+      window.removeEventListener("shinwari_cart_updated", onSync);
+    };
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("shinwari_cart", JSON.stringify(cart));
+    if (!cartHydrated.current) return;
+    try {
+      localStorage.setItem("shinwari_cart", JSON.stringify(cart));
+      window.dispatchEvent(new Event("shinwari_cart_updated"));
+    } catch {
+      // ignore
+    }
   }, [cart]);
 
   useEffect(() => {
@@ -216,6 +237,21 @@ export default function HomePage() {
       ];
     });
     triggerKitchenDispatch(product);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToastMsg(`${quantity}× ${product.name} added to order`);
+    toastTimerRef.current = setTimeout(() => setToastMsg(null), 3200);
+  };
+
+  const handleUpdateQuantity = (cartId: string, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((item) =>
+          item.cartId === cartId
+            ? { ...item, quantity: item.quantity + delta }
+            : item
+        )
+        .filter((item) => item.quantity > 0)
+    );
   };
 
   // Overall Deals section (permanent/package deals)
@@ -415,8 +451,14 @@ export default function HomePage() {
     >
       {isDark && (
         <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-          <div className="absolute top-[28%] -left-40 h-96 w-96 rounded-full bg-white/[0.05] blur-[120px]" />
-          <div className="absolute top-[62%] -right-40 h-96 w-96 rounded-full bg-white/[0.05] blur-[120px]" />
+          <div
+            className="absolute top-[24%] -left-40 h-[460px] w-[460px] rounded-full"
+            style={{ background: "radial-gradient(closest-side, rgba(255,255,255,0.05), transparent)" }}
+          />
+          <div
+            className="absolute top-[58%] -right-40 h-[460px] w-[460px] rounded-full"
+            style={{ background: "radial-gradient(closest-side, rgba(255,255,255,0.05), transparent)" }}
+          />
         </div>
       )}
 
@@ -456,7 +498,8 @@ export default function HomePage() {
         id="deals"
         initial={{ opacity: 0, y: 24 }}
         whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.12 }}
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        viewport={{ once: true, amount: 0.08 }}
         className="relative z-10 py-16 px-4 sm:px-6 mx-auto max-w-7xl"
       >
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
@@ -487,7 +530,7 @@ export default function HomePage() {
 
         {allDeals.length === 0 ? (
           <div className="glass-adaptive rounded-3xl p-10 text-center text-sm text-slate-400">
-            Combo deals added in the Admin Panel will appear here.
+            Seasonal combo deals and family platters will appear here soon.
           </div>
         ) : (
           <MarqueeRow speedSeconds={34}>
@@ -503,7 +546,8 @@ export default function HomePage() {
             id="specialties"
             initial={{ opacity: 0, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.12 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        viewport={{ once: true, amount: 0.08 }}
             className="relative z-10 py-16 px-4 sm:px-6 mx-auto max-w-7xl"
           >
             <div className="mb-8">
@@ -540,7 +584,8 @@ export default function HomePage() {
         id="menu"
         initial={{ opacity: 0, y: 24 }}
         whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.1 }}
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        viewport={{ once: true, amount: 0.08 }}
         className="relative z-10 py-16 px-4 sm:px-6 mx-auto max-w-7xl"
       >
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
@@ -627,7 +672,7 @@ export default function HomePage() {
           <div className="glass-adaptive rounded-3xl p-12 text-center">
             <UtensilsCrossed className="h-10 w-10 text-goldSoft mx-auto mb-3 opacity-80" />
             <p className="text-sm text-slate-400">
-              No dishes found. Add dishes from the Admin Panel to populate the menu.
+              No dishes match your search. Try clearing the filter or browsing another category.
             </p>
           </div>
         ) : viewAllMenu ? (
@@ -648,7 +693,8 @@ export default function HomePage() {
         id="about"
         initial={{ opacity: 0, y: 24 }}
         whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.15 }}
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        viewport={{ once: true, amount: 0.1 }}
         className="relative z-10 py-16 px-4 sm:px-6 mx-auto max-w-7xl space-y-6"
       >
         <div className="glass-adaptive rounded-3xl p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -777,6 +823,13 @@ export default function HomePage() {
         }
       />
 
+      <CartToast
+        message={toastMsg}
+        onViewOrder={() => {
+          setToastMsg(null);
+          setCartOpen(true);
+        }}
+      />
       <CookieConsentBanner />
 
       <CartCheckoutDrawer
@@ -786,6 +839,7 @@ export default function HomePage() {
         onRemoveItem={(id) =>
           setCart((prev) => prev.filter((item) => item.cartId !== id))
         }
+        onUpdateQuantity={handleUpdateQuantity}
         onClearCart={() => setCart([])}
         settings={settings}
         sla={sla}

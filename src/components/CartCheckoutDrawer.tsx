@@ -5,6 +5,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   X,
   Trash2,
+  Minus,
+  Plus,
   MapPin,
   Navigation,
   Truck,
@@ -29,6 +31,7 @@ interface CartCheckoutDrawerProps {
   onClose: () => void;
   cart: CartItem[];
   onRemoveItem: (cartId: string) => void;
+  onUpdateQuantity?: (cartId: string, delta: number) => void;
   onClearCart: () => void;
   settings: SiteSettings;
   sla: SlaSettings;
@@ -41,6 +44,7 @@ export default function CartCheckoutDrawer({
   onClose,
   cart,
   onRemoveItem,
+  onUpdateQuantity,
   onClearCart,
   settings,
   sla,
@@ -58,6 +62,7 @@ export default function CartCheckoutDrawer({
   const [gpsStatus, setGpsStatus] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [consentAccepted, setConsentAccepted] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<StoredActiveOrder | null>(
     null
   );
@@ -226,6 +231,7 @@ export default function CartCheckoutDrawer({
   const handleClose = () => {
     setConfirmedOrder(null);
     setErrorMsg("");
+    setConsentAccepted(false);
     onClose();
   };
 
@@ -233,20 +239,20 @@ export default function CartCheckoutDrawer({
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm"
+          className="fixed inset-0 z-[70] flex justify-end bg-black/70 backdrop-blur-sm"
           onClick={handleClose}
         >
           <motion.div
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
-            transition={{ type: "spring", damping: 28, stiffness: 260 }}
+            transition={{ type: "spring", stiffness: 360, damping: 36, mass: 0.9 }}
             onClick={(e) => e.stopPropagation()}
-            className="glass-panel w-full max-w-md h-full flex flex-col border-l border-white/15"
+            className="glass-panel w-full max-w-full sm:max-w-md h-full flex flex-col border-l border-white/15 overflow-x-hidden"
           >
             {/* Header */}
-            <div className="px-6 py-5 border-b border-white/10 flex items-center justify-between">
-              <div>
+            <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-white/10 flex items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
                 <h3 className="font-display text-xl font-bold text-white">
                   {confirmedOrder ? "Order Confirmed & OTP Pass" : "Your Kitchen Order"}
                 </h3>
@@ -259,14 +265,15 @@ export default function CartCheckoutDrawer({
               <button
                 type="button"
                 onClick={handleClose}
-                className="h-9 w-9 rounded-full glass-pill flex items-center justify-center text-zinc-300 hover:text-white"
+                aria-label="Close Cart"
+                className="h-9 w-9 shrink-0 rounded-full glass-pill flex items-center justify-center text-zinc-300 hover:text-white transition-colors"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {/* Body */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+            <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 space-y-5">
               {confirmedOrder ? (
                 <div className="space-y-5">
                   <div className="rounded-2xl bg-emerald-500/15 border border-emerald-400/40 p-4 flex items-center gap-3">
@@ -302,7 +309,7 @@ export default function CartCheckoutDrawer({
                     </div>
                     <p className="text-[11px] text-slate-300 flex items-center justify-center gap-1">
                       <QrCode className="h-3.5 w-3.5 text-amber-300" />
-                      Aap yeh pass upar header ke Track button se kisi bhi waqt dekh sakte hain.
+                      You can view this pass anytime from the Track button in the header.
                     </p>
                   </div>
 
@@ -332,13 +339,13 @@ export default function CartCheckoutDrawer({
                       return (
                         <div
                           key={item.cartId}
-                          className="rounded-2xl bg-white/5 border border-white/10 p-3.5 flex items-start justify-between gap-3"
+                          className="rounded-2xl bg-white/5 border border-white/10 p-3.5 flex items-start justify-between gap-2.5 min-w-0"
                         >
-                          <div>
-                            <div className="font-semibold text-sm text-white">
+                          <div className="min-w-0 flex-1">
+                            <div className="font-semibold text-sm text-white truncate">
                               {item.quantity}x {item.product.name}
                             </div>
-                            <div className="text-xs text-zinc-400">
+                            <div className="text-xs text-zinc-400 break-words">
                               {item.variationLabel}
                               {item.selectedAddons.length > 0 &&
                                 ` • + ${item.selectedAddons
@@ -349,13 +356,39 @@ export default function CartCheckoutDrawer({
                               {formatRs(lineTotal)}
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => onRemoveItem(item.cartId)}
-                            className="p-1.5 text-zinc-500 hover:text-red-400"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {onUpdateQuantity && (
+                              <div className="inline-flex items-center rounded-full bg-white/10 border border-white/10 p-0.5">
+                                <button
+                                  type="button"
+                                  aria-label="Decrease quantity"
+                                  onClick={() => onUpdateQuantity(item.cartId, -1)}
+                                  className="h-6 w-6 rounded-full flex items-center justify-center text-zinc-200 hover:bg-white/15 transition-colors"
+                                >
+                                  <Minus className="h-3 w-3" />
+                                </button>
+                                <span className="px-1.5 text-xs font-bold text-white min-w-[18px] text-center">
+                                  {item.quantity}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label="Increase quantity"
+                                  onClick={() => onUpdateQuantity(item.cartId, 1)}
+                                  className="h-6 w-6 rounded-full flex items-center justify-center text-zinc-200 hover:bg-white/15 transition-colors"
+                                >
+                                  <Plus className="h-3 w-3" />
+                                </button>
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              aria-label="Remove item"
+                              onClick={() => onRemoveItem(item.cartId)}
+                              className="p-1.5 text-zinc-400 hover:text-red-400 transition-colors"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
                         </div>
                       );
                     })}
@@ -472,7 +505,8 @@ export default function CartCheckoutDrawer({
                       <input
                         type="checkbox"
                         required
-                        defaultChecked
+                        checked={consentAccepted}
+                        onChange={(e) => setConsentAccepted(e.target.checked)}
                         className="mt-0.5 h-4 w-4 rounded accent-amber-400 shrink-0"
                       />
                       <span>
@@ -522,7 +556,7 @@ export default function CartCheckoutDrawer({
 
             {/* Footer Submit */}
             {!confirmedOrder && cart.length > 0 && (
-              <div className="p-6 border-t border-white/10 space-y-3">
+              <div className="p-4 sm:p-6 border-t border-white/10 space-y-3 shrink-0">
                 {settings.is_store_open === false && (
                   <div className="rounded-xl bg-red-500/15 border border-red-500/35 px-3.5 py-2.5 text-xs text-red-200 font-semibold">
                     Kitchen is currently closed —{" "}

@@ -5,28 +5,68 @@ import Link from "next/link";
 import { ArrowLeft, ShieldCheck, Lock, MapPin, Cookie } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import CartCheckoutDrawer from "@/components/CartCheckoutDrawer";
+import CookieConsentBanner from "@/components/CookieConsentBanner";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import { SiteSettings } from "@/lib/types";
-import { DEFAULT_SITE_SETTINGS } from "@/lib/utils";
+import { CartItem, SiteSettings, SlaSettings } from "@/lib/types";
+import { DEFAULT_SITE_SETTINGS, DEFAULT_SLA_SETTINGS } from "@/lib/utils";
 
 export default function PrivacyPolicyPage() {
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
+  const [sla, setSla] = useState<SlaSettings>(DEFAULT_SLA_SETTINGS);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartOpen, setCartOpen] = useState(false);
 
   useEffect(() => {
-    if (!isSupabaseConfigured) return;
-    supabase
-      .from("site_settings")
-      .select("*")
-      .eq("id", 1)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (data) setSettings(data as SiteSettings);
+    const syncCart = () => {
+      try {
+        const saved = localStorage.getItem("shinwari_cart");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) setCart(parsed);
+        }
+      } catch {
+        // ignore storage errors
+      }
+    };
+    syncCart();
+    window.addEventListener("storage", syncCart);
+    window.addEventListener("shinwari_cart_updated", syncCart);
+
+    try {
+      const cached = localStorage.getItem("shinwari_catalog_cache_v1");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed.settings) setSettings(parsed.settings);
+        if (parsed.sla) setSla(parsed.sla);
+      }
+    } catch {
+      // ignore
+    }
+
+    if (isSupabaseConfigured) {
+      Promise.all([
+        supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
+        supabase.from("sla_settings").select("*").eq("id", 1).maybeSingle(),
+      ]).then(([sRes, slaRes]) => {
+        if (sRes.data) setSettings(sRes.data as SiteSettings);
+        if (slaRes.data) setSla(slaRes.data as SlaSettings);
       });
+    }
+
+    return () => {
+      window.removeEventListener("storage", syncCart);
+      window.removeEventListener("shinwari_cart_updated", syncCart);
+    };
   }, []);
 
   return (
     <div className="min-h-screen bg-[#07080b] text-white flex flex-col">
-      <Navbar settings={settings} cartCount={0} onOpenCart={() => {}} />
+      <Navbar
+        settings={settings}
+        cartCount={cart.reduce((s, i) => s + i.quantity, 0)}
+        onOpenCart={() => setCartOpen(true)}
+      />
 
       <main className="flex-1 pt-28 pb-16 px-4 sm:px-6 mx-auto max-w-4xl w-full space-y-8">
         <Link
@@ -83,7 +123,7 @@ export default function PrivacyPolicyPage() {
                 3. Cookies &amp; Local Browser Storage
               </h2>
               <p>
-                We use essential browser storage (`localStorage` and cookies) to keep items in your cart, remember your theme preference (Dark/Light), and display your active Live Track order pass without requiring you to create an account.
+                We use essential browser storage (localStorage and browser cookies) to keep items in your cart, remember your display preferences, and display your active Live Track order pass without requiring you to create an account.
               </p>
             </section>
 
@@ -113,6 +153,34 @@ export default function PrivacyPolicyPage() {
       </main>
 
       <Footer settings={settings} />
+      <CookieConsentBanner />
+
+      <CartCheckoutDrawer
+        isOpen={cartOpen}
+        onClose={() => setCartOpen(false)}
+        cart={cart}
+        onRemoveItem={(cartId) => {
+          const next = cart.filter((c) => c.cartId !== cartId);
+          setCart(next);
+          localStorage.setItem("shinwari_cart", JSON.stringify(next));
+          window.dispatchEvent(new Event("shinwari_cart_updated"));
+        }}
+        onUpdateQuantity={(cartId, delta) => {
+          const next = cart
+            .map((c) => (c.cartId === cartId ? { ...c, quantity: c.quantity + delta } : c))
+            .filter((c) => c.quantity > 0);
+          setCart(next);
+          localStorage.setItem("shinwari_cart", JSON.stringify(next));
+          window.dispatchEvent(new Event("shinwari_cart_updated"));
+        }}
+        onClearCart={() => {
+          setCart([]);
+          localStorage.setItem("shinwari_cart", "[]");
+          window.dispatchEvent(new Event("shinwari_cart_updated"));
+        }}
+        settings={settings}
+        sla={sla}
+      />
     </div>
   );
 }

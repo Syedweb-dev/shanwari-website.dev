@@ -8,6 +8,7 @@ import {
   Printer,
   QrCode,
   RefreshCw,
+  Search,
   ShieldCheck,
   ShoppingBag,
   Truck,
@@ -115,6 +116,10 @@ export default function LiveTrackModal({
   const [loading, setLoading] = useState(false);
   const [promisedMinutes, setPromisedMinutes] = useState(35);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [searchInput, setSearchInput] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const [manualOrder, setManualOrder] = useState<OrderRecord | null>(null);
 
   const syncOrders = useCallback(async () => {
     const list = readStoredActiveOrders();
@@ -199,11 +204,51 @@ export default function LiveTrackModal({
     };
   }, [isOpen, syncOrders]);
 
+  const handleManualSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const raw = searchInput.trim().replace(/^#/, "");
+    if (!raw) return;
+    if (!isSupabaseConfigured) {
+      setSearchError("Live order lookup is currently unavailable.");
+      return;
+    }
+    setSearching(true);
+    setSearchError("");
+    try {
+      const isOrderNum = /^\d{1,6}$/.test(raw);
+      let query = supabase.from("orders").select("*, invoices(*)");
+      if (isOrderNum) {
+        query = query.eq("order_number", Number(raw));
+      } else {
+        const digits = raw.replace(/[^0-9]/g, "");
+        const pattern = digits.length >= 7 ? digits.slice(-10) : raw;
+        query = query.ilike("customer_phone", `%${pattern}%`);
+      }
+      const { data, error } = await query
+        .order("ordered_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (error || !data) {
+        setManualOrder(null);
+        setSearchError("No order found matching that Order # or phone number.");
+      } else {
+        setManualOrder(data as OrderRecord);
+      }
+    } catch {
+      setSearchError("Unable to search right now. Please try again.");
+    } finally {
+      setSearching(false);
+    }
+  };
+
   if (!isOpen) return null;
 
-  const activeItem =
-    storedOrders.find((o) => o.orderId === selectedId) || storedOrders[0] || null;
-  const live = activeItem ? liveRecords[activeItem.orderId] : undefined;
+  const activeItem = manualOrder
+    ? null
+    : storedOrders.find((o) => o.orderId === selectedId) || storedOrders[0] || null;
+  const live = manualOrder || (activeItem ? liveRecords[activeItem.orderId] : undefined);
+  const hasDisplayOrder = Boolean(manualOrder || activeItem);
 
   const orderNumber = live?.order_number || activeItem?.orderNumber || 0;
   const orderType = live?.order_type || activeItem?.orderType || "delivery";
@@ -344,26 +389,67 @@ export default function LiveTrackModal({
         </div>
 
         <div className="p-5 sm:p-6 space-y-5">
-          {!activeItem ? (
-            <div className="py-10 text-center space-y-3">
+          {/* Manual Order Lookup */}
+          <form onSubmit={handleManualSearch} className="flex flex-col sm:flex-row gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search by Order # (e.g. 1042) or Phone Number..."
+                className="w-full rounded-xl bg-white/5 border border-white/15 pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none focus:border-amber-400"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="submit"
+                disabled={searching}
+                className="rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 px-4 py-2.5 text-xs font-extrabold text-zinc-950 transition shrink-0"
+              >
+                {searching ? "Searching..." : "Track Order"}
+              </button>
+              {manualOrder && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setManualOrder(null);
+                    setSearchInput("");
+                    setSearchError("");
+                  }}
+                  className="rounded-xl bg-white/10 hover:bg-white/20 px-3 py-2.5 text-xs font-semibold text-slate-200 transition shrink-0"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+          </form>
+
+          {searchError && (
+            <div className="rounded-xl bg-red-500/15 border border-red-400/35 px-3.5 py-2.5 text-xs text-red-200">
+              {searchError}
+            </div>
+          )}
+
+          {!hasDisplayOrder ? (
+            <div className="py-8 text-center space-y-3">
               <div className="mx-auto h-14 w-14 rounded-2xl bg-amber-400/15 border border-amber-300/30 flex items-center justify-center text-amber-300">
                 <Truck className="h-7 w-7" />
               </div>
               <h3 className="font-display text-xl font-bold text-white">
-                No Active Unpaid Orders
+                No Active Orders Found
               </h3>
               <p className="text-xs sm:text-sm text-slate-400 max-w-sm mx-auto">
-                Jab aap koi naya Delivery ya Takeaway order place karenge, uska live status,
-                5-digit OTP aur QR pass yahan automatically show hoga.
+                Place a Delivery or Takeaway order to view its live status, 5-digit OTP, and QR pass here, or search above using your Order # or phone number.
               </p>
             </div>
           ) : (
             <>
               {/* Multiple Active Order Selector */}
-              {storedOrders.length > 1 && (
+              {!manualOrder && activeItem && storedOrders.length > 1 && (
                 <div className="flex flex-wrap gap-2">
                   {storedOrders.map((ord) => {
-                    const active = ord.orderId === activeItem.orderId;
+                    const active = ord.orderId === activeItem?.orderId;
                     return (
                       <button
                         key={ord.orderId}
@@ -407,8 +493,8 @@ export default function LiveTrackModal({
 
                   <p className="text-[11px] text-slate-300 leading-relaxed">
                     {isTakeaway
-                      ? "Counter par payment aur order receive karne ke liye yehi OTP ya QR code dikhayein."
-                      : "Rider ke gate par pohanchne par ye 5-digit OTP verify karwayein."}
+                      ? "Show this 5-digit OTP or QR code at the counter to pay and collect your order."
+                      : "Share this 5-digit OTP with your rider upon arrival at your doorstep."}
                   </p>
                 </div>
 

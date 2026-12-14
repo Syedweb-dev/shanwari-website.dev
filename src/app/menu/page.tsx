@@ -33,6 +33,7 @@ import Footer from "@/components/Footer";
 import SeoStructuredData from "@/components/SeoStructuredData";
 import DealDetailsModal from "@/components/DealDetailsModal";
 import CookieConsentBanner from "@/components/CookieConsentBanner";
+import CartToast from "@/components/CartToast";
 import KitchenDispatchAnimation, {
   KitchenDispatchPayload,
 } from "@/components/KitchenDispatchAnimation";
@@ -58,20 +59,41 @@ export default function FullMenuPage() {
   const [kitchenDispatch, setKitchenDispatch] =
     useState<KitchenDispatchPayload | null>(null);
   const cartBtnRef = useRef<HTMLButtonElement>(null);
+  const cartHydrated = useRef(false);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    const saved = localStorage.getItem("shinwari_cart");
-    if (saved) {
+    const readCart = () => {
       try {
-        setCart(JSON.parse(saved));
+        const saved = localStorage.getItem("shinwari_cart");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) setCart(parsed);
+        }
       } catch {
         // ignore
       }
-    }
+    };
+    readCart();
+    cartHydrated.current = true;
+    const onSync = () => readCart();
+    window.addEventListener("storage", onSync);
+    window.addEventListener("shinwari_cart_updated", onSync);
+    return () => {
+      window.removeEventListener("storage", onSync);
+      window.removeEventListener("shinwari_cart_updated", onSync);
+    };
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("shinwari_cart", JSON.stringify(cart));
+    if (!cartHydrated.current) return;
+    try {
+      localStorage.setItem("shinwari_cart", JSON.stringify(cart));
+      window.dispatchEvent(new Event("shinwari_cart_updated"));
+    } catch {
+      // ignore
+    }
   }, [cart]);
 
   useEffect(() => {
@@ -174,6 +196,21 @@ export default function FullMenuPage() {
       ];
     });
     triggerKitchenDispatch(product);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToastMsg(`${quantity}× ${product.name} added to order`);
+    toastTimerRef.current = setTimeout(() => setToastMsg(null), 3200);
+  };
+
+  const handleUpdateQuantity = (cartId: string, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((item) =>
+          item.cartId === cartId
+            ? { ...item, quantity: item.quantity + delta }
+            : item
+        )
+        .filter((item) => item.quantity > 0)
+    );
   };
 
   const filteredMenu = products.filter((p) => {
@@ -235,7 +272,7 @@ export default function FullMenuPage() {
 
       <FloatingThemeSwitcher theme={theme} onToggle={toggleTheme} />
 
-      <main className="pt-28 pb-20 px-4 sm:px-6 mx-auto max-w-7xl">
+      <main className="pt-28 pb-24 px-4 sm:px-6 mx-auto max-w-7xl">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
           <div>
             <Link
@@ -353,7 +390,7 @@ export default function FullMenuPage() {
                 isDark ? "text-slate-300" : "text-zinc-600"
               }`}
             >
-              Try clearing your search filter or add dishes from the Admin Panel.
+              Try clearing your search filter or selecting another category.
             </p>
           </div>
         ) : (
@@ -461,6 +498,13 @@ export default function FullMenuPage() {
           handleAddToCart(drink, varLabel, unitPrice, [], 1)
         }
       />
+      <CartToast
+        message={toastMsg}
+        onViewOrder={() => {
+          setToastMsg(null);
+          setCartOpen(true);
+        }}
+      />
       <CookieConsentBanner />
 
       <CartCheckoutDrawer
@@ -470,6 +514,7 @@ export default function FullMenuPage() {
         onRemoveItem={(id) =>
           setCart((prev) => prev.filter((item) => item.cartId !== id))
         }
+        onUpdateQuantity={handleUpdateQuantity}
         onClearCart={() => setCart([])}
         settings={settings}
         sla={sla}

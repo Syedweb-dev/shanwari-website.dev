@@ -176,7 +176,7 @@ export default function HotelSections({
           ) : (
             <div className="glass-adaptive rounded-3xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="text-xs sm:text-sm opacity-80">
-                Guest reviews can be added directly from Admin Panel or viewed live on Google Maps.
+                Verified guest reviews are available live on Google Maps.
               </div>
               {reviewsCfg?.google_review_url && (
                 <a

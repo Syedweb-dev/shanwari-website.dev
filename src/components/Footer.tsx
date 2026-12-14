@@ -503,7 +503,7 @@ export default function Footer({
         </div>
 
         <div
-          className={`border-t py-4 px-4 sm:px-6 text-xs ${
+          className={`border-t pt-4 pb-24 sm:pb-20 px-4 sm:px-6 text-xs ${
             isDark ? "border-white/10 text-zinc-400" : "border-zinc-200 text-zinc-500"
           }`}
         >
