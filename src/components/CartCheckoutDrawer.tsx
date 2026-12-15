@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { broadcastOrderPulse } from "@/lib/realtimePulse";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X,
@@ -233,6 +234,7 @@ export default function CartCheckoutDrawer({
         // ignore storage errors
       }
 
+      broadcastOrderPulse("new_order", { order_id: storedEntry.orderId });
       onClearCart();
       setErrorMsg("");
       setConsentAccepted(false);

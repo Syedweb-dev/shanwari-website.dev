@@ -42,6 +42,7 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { broadcastOrderPulse, subscribeOrderPulse } from "@/lib/realtimePulse";
 import {
   Category,
   ComplaintRecord,
@@ -388,9 +389,16 @@ export default function UnifiedCommandCenter({
         }
       )
       .subscribe();
-    const poll = setInterval(loadAll, 15000);
+    const unsubPulse = subscribeOrderPulse((payload) => {
+      if (payload?.type === "new_order" && soundRef.current) {
+        playOrderChime();
+      }
+      loadAll();
+    });
+    const poll = setInterval(loadAll, 4000);
     return () => {
       supabase.removeChannel(ch);
+      unsubPulse();
       clearInterval(poll);
     };
   }, [userEmail, loadAll]);
@@ -555,8 +563,17 @@ export default function UnifiedCommandCenter({
     status: OrderRecord["status"],
     extra: Record<string, unknown> = {}
   ) => {
-    await supabase.rpc("staff_update_order", { p_staff_token: getStaffToken(), p_order_id: orderId, p_patch: { status, ...extra } });
-    loadAll();
+    const { error } = await supabase.rpc("staff_update_order", {
+      p_staff_token: getStaffToken(),
+      p_order_id: orderId,
+      p_patch: { status, ...extra },
+    });
+    if (error) {
+      showToast(`Order update failed: ${error.message}`);
+      return;
+    }
+    broadcastOrderPulse("order_updated", { order_id: orderId, status, ...extra });
+    await loadAll();
   };
 
   const handleVerifyCheckIn = (e: React.FormEvent) => {
@@ -682,6 +699,7 @@ export default function UnifiedCommandCenter({
           p_patch: { discount_amount: posDiscount, grand_total: posGrandTotal },
         });
       }
+      broadcastOrderPulse("new_order", { order_id: createdId });
       if (posPaid) {
         await supabase.rpc("staff_update_order", {
           p_staff_token: getStaffToken(),

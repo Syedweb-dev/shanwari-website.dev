@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { subscribeOrderPulse } from "@/lib/realtimePulse";
 import { OrderRecord } from "@/lib/types";
 import { formatRs } from "@/lib/utils";
 
@@ -197,9 +198,13 @@ export default function LiveTrackModal({
   useEffect(() => {
     if (!isOpen) return;
     syncOrders();
+    const unsub = subscribeOrderPulse(() => {
+      syncOrders();
+    });
     const timer = setInterval(syncOrders, 4000);
     const tick = setInterval(() => setNowMs(Date.now()), 1000);
     return () => {
+      unsub();
       clearInterval(timer);
       clearInterval(tick);
     };

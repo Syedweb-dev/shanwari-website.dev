@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { broadcastOrderPulse, subscribeOrderPulse } from "@/lib/realtimePulse";
 import {
   Banknote,
   Bike,
@@ -127,8 +128,14 @@ export default function RiderPortalView({
 
   useEffect(() => {
     fetchOrders();
-    const poll = setInterval(fetchOrders, 8000);
-    return () => clearInterval(poll);
+    const unsub = subscribeOrderPulse(() => {
+      fetchOrders();
+    });
+    const poll = setInterval(fetchOrders, 4000);
+    return () => {
+      unsub();
+      clearInterval(poll);
+    };
   }, [fetchOrders]);
 
   const handleReachedGate = async (o: RiderOrderRecord) => {
@@ -143,6 +150,7 @@ export default function RiderPortalView({
     if (error) setActionMsg(error.message);
     else {
       setActionMsg("");
+      broadcastOrderPulse("order_updated", { order_id: o.id, status: "arrived" });
       fetchOrders();
     }
   };
@@ -175,6 +183,7 @@ export default function RiderPortalView({
           : `Order #${otpModalOrder.order_number} delivered aur payment verify ho gayi!`
       );
       setTimeout(() => setSuccessMsg(""), 7000);
+      broadcastOrderPulse("order_updated", { order_id: otpModalOrder.id, status: "delivered" });
       setOtpModalOrder(null);
       setOtpInput("");
       setMarkPaidDespiteLate(false);
