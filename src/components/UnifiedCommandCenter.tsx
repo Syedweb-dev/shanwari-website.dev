@@ -706,9 +706,10 @@ export default function UnifiedCommandCenter({
     else showToast("Saved successfully!");
   };
 
-  const saveSlaSettings = async () => {
+  const saveSlaSettings = async (overrideSla?: SlaSettings) => {
+    const payload = overrideSla || sla;
     const { error } = await supabase.from("sla_settings").upsert({
-      ...sla,
+      ...payload,
       id: 1,
       updated_at: new Date().toISOString(),
     });
@@ -2303,6 +2304,54 @@ export default function UnifiedCommandCenter({
                   Save Reason
                 </button>
               </div>
+
+              <div className="border-t border-slate-200 pt-3 mt-2 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className={`h-3 w-3 rounded-full ${
+                        sla.guarantee_enabled ? "bg-emerald-500" : "bg-amber-500 animate-pulse"
+                      }`}
+                    />
+                    <span className="text-xs font-extrabold">
+                      {sla.promised_minutes}-Min Guarantee:{" "}
+                      <span className={sla.guarantee_enabled ? "text-emerald-600" : "text-amber-700"}>
+                        {sla.guarantee_enabled ? "ACTIVE (Live)" : "PAUSED"}
+                      </span>
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const updated = { ...sla, guarantee_enabled: !sla.guarantee_enabled };
+                      setSla(updated);
+                      saveSlaSettings(updated);
+                    }}
+                    className={`rounded px-3.5 py-1.5 text-xs font-extrabold transition ${
+                      sla.guarantee_enabled
+                        ? "bg-amber-600 text-white hover:bg-amber-700"
+                        : "bg-[#007017] text-white hover:bg-[#005a12]"
+                    }`}
+                  >
+                    {sla.guarantee_enabled ? "Pause 35m Guarantee" : "Resume 35m Guarantee"}
+                  </button>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    value={sla.off_banner_message || ""}
+                    onChange={(e) => setSla({ ...sla, off_banner_message: e.target.value })}
+                    placeholder="Guarantee Pause Reason (e.g. Heavy Rain / High Rush — Standard Delivery Active)"
+                    className="flex-1 rounded px-3.5 py-2 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => saveSlaSettings()}
+                    className="rounded bg-gold px-4 py-2 text-xs font-extrabold shrink-0"
+                  >
+                    Save Guarantee Reason
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 
@@ -2369,6 +2418,54 @@ export default function UnifiedCommandCenter({
                   >
                     Save Reason
                   </button>
+                </div>
+
+                <div className="border-t border-white/10 pt-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className={`h-2.5 w-2.5 rounded-full ${
+                          sla.guarantee_enabled ? "bg-emerald-400" : "bg-amber-400 animate-pulse"
+                        }`}
+                      />
+                      <span className="text-xs font-extrabold">
+                        {sla.promised_minutes}-Min Delivery Guarantee:{" "}
+                        <span className={sla.guarantee_enabled ? "text-emerald-400" : "text-amber-300"}>
+                          {sla.guarantee_enabled ? "ACTIVE" : "PAUSED"}
+                        </span>
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const updated = { ...sla, guarantee_enabled: !sla.guarantee_enabled };
+                        setSla(updated);
+                        saveSlaSettings(updated);
+                      }}
+                      className={`rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition ${
+                        sla.guarantee_enabled
+                          ? "bg-amber-500/20 border border-amber-400/40 text-amber-200 hover:bg-amber-500/30"
+                          : "bg-emerald-500 text-zinc-950 hover:bg-emerald-400"
+                      }`}
+                    >
+                      {sla.guarantee_enabled ? "Pause Guarantee" : "Resume Guarantee"}
+                    </button>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      value={sla.off_banner_message || ""}
+                      onChange={(e) => setSla({ ...sla, off_banner_message: e.target.value })}
+                      placeholder="Guarantee Pause Reason (e.g. Heavy Rain / Peak Rush)"
+                      className="flex-1 rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => saveSlaSettings()}
+                      className="rounded-xl bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-extrabold text-zinc-950 shrink-0"
+                    >
+                      Save Guarantee Reason
+                    </button>
+                  </div>
                 </div>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-4">
@@ -5110,9 +5207,11 @@ export default function UnifiedCommandCenter({
                 <input
                   type="checkbox"
                   checked={sla.guarantee_enabled}
-                  onChange={(e) =>
-                    setSla({ ...sla, guarantee_enabled: e.target.checked })
-                  }
+                  onChange={(e) => {
+                    const updated = { ...sla, guarantee_enabled: e.target.checked };
+                    setSla(updated);
+                    saveSlaSettings(updated);
+                  }}
                   className="h-5 w-5"
                 />
               </label>
@@ -5610,47 +5709,140 @@ CREATE POLICY "Allow staff manage complaints" ON public.complaints FOR ALL TO an
         </main>
       </div>
 
-      {/* 80mm Thermal Print Area */}
-      {printData && (
-        <div id="thermal-print-area" className="hidden print:block">
-          <div style={{ textAlign: "center", fontWeight: "bold", marginBottom: 8 }}>
-            SHINWARI HOTEL RAWALPINDI
-            <div>{printData.mode === "kot" ? "KITCHEN ORDER TICKET" : "CUSTOMER BILL"}</div>
-          </div>
-          <div>Order #{printData.order.order_number}</div>
-          <div>Type: {printData.order.order_type.toUpperCase()}</div>
-          <div>Customer: {printData.order.customer_name}</div>
-          <div>Phone: {printData.order.customer_phone}</div>
-          <hr />
-          {(Array.isArray(printData.order.invoices)
-            ? printData.order.invoices[0]
-            : printData.order.invoices
-          )?.items_snapshot?.map((it, i) => (
-            <div key={i} style={{ display: "flex", justifyContent: "space-between" }}>
-              <span>
-                {it.quantity}x {it.name}
-              </span>
-              {printData.mode === "bill" && <span>{formatRs(it.line_total)}</span>}
-            </div>
-          ))}
-          {printData.mode === "bill" && (
-            <>
-              <hr />
-              <div style={{ display: "flex", justifyContent: "space-between", fontWeight: "bold" }}>
-                <span>TOTAL</span>
-                <span>
-                  {formatRs(
-                    (Array.isArray(printData.order.invoices)
-                      ? printData.order.invoices[0]
-                      : printData.order.invoices
-                    )?.grand_total || 0
-                  )}
-                </span>
+      {/* 80mm Thermal POS Receipt Print Area */}
+      {printData && (() => {
+        const inv = Array.isArray(printData.order.invoices)
+          ? printData.order.invoices[0]
+          : printData.order.invoices;
+        const items = inv?.items_snapshot || [];
+        const subtotalAmt = Number(inv?.subtotal || 0);
+        const delFee = Number(inv?.delivery_fee || 0);
+        const taxAmt = Number(inv?.tax_amount || 0);
+        const grandAmt = Number(inv?.grand_total || 0);
+        const printedAt = new Date(
+          printData.order.ordered_at || Date.now()
+        ).toLocaleString("en-PK", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        const isKot = printData.mode === "kot";
+
+        return (
+          <div id="thermal-print-area" className="hidden print:block">
+            <div style={{ textAlign: "center", borderBottom: "1px dashed #000", paddingBottom: "6px", marginBottom: "6px" }}>
+              <div style={{ fontSize: "14px", fontWeight: 900, letterSpacing: "0.5px" }}>
+                {settings.hotel_name.toUpperCase()}
               </div>
-            </>
-          )}
-        </div>
-      )}
+              <div style={{ fontSize: "10px" }}>{settings.location_label}</div>
+              <div style={{ fontSize: "10px" }}>Tel: {settings.phone_number}</div>
+              <div
+                style={{
+                  marginTop: "5px",
+                  fontSize: "11px",
+                  fontWeight: 900,
+                  borderTop: "1px solid #000",
+                  borderBottom: "1px solid #000",
+                  padding: "2px 0",
+                }}
+              >
+                {isKot ? "*** KITCHEN ORDER TICKET ***" : "*** CUSTOMER BILL / INVOICE ***"}
+              </div>
+            </div>
+
+            <div style={{ fontSize: "10.5px", lineHeight: 1.4, marginBottom: "6px", borderBottom: "1px dashed #000", paddingBottom: "6px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 900, fontSize: "12px" }}>
+                <span>Order #{printData.order.order_number}</span>
+                <span>{printData.order.order_type.replace(/_/g, " ").toUpperCase()}</span>
+              </div>
+              <div>Date: {printedAt}</div>
+              {inv?.invoice_number && !isKot && <div>Inv#: {inv.invoice_number}</div>}
+              <div>Cust: {printData.order.customer_name}</div>
+              <div>Ph:   {printData.order.customer_phone}</div>
+              {printData.order.order_type === "delivery" && printData.order.delivery_address && (
+                <div style={{ wordBreak: "break-word" }}>Addr: {printData.order.delivery_address}</div>
+              )}
+              {printData.order.cooking_notes && (
+                <div style={{ marginTop: "3px", fontWeight: 900, border: "1px solid #000", padding: "2px 4px" }}>
+                  NOTE: {printData.order.cooking_notes}
+                </div>
+              )}
+            </div>
+
+            <div style={{ borderBottom: "1px dashed #000", paddingBottom: "6px", marginBottom: "6px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 900, fontSize: "10px", borderBottom: "1px solid #000", paddingBottom: "2px", marginBottom: "4px" }}>
+                <span>QTY &amp; ITEM</span>
+                {!isKot && <span>AMOUNT</span>}
+              </div>
+              {items.map((it, i) => (
+                <div key={i} style={{ marginBottom: "4px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: "6px", fontWeight: isKot ? 900 : 700, fontSize: isKot ? "12px" : "11px" }}>
+                    <span style={{ flex: 1, wordBreak: "break-word" }}>
+                      {it.quantity}x {it.name}
+                    </span>
+                    {!isKot && (
+                      <span style={{ whiteSpace: "nowrap", fontWeight: 700 }}>
+                        {formatRs(Number(it.line_total || 0))}
+                      </span>
+                    )}
+                  </div>
+                  {it.variation && it.variation !== "Standard" && (
+                    <div style={{ fontSize: "9.5px", paddingLeft: "10px" }}>• {it.variation}</div>
+                  )}
+                  {Array.isArray(it.addons) && it.addons.length > 0 && (
+                    <div style={{ fontSize: "9.5px", paddingLeft: "10px" }}>
+                      + {it.addons.map((a) => a.label).join(", ")}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {!isKot && (
+              <div style={{ fontSize: "11px", lineHeight: 1.45, borderBottom: "1px dashed #000", paddingBottom: "6px", marginBottom: "6px" }}>
+                {subtotalAmt > 0 && (
+                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                    <span>Subtotal:</span>
+                    <span>{formatRs(subtotalAmt)}</span>
+                  </div>
+                )}
+                {delFee > 0 && (
+                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                    <span>Delivery Fee:</span>
+                    <span>{formatRs(delFee)}</span>
+                  </div>
+                )}
+                {taxAmt > 0 && (
+                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                    <span>GST ({settings.gst_percent}%):</span>
+                    <span>{formatRs(taxAmt)}</span>
+                  </div>
+                )}
+                <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 900, fontSize: "13px", borderTop: "1px solid #000", borderBottom: "1px solid #000", padding: "3px 0", marginTop: "3px" }}>
+                  <span>GRAND TOTAL</span>
+                  <span>{formatRs(grandAmt)}</span>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", marginTop: "3px", fontWeight: 700 }}>
+                  <span>Payment:</span>
+                  <span>{inv?.billing_status === "paid" ? "PAID" : "CASH ON DELIVERY / COUNTER"}</span>
+                </div>
+                {printData.order.delivery_otp && (
+                  <div style={{ textAlign: "center", marginTop: "4px", fontWeight: 900, fontSize: "11px" }}>
+                    OTP PASS: {printData.order.delivery_otp}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div style={{ textAlign: "center", fontSize: "9.5px", lineHeight: 1.35 }}>
+              <div style={{ fontWeight: 700 }}>Thank you for choosing {settings.hotel_name}!</div>
+              <div>Fresh Charcoal Karahi &amp; BBQ</div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

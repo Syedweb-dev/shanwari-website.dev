@@ -8,12 +8,18 @@ import Footer from "@/components/Footer";
 import CartCheckoutDrawer from "@/components/CartCheckoutDrawer";
 import CookieConsentBanner from "@/components/CookieConsentBanner";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { useRealtimeStoreConfig } from "@/lib/useRealtimeStoreConfig";
 import { CartItem, SiteSettings, SlaSettings } from "@/lib/types";
 import { DEFAULT_SITE_SETTINGS, DEFAULT_SLA_SETTINGS } from "@/lib/utils";
 
 export default function AboutPage() {
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [sla, setSla] = useState<SlaSettings>(DEFAULT_SLA_SETTINGS);
+
+  useRealtimeStoreConfig({
+    setSettings,
+    setSla,
+  });
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
 

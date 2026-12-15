@@ -84,6 +84,19 @@ export default function DeliveryGuaranteeShowcase({
 
         {/* Right: Synced Animated Text & Live Backend Timer */}
         <div className="space-y-6">
+          {!sla.guarantee_enabled && (
+            <div className="rounded-2xl bg-amber-500/15 border border-amber-400/40 px-4 py-3 text-xs font-bold text-amber-200 flex items-start gap-2.5">
+              <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse mt-1 shrink-0" />
+              <div>
+                <div className="uppercase tracking-wider text-[10px] text-amber-300 font-extrabold">
+                  {sla.promised_minutes}-Min Guarantee Temporarily Paused
+                </div>
+                <div className="mt-0.5 text-white/95 font-semibold">
+                  {sla.off_banner_message?.trim() || "Standard live kitchen delivery timing applies right now."}
+                </div>
+              </div>
+            </div>
+          )}
           <AnimatePresence mode="wait">
             <motion.div
               key={step}

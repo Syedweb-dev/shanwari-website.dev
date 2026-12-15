@@ -87,11 +87,17 @@ export default function HeroKenBurns({
             transition={{ duration: 0.5 }}
             className="inline-flex items-center gap-2.5 rounded-full bg-black/55 backdrop-blur-xl px-4 py-1.5 text-xs font-medium text-white shadow-lg"
           >
-            <span className="h-2 w-2 rounded-full bg-goldSoft shadow-[0_0_8px_#f6d365]" />
+            <span
+              className={`h-2 w-2 rounded-full ${
+                sla.guarantee_enabled
+                  ? "bg-goldSoft shadow-[0_0_8px_#f6d365]"
+                  : "bg-amber-400 animate-pulse shadow-[0_0_8px_#fbbf24]"
+              }`}
+            />
             <span>
               {sla.guarantee_enabled
                 ? `${sla.promised_minutes}m Guarantee • ${settings.location_label}`
-                : sla.off_banner_message}
+                : sla.off_banner_message?.trim() || `${sla.promised_minutes}m Guarantee Paused`}
             </span>
           </motion.div>
 

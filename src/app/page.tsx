@@ -14,6 +14,7 @@ import {
   Clock,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { useRealtimeStoreConfig } from "@/lib/useRealtimeStoreConfig";
 import {
   CartItem,
   Category,
@@ -73,6 +74,21 @@ export default function HomePage() {
 
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [sla, setSla] = useState<SlaSettings>(DEFAULT_SLA_SETTINGS);
+
+  useRealtimeStoreConfig({
+    setSettings,
+    setSla,
+    onStoreClosedLive: (reason) => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      setToastMsg(`Kitchen Closed: ${reason}`);
+      toastTimerRef.current = setTimeout(() => setToastMsg(null), 5000);
+    },
+    onStoreOpenedLive: () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      setToastMsg("Kitchen is now OPEN — Accepting live orders!");
+      toastTimerRef.current = setTimeout(() => setToastMsg(null), 4000);
+    },
+  });
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [activeCategory, setActiveCategory] = useState<string>("all");
