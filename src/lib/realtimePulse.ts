@@ -4,7 +4,7 @@ const PULSE_CHANNEL = "shinwari-live-pulse";
 const PULSE_EVENT = "order_pulse";
 
 export async function broadcastOrderPulse(
-  type: "new_order" | "order_updated",
+  type: "new_order" | "order_updated" | "config_updated" | "catalog_updated",
   meta: Record<string, unknown> = {}
 ): Promise<void> {
   if (!isSupabaseConfigured) return;

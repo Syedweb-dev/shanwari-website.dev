@@ -50,9 +50,14 @@ export default function FullMenuPage() {
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [sla, setSla] = useState<SlaSettings>(DEFAULT_SLA_SETTINGS);
 
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+
   useRealtimeStoreConfig({
     setSettings,
     setSla,
+    setCategories,
+    setProducts,
     onStoreClosedLive: (reason) => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       setToastMsg(`Kitchen Closed: ${reason}`);
@@ -64,8 +69,6 @@ export default function FullMenuPage() {
       toastTimerRef.current = setTimeout(() => setToastMsg(null), 4000);
     },
   });
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);

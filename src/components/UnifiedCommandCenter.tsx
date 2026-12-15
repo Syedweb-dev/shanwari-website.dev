@@ -774,7 +774,10 @@ export default function UnifiedCommandCenter({
       });
     }
     if (error) showToast(`Error: ${error.message}`);
-    else showToast("Saved successfully!");
+    else {
+      broadcastOrderPulse("config_updated");
+      showToast("Saved successfully!");
+    }
   };
 
   const saveSlaSettings = async (overrideSla?: SlaSettings) => {
@@ -784,7 +787,10 @@ export default function UnifiedCommandCenter({
       p_payload: payload,
     });
     if (error) showToast(`Error: ${error.message}`);
-    else showToast("On-Time Guarantee SLA rules updated!");
+    else {
+      broadcastOrderPulse("config_updated");
+      showToast("On-Time Guarantee SLA rules updated!");
+    }
   };
 
   const handleHeroVideoUpload = async (file: File) => {
@@ -825,6 +831,7 @@ export default function UnifiedCommandCenter({
     const slug = newCatName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
     await supabase.rpc("staff_manage_category", { p_staff_token: getStaffToken(), p_action: "insert", p_id: null, p_payload: { name: newCatName.trim(), slug, is_active: true } });
     setNewCatName("");
+    broadcastOrderPulse("catalog_updated");
     showToast("Category added!");
     loadAll();
   };
@@ -933,6 +940,7 @@ export default function UnifiedCommandCenter({
 
     if (error) showToast(error.message);
     else {
+      broadcastOrderPulse("catalog_updated");
       showToast(editingProductId ? "Dish updated!" : "Dish added!");
       setEditingProductId(null);
       setProdForm({
@@ -1154,6 +1162,7 @@ export default function UnifiedCommandCenter({
     const { error } = await supabase.rpc("staff_manage_rider", { p_staff_token: getStaffToken(), p_action: "insert", p_id: null, p_payload: { ...riderForm, is_active: true } });
     if (error) showToast(error.message);
     else {
+      broadcastOrderPulse("order_updated");
       showToast("Rider added!");
       setRiderForm({ name: "", phone: "", pin_code: "" });
       loadAll();
@@ -3401,6 +3410,7 @@ export default function UnifiedCommandCenter({
                                   p_payload: { name: editingCatName.trim() },
                                 });
                                 setEditingCatId(null);
+                                broadcastOrderPulse("catalog_updated");
                                 showToast("Category updated!");
                                 loadAll();
                               }}
@@ -5761,6 +5771,7 @@ export default function UnifiedCommandCenter({
                                 });
                                 setEditingPinId(null);
                                 setEditingPinVal("");
+                                broadcastOrderPulse("order_updated");
                                 showToast("Rider PIN updated!");
                                 loadAll();
                               }}

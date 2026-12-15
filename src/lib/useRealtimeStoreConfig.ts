@@ -2,11 +2,14 @@
 
 import { useEffect, useRef } from "react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import { SiteSettings, SlaSettings } from "@/lib/types";
+import { subscribeOrderPulse } from "@/lib/realtimePulse";
+import { Category, Product, SiteSettings, SlaSettings } from "@/lib/types";
 
 interface UseRealtimeStoreConfigOptions {
   setSettings: React.Dispatch<React.SetStateAction<SiteSettings>>;
   setSla?: React.Dispatch<React.SetStateAction<SlaSettings>>;
+  setCategories?: React.Dispatch<React.SetStateAction<Category[]>>;
+  setProducts?: React.Dispatch<React.SetStateAction<Product[]>>;
   onStoreClosedLive?: (reason: string) => void;
   onStoreOpenedLive?: () => void;
 }
@@ -14,6 +17,8 @@ interface UseRealtimeStoreConfigOptions {
 export function useRealtimeStoreConfig({
   setSettings,
   setSla,
+  setCategories,
+  setProducts,
   onStoreClosedLive,
   onStoreOpenedLive,
 }: UseRealtimeStoreConfigOptions) {
@@ -39,7 +44,7 @@ export function useRealtimeStoreConfig({
       setSettings(next);
     };
 
-    const fetchLatest = async () => {
+    const fetchConfig = async () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") {
         return;
       }
@@ -57,7 +62,33 @@ export function useRealtimeStoreConfig({
       }
     };
 
-    const channel = supabase
+    const fetchCatalog = async () => {
+      if (!setCategories && !setProducts) return;
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        return;
+      }
+      try {
+        const [cRes, pRes] = await Promise.all([
+          setCategories
+            ? supabase.from("categories").select("*").eq("is_active", true).order("sort_order")
+            : Promise.resolve({ data: null }),
+          setProducts
+            ? supabase.from("products").select("*").order("sort_order")
+            : Promise.resolve({ data: null }),
+        ]);
+        if (setCategories && cRes.data) setCategories(cRes.data as Category[]);
+        if (setProducts && pRes.data) setProducts(pRes.data as Product[]);
+      } catch {
+        // ignore transient network errors
+      }
+    };
+
+    const fetchAll = () => {
+      fetchConfig();
+      fetchCatalog();
+    };
+
+    let channel = supabase
       .channel("shinwari-live-store-config")
       .on(
         "postgres_changes",
@@ -72,16 +103,44 @@ export function useRealtimeStoreConfig({
         (payload) => {
           if (setSla && payload.new) setSla(payload.new as SlaSettings);
         }
-      )
-      .subscribe();
+      );
 
-    const pollTimer = setInterval(fetchLatest, 5000);
-    window.addEventListener("focus", fetchLatest);
+    if (setCategories) {
+      channel = channel.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "categories" },
+        () => {
+          fetchCatalog();
+        }
+      );
+    }
+    if (setProducts) {
+      channel = channel.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "products" },
+        () => {
+          fetchCatalog();
+        }
+      );
+    }
+    channel.subscribe();
+
+    const unsubPulse = subscribeOrderPulse((payload) => {
+      if (payload?.type === "config_updated") {
+        fetchConfig();
+      } else if (payload?.type === "catalog_updated") {
+        fetchCatalog();
+      }
+    });
+
+    const pollTimer = setInterval(fetchAll, 30000);
+    window.addEventListener("focus", fetchAll);
 
     return () => {
       clearInterval(pollTimer);
-      window.removeEventListener("focus", fetchLatest);
+      window.removeEventListener("focus", fetchAll);
+      unsubPulse();
       supabase.removeChannel(channel);
     };
-  }, [setSettings, setSla]);
+  }, [setSettings, setSla, setCategories, setProducts]);
 }
