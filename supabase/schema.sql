@@ -436,7 +436,8 @@ BEGIN
     IF v_subtotal < v_settings.min_delivery_order THEN
       RAISE EXCEPTION 'Minimum delivery order is Rs. %', v_settings.min_delivery_order;
     END IF;
-    IF v_subtotal < v_settings.free_delivery_above THEN
+    IF COALESCE((v_settings.sections->>'delivery_fee_enabled')::boolean, false)
+       AND v_subtotal < v_settings.free_delivery_above THEN
       v_delivery_fee := v_settings.delivery_base_fee;
     END IF;
   END IF;
@@ -744,7 +745,7 @@ BEGIN
   IF v_order.sla_eligible AND v_order.deadline_at IS NOT NULL AND v_check_time > v_order.deadline_at THEN
     v_is_late := true;
     SELECT * INTO v_sla FROM public.sla_settings WHERE id = 1;
-    IF v_sla.reward_type = 'free_order' THEN
+    IF COALESCE(v_sla.reward_type, 'free_order') = 'free_order' THEN
       v_new_billing := 'free_late_guarantee';
     END IF;
   END IF;

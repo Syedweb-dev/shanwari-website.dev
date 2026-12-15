@@ -1101,18 +1101,59 @@ export default function UnifiedCommandCenter({
     });
   }, [orders, selectedDate]);
 
+  const isOrderLateFree = useCallback(
+    (o: OrderRecord, inv?: { billing_status?: string } | null) => {
+      if (inv?.billing_status === "free_late_guarantee" || o.late_guarantee_triggered) {
+        return true;
+      }
+      if (
+        o.status === "delivered" &&
+        o.sla_eligible &&
+        o.deadline_at &&
+        (sla.reward_type || "free_order") === "free_order"
+      ) {
+        const checkMs = new Date(o.arrived_at || o.delivered_at || o.ordered_at).getTime();
+        if (checkMs > new Date(o.deadline_at).getTime()) return true;
+      }
+      return false;
+    },
+    [sla.reward_type]
+  );
+
   const reportMetrics = useMemo(() => {
     let sales = 0;
+    let pendingSales = 0;
     let delivered = 0;
+    let paidCount = 0;
     let lateFree = 0;
+    let lateFreeAmount = 0;
     dayOrders.forEach((o) => {
       const inv = Array.isArray(o.invoices) ? o.invoices[0] : o.invoices;
+      const amt = Number(inv?.grand_total || 0);
+      const lateFreeFlag = isOrderLateFree(o, inv);
       if (o.status === "delivered") delivered++;
-      if (inv?.billing_status === "free_late_guarantee") lateFree++;
-      else if (inv && o.status !== "cancelled") sales += Number(inv.grand_total || 0);
+      if (lateFreeFlag) {
+        lateFree++;
+        lateFreeAmount += amt;
+      } else if (o.status !== "cancelled" && inv?.billing_status !== "void") {
+        if (inv?.billing_status === "paid" || o.status === "delivered") {
+          sales += amt;
+          paidCount++;
+        } else {
+          pendingSales += amt;
+        }
+      }
     });
-    return { sales, delivered, lateFree, total: dayOrders.length };
-  }, [dayOrders]);
+    return {
+      sales,
+      pendingSales,
+      delivered,
+      paidCount,
+      lateFree,
+      lateFreeAmount,
+      total: dayOrders.length,
+    };
+  }, [dayOrders, isOrderLateFree]);
 
   const exportCsv = () => {
     const rows = [
@@ -1344,7 +1385,8 @@ export default function UnifiedCommandCenter({
 
   const paidBillsList = orders.filter((o) => {
     const inv = Array.isArray(o.invoices) ? o.invoices[0] : o.invoices;
-    return o.status === "delivered" || inv?.billing_status === "paid";
+    if (isOrderLateFree(o, inv)) return false;
+    return inv?.billing_status === "paid" || o.status === "delivered";
   });
   const paidBillsTotal = paidBillsList.reduce((sum, o) => {
     const inv = Array.isArray(o.invoices) ? o.invoices[0] : o.invoices;
@@ -1890,13 +1932,29 @@ export default function UnifiedCommandCenter({
                             <button
                               type="button"
                               onClick={async () => {
+                                const checkTime = o.arrived_at ? new Date(o.arrived_at) : new Date();
+                                const isLate = Boolean(
+                                  o.sla_eligible &&
+                                    o.deadline_at &&
+                                    checkTime.getTime() > new Date(o.deadline_at).getTime()
+                                );
+                                const isFreeReward =
+                                  isLate && (sla.reward_type || "free_order") === "free_order";
                                 await supabase
                                   .from("invoices")
-                                  .update({ billing_status: "paid" })
+                                  .update({
+                                    billing_status: isFreeReward ? "free_late_guarantee" : "paid",
+                                  })
                                   .eq("order_id", o.id);
                                 await updateOrderStatus(o.id, "delivered", {
                                   delivered_at: new Date().toISOString(),
+                                  late_guarantee_triggered: isLate,
                                 });
+                                if (isFreeReward) {
+                                  showToast(
+                                    `Order #${o.order_number} 35m SLA se late tha — Free Late Guarantee apply ho gaya (Rs. 0).`
+                                  );
+                                }
                               }}
                               className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 py-2.5 text-xs font-bold text-emerald-300"
                             >
@@ -2508,9 +2566,12 @@ export default function UnifiedCommandCenter({
 
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="glass-panel rounded-2xl p-5">
-                  <div className="text-xs text-slate-400">Day Sales Revenue</div>
+                  <div className="text-xs text-slate-400">Collected Day Sales</div>
                   <div className="mt-1 font-display text-2xl font-extrabold text-goldSoft">
                     {formatRs(reportMetrics.sales)}
+                  </div>
+                  <div className="mt-1 text-[11px] text-slate-400">
+                    Pending / Active: {formatRs(reportMetrics.pendingSales)}
                   </div>
                 </div>
                 <div className="glass-panel rounded-2xl p-5">
@@ -2524,11 +2585,17 @@ export default function UnifiedCommandCenter({
                   <div className="mt-1 font-display text-2xl font-extrabold text-emerald-300">
                     {reportMetrics.delivered}
                   </div>
+                  <div className="mt-1 text-[11px] text-slate-400">
+                    Paid Orders: {reportMetrics.paidCount}
+                  </div>
                 </div>
                 <div className="glass-panel rounded-2xl p-5">
                   <div className="text-xs text-slate-400">SLA Late Free</div>
                   <div className="mt-1 font-display text-2xl font-extrabold text-amber-300">
                     {reportMetrics.lateFree}
+                  </div>
+                  <div className="mt-1 text-[11px] text-red-400 font-semibold">
+                    Waived: {formatRs(reportMetrics.lateFreeAmount)}
                   </div>
                 </div>
               </div>
@@ -2572,12 +2639,16 @@ export default function UnifiedCommandCenter({
                             <td className="px-4 py-3">
                               <span
                                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                                  inv?.billing_status === "paid"
+                                  isOrderLateFree(o, inv)
+                                    ? "bg-red-500/20 text-red-300"
+                                    : inv?.billing_status === "paid"
                                     ? "bg-emerald-500/20 text-emerald-300"
                                     : "bg-amber-500/20 text-amber-300"
                                 }`}
                               >
-                                {inv?.billing_status || "unpaid"}
+                                {isOrderLateFree(o, inv)
+                                  ? "free_late_guarantee"
+                                  : inv?.billing_status || "unpaid"}
                               </span>
                             </td>
                           </tr>
@@ -5826,7 +5897,7 @@ CREATE POLICY "Allow staff manage complaints" ON public.complaints FOR ALL TO an
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", marginTop: "3px", fontWeight: 700 }}>
                   <span>Payment:</span>
-                  <span>{inv?.billing_status === "paid" ? "PAID" : "CASH ON DELIVERY / COUNTER"}</span>
+                  <span>{inv?.billing_status === "free_late_guarantee" || printData.order.late_guarantee_triggered ? "FREE (35m LATE GUARANTEE)" : inv?.billing_status === "paid" ? "PAID" : "CASH ON DELIVERY / COUNTER"}</span>
                 </div>
                 {printData.order.delivery_otp && (
                   <div style={{ textAlign: "center", marginTop: "4px", fontWeight: 900, fontSize: "11px" }}>

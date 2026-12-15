@@ -71,6 +71,14 @@ export default function RiderPortalView({
   const [otpModalOrder, setOtpModalOrder] = useState<RiderOrderRecord | null>(null);
   const [otpInput, setOtpInput] = useState("");
   const [actionMsg, setActionMsg] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
+
+  const isOrderPastDeadline = (o: RiderOrderRecord) => {
+    const checkTime = o.arrived_at ? new Date(o.arrived_at).getTime() : Date.now();
+    return Boolean(
+      o.sla_eligible && o.deadline_at && checkTime > new Date(o.deadline_at).getTime()
+    );
+  };
 
   const startGps = useCallback(() => {
     if (!navigator.geolocation) {
@@ -134,14 +142,24 @@ export default function RiderPortalView({
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!session || !otpModalOrder) return;
-    const { error } = await supabase.rpc("verify_delivery_otp", {
+    const { data, error } = await supabase.rpc("verify_delivery_otp", {
       p_order_id: otpModalOrder.id,
       p_rider_id: session.id,
       p_pin: session.pin,
       p_otp: otpInput.trim(),
     });
-    if (error) setActionMsg(error.message);
-    else {
+    if (error) {
+      setActionMsg(error.message);
+    } else {
+      const lateTriggered = Boolean(
+        (data as { late_guarantee_triggered?: boolean } | null)?.late_guarantee_triggered
+      );
+      setSuccessMsg(
+        lateTriggered
+          ? `Order #${otpModalOrder.order_number} delivered! 35m SLA Late Guarantee apply ho gayi — Bill Rs. 0 (Free).`
+          : `Order #${otpModalOrder.order_number} delivered aur payment verify ho gayi!`
+      );
+      setTimeout(() => setSuccessMsg(""), 7000);
       setOtpModalOrder(null);
       setOtpInput("");
       setActionMsg("");
@@ -241,6 +259,12 @@ export default function RiderPortalView({
           </button>
         </div>
 
+        {successMsg && (
+          <div className="rounded-xl bg-emerald-100 border border-emerald-300 p-3 text-xs font-semibold text-emerald-900 flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
         {actionMsg && (
           <div className="rounded-xl bg-red-100 border border-red-300 p-3 text-xs text-red-800 flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 shrink-0" />
@@ -292,6 +316,11 @@ export default function RiderPortalView({
                             }`}
                           >
                             {distMeters}m away
+                          </span>
+                        )}
+                        {isOrderPastDeadline(o) && (
+                          <span className="rounded-full bg-red-100 text-red-800 px-2.5 py-0.5 text-[11px] font-bold">
+                            35m SLA Late — Free Order (Rs. 0)
                           </span>
                         )}
                       </div>
@@ -418,9 +447,15 @@ export default function RiderPortalView({
               <h2 className="font-display text-xl font-bold">
                 Receive Payment &amp; Verify OTP (#{otpModalOrder.order_number})
               </h2>
-              <p className="text-xs font-bold text-emerald-700 mt-1">
-                Collect Cash: {formatRs(Number(otpModalOrder.grand_total ?? (Array.isArray(otpModalOrder.invoices) ? otpModalOrder.invoices[0]?.grand_total : otpModalOrder.invoices?.grand_total) ?? 0))}
-              </p>
+              {isOrderPastDeadline(otpModalOrder) ? (
+                <p className="text-xs font-extrabold text-red-700 mt-1">
+                  35m SLA Late Guarantee Triggered — Collect Rs. 0 (FREE)
+                </p>
+              ) : (
+                <p className="text-xs font-bold text-emerald-700 mt-1">
+                  Collect Cash: {formatRs(Number(otpModalOrder.grand_total ?? (Array.isArray(otpModalOrder.invoices) ? otpModalOrder.invoices[0]?.grand_total : otpModalOrder.invoices?.grand_total) ?? 0))}
+                </p>
+              )}
             </div>
             <input
               required
