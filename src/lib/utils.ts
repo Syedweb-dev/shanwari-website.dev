@@ -88,3 +88,44 @@ export function formatCountdown(deadlineIso?: string | null, frozenAtIso?: strin
   const formatted = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
   return { text: isLate ? `+${formatted} LATE` : formatted, isLate };
 }
+
+export function validateAndNormalizePkPhone(raw: string): {
+  valid: boolean;
+  normalized: string;
+  error?: string;
+} {
+  let cleaned = raw.trim().replace(/[\s\-().]/g, "");
+  if (cleaned.startsWith("+92")) {
+    cleaned = "0" + cleaned.slice(3);
+  } else if (cleaned.startsWith("0092")) {
+    cleaned = "0" + cleaned.slice(4);
+  } else if (cleaned.startsWith("92") && cleaned.length >= 11) {
+    cleaned = "0" + cleaned.slice(2);
+  } else if (/^3[0-9]{9}$/.test(cleaned)) {
+    cleaned = "0" + cleaned;
+  }
+
+  const isMobile = /^03[0-9]{9}$/.test(cleaned);
+  const isPtcl = /^0(2[125]|4[0-24-9]|5[1-8]|6[1-8]|7[1-4]|8[1-6]|9[1-6])[0-9]{7,8}$/.test(cleaned);
+
+  if (!isMobile && !isPtcl) {
+    return {
+      valid: false,
+      normalized: cleaned,
+      error:
+        "Sahi 11-digit Pakistani Mobile (03XXXXXXXXX / +923XXXXXXXXX) ya PTCL number (e.g. 051XXXXXXX) darj karein.",
+    };
+  }
+
+  // Reject all-repeated dummy digits like 03000000000 or 0511111111
+  const tail = cleaned.slice(-8);
+  if (/^(.)\1+$/.test(tail)) {
+    return {
+      valid: false,
+      normalized: cleaned,
+      error: "Asal aur valid Pakistani Mobile ya PTCL number darj karein.",
+    };
+  }
+
+  return { valid: true, normalized: cleaned };
+}

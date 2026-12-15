@@ -17,7 +17,7 @@ import {
   QrCode,
 } from "lucide-react";
 import { CartItem, OrderRecord, SiteSettings, SlaSettings, Product } from "@/lib/types";
-import { formatRs } from "@/lib/utils";
+import { formatRs, validateAndNormalizePkPhone } from "@/lib/utils";
 import ColdDrinkPicker from "@/components/ColdDrinkPicker";
 import { supabase } from "@/lib/supabase";
 import {
@@ -112,11 +112,27 @@ export default function CartCheckoutDrawer({
 
     if (cart.length === 0) return;
     if (!name.trim() || !phone.trim()) {
-      setErrorMsg("Please enter your name and mobile number.");
+      setErrorMsg("Please enter your name and mobile/PTCL number.");
       return;
+    }
+    const phoneCheck = validateAndNormalizePkPhone(phone);
+    if (!phoneCheck.valid) {
+      setErrorMsg(phoneCheck.error || "Invalid Pakistani phone number.");
+      return;
+    }
+    const normalizedPhone = phoneCheck.normalized;
+    if (normalizedPhone !== phone.trim()) {
+      setPhone(normalizedPhone);
     }
     if (orderType === "delivery" && !address.trim()) {
       setErrorMsg("Please enter your delivery address.");
+      return;
+    }
+    if (orderType === "delivery" && (lat === null || lng === null)) {
+      setErrorMsg(
+        "Home Delivery ke liye Live GPS Location lock karna lazmi hai — neeche 'Lock Exact GPS Location (Required *)' button dabayein."
+      );
+      setShowGpsPrompt(true);
       return;
     }
     if (orderType === "delivery" && subtotal < settings.min_delivery_order) {
@@ -128,7 +144,7 @@ export default function CartCheckoutDrawer({
 
     setSubmitting(true);
     try {
-      const idempotencyKey = `${phone.trim()}-${Date.now()}-${Math.random()
+      const idempotencyKey = `${normalizedPhone}-${Date.now()}-${Math.random()
         .toString(36)
         .slice(2, 8)}`;
 
@@ -143,7 +159,7 @@ export default function CartCheckoutDrawer({
         p_idempotency_key: idempotencyKey,
         p_order_type: orderType,
         p_customer_name: name.trim(),
-        p_customer_phone: phone.trim(),
+        p_customer_phone: normalizedPhone,
         p_delivery_address:
           orderType === "takeaway"
             ? "Takeaway Counter Pickup"
@@ -185,7 +201,7 @@ export default function CartCheckoutDrawer({
         otp: finalOtp,
         orderType,
         customerName: name.trim(),
-        customerPhone: phone.trim(),
+        customerPhone: normalizedPhone,
         grandTotal: serverTotal,
         status: "pending",
         createdAt: new Date().toISOString(),
@@ -457,14 +473,25 @@ export default function CartCheckoutDrawer({
                       onChange={(e) => setName(e.target.value)}
                       className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
                     />
-                    <input
-                      type="tel"
-                      required
-                      placeholder="Mobile Number (e.g. 03001234567)"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
-                    />
+                    <div className="space-y-1">
+                      <input
+                        type="tel"
+                        required
+                        placeholder="03XXXXXXXXX, +923XXXXXXXXX, ya PTCL (051XXXXXXX)"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        onBlur={() => {
+                          const res = validateAndNormalizePkPhone(phone);
+                          if (res.valid && res.normalized !== phone.trim()) {
+                            setPhone(res.normalized);
+                          }
+                        }}
+                        className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
+                      />
+                      <p className="text-[10px] text-zinc-400 px-1">
+                        11-digit Mobile (03... / +92...) ya valid PTCL number lazmi hai.
+                      </p>
+                    </div>
 
                     {orderType === "delivery" && (
                       <div className="space-y-2.5">
@@ -493,9 +520,9 @@ export default function CartCheckoutDrawer({
                             ) : (
                               <Navigation className="h-4 w-4" />
                             )}
-                            {lat && lng
-                              ? "Exact GPS Location Attached for Rider"
-                              : "Pin Exact GPS Location (Faster Delivery)"}
+                            {lat !== null && lng !== null
+                              ? "Exact GPS Location Locked (Required ✓)"
+                              : "Lock Exact GPS Location (Required *)"}
                           </span>
                           <MapPin className="h-3.5 w-3.5" />
                         </button>
