@@ -173,11 +173,9 @@ function TrackOrderContent() {
         { key: "delivered", label: "Checked In & Paid" },
       ]
     : [
-        { key: "pending", label: "Order Received" },
-        { key: "cooking", label: "Accepted" },
-        { key: "out_for_delivery", label: "Rider On Way" },
-        { key: "arrived", label: "At Your Gate" },
-        { key: "delivered", label: "Completed" },
+        { key: "out_for_delivery", label: "On the Way" },
+        { key: "arrived", label: "At the Gate" },
+        { key: "delivered", label: "Delivered" },
       ];
 
   const currentIdx = isPickupOrDineIn
@@ -188,8 +186,6 @@ function TrackOrderContent() {
       : order.status === "cooking"
       ? 1
       : 0
-    : order.status === "ready"
-    ? 1
     : steps.findIndex((s) => s.key === order.status);
 
   const invoice = Array.isArray(order.invoices)

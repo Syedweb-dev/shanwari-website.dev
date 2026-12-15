@@ -114,13 +114,19 @@ export default function Navbar({
       }
     };
 
+    const openTrack = () => {
+      syncActive();
+      setTrackOpen(true);
+    };
     syncActive();
     window.addEventListener("storage", syncActive);
     window.addEventListener("shinwari_order_updated", syncActive);
+    window.addEventListener("shinwari_open_track", openTrack);
     const timer = setInterval(syncActive, 5000);
     return () => {
       window.removeEventListener("storage", syncActive);
       window.removeEventListener("shinwari_order_updated", syncActive);
+      window.removeEventListener("shinwari_open_track", openTrack);
       clearInterval(timer);
     };
   }, []);

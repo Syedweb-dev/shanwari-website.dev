@@ -217,8 +217,20 @@ export default function CartCheckoutDrawer({
         // ignore storage errors
       }
 
-      setConfirmedOrder(storedEntry);
       onClearCart();
+      setErrorMsg("");
+      setConsentAccepted(false);
+      setConfirmedOrder(null);
+      onClose();
+      try {
+        window.dispatchEvent(
+          new CustomEvent("shinwari_open_track", {
+            detail: { orderId: storedEntry.orderId },
+          })
+        );
+      } catch {
+        // ignore
+      }
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : "Order could not be placed.";
@@ -239,7 +251,7 @@ export default function CartCheckoutDrawer({
     <AnimatePresence>
       {isOpen && (
         <div
-          className="fixed inset-0 z-[70] flex justify-end bg-black/70 backdrop-blur-sm"
+          className="fixed inset-0 z-[70] flex justify-end bg-black/75"
           onClick={handleClose}
         >
           <motion.div

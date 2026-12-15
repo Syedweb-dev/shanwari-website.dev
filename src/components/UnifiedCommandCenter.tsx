@@ -186,6 +186,7 @@ export default function UnifiedCommandCenter({
   >([]);
   const [posPaid, setPosPaid] = useState(true);
   const [posToast, setPosToast] = useState("");
+  const [lastWalkInOrder, setLastWalkInOrder] = useState<OrderRecord | null>(null);
   const [complaints, setComplaints] = useState<ComplaintRecord[]>([]);
   const [complaintsTableMissing, setComplaintsTableMissing] = useState(false);
   const [menuSubTab, setMenuSubTab] = useState<MenuSubTab>("dishes");
@@ -685,6 +686,41 @@ export default function UnifiedCommandCenter({
           .update({ billing_status: "paid" })
           .eq("order_id", createdId);
       }
+    }
+    if (createdId) {
+      const builtOrder: OrderRecord = {
+        id: String(createdId),
+        order_number: Number(data?.order_number || 0),
+        order_type: "walk_in",
+        status: posPaid ? "delivered" : "cooking",
+        customer_name: posName.trim() || "Walk-In Customer",
+        customer_phone: posPhone.trim() || "03000000000",
+        delivery_address: "Walk-In Counter",
+        cooking_notes: posNotes.trim(),
+        sla_eligible: false,
+        sla_promised_minutes: sla.promised_minutes,
+        late_guarantee_triggered: false,
+        ordered_at: new Date().toISOString(),
+        invoices: {
+          invoice_number: String(data?.invoice_number || `INV-${data?.order_number || ""}`),
+          items_snapshot: posCart.map((it) => ({
+            name: it.product.name,
+            variation: it.variationLabel,
+            addons: [],
+            unit_price: it.unitPrice,
+            quantity: it.quantity,
+            line_total: it.unitPrice * it.quantity,
+          })),
+          subtotal: posSubtotal,
+          delivery_fee: 0,
+          tax_amount: posTaxAmount,
+          discount_amount: posDiscount || 0,
+          grand_total: posGrandTotal,
+          billing_status: posPaid ? "paid" : "unpaid",
+          created_at: new Date().toISOString(),
+        },
+      };
+      setLastWalkInOrder(builtOrder);
     }
     setPosCart([]);
     setPosNotes("");
@@ -2250,6 +2286,38 @@ export default function UnifiedCommandCenter({
                         ? "Creating Bill..."
                         : `Generate Walk-In Bill • ${formatRs(posGrandTotal)}`}
                     </button>
+
+                    {lastWalkInOrder && (
+                      <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/35 p-3 space-y-2">
+                        <div className="text-[11px] font-bold text-emerald-300">
+                          Last Walk-In Bill Ready: #{lastWalkInOrder.order_number}
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPrintData({ mode: "bill", order: lastWalkInOrder });
+                              setTimeout(() => window.print(), 220);
+                            }}
+                            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-gold hover:bg-amber-300 py-2 text-xs font-extrabold text-zinc-950"
+                          >
+                            <Printer className="h-3.5 w-3.5" />
+                            Print Bill
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPrintData({ mode: "kot", order: lastWalkInOrder });
+                              setTimeout(() => window.print(), 220);
+                            }}
+                            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-white/10 hover:bg-white/20 py-2 text-xs font-bold"
+                          >
+                            <Printer className="h-3.5 w-3.5" />
+                            Print KOT
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </form>
                 </div>
               </div>
@@ -5951,6 +6019,12 @@ CREATE POLICY "Allow staff manage complaints" ON public.complaints FOR ALL TO an
                   <div style={{ display: "flex", justifyContent: "space-between" }}>
                     <span>GST ({settings.gst_percent}%):</span>
                     <span>{formatRs(taxAmt)}</span>
+                  </div>
+                )}
+                {Number(inv?.discount_amount || 0) > 0 && (
+                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                    <span>Discount:</span>
+                    <span>-{formatRs(Number(inv?.discount_amount || 0))}</span>
                   </div>
                 )}
                 <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 900, fontSize: "13px", borderTop: "1px solid #000", borderBottom: "1px solid #000", padding: "3px 0", marginTop: "3px" }}>
