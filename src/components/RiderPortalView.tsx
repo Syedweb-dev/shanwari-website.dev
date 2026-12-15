@@ -6,6 +6,7 @@ import {
   Bike,
   CheckCircle2,
   ChevronDown,
+  Clock,
   Eye,
   KeyRound,
   LogOut,
@@ -31,7 +32,7 @@ type RiderOrderRecord = OrderRecord & {
   billing_status?: string;
   items?: RiderOrderItem[];
 };
-import { formatRs } from "@/lib/utils";
+import { formatCountdown, formatRs } from "@/lib/utils";
 
 export interface RiderSession {
   id: string;
@@ -73,6 +74,12 @@ export default function RiderPortalView({
   const [markPaidDespiteLate, setMarkPaidDespiteLate] = useState(false);
   const [actionMsg, setActionMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    const t = setInterval(() => setTick((v) => v + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
 
   const isOrderPastDeadline = (o: RiderOrderRecord) => {
     const checkTime = o.arrived_at ? new Date(o.arrived_at).getTime() : Date.now();
@@ -327,11 +334,23 @@ export default function RiderPortalView({
                             {distMeters}m away
                           </span>
                         )}
-                        {isOrderPastDeadline(o) && (
-                          <span className="rounded-full bg-red-100 text-red-800 px-2.5 py-0.5 text-[11px] font-bold">
-                            35m SLA Late — Free Order (Rs. 0)
-                          </span>
-                        )}
+                        {(() => {
+                          void tick;
+                          if (!o.sla_eligible || !o.deadline_at) return null;
+                          const cd = formatCountdown(o.deadline_at, o.arrived_at);
+                          return (
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                cd.isLate
+                                  ? "bg-red-100 text-red-800"
+                                  : "bg-sky-100 text-sky-800"
+                              }`}
+                            >
+                              <Clock className="h-3 w-3" />
+                              {cd.isLate ? `${cd.text} — Free Order (Rs. 0)` : `SLA: ${cd.text}`}
+                            </span>
+                          );
+                        })()}
                       </div>
                       <div className="font-bold text-sm mt-1">{o.customer_name}</div>
                       <div className="text-xs text-slate-600 break-words">{o.delivery_address}</div>
