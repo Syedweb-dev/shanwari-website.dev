@@ -70,6 +70,7 @@ export default function RiderPortalView({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [otpModalOrder, setOtpModalOrder] = useState<RiderOrderRecord | null>(null);
   const [otpInput, setOtpInput] = useState("");
+  const [markPaidDespiteLate, setMarkPaidDespiteLate] = useState(false);
   const [actionMsg, setActionMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
@@ -142,26 +143,34 @@ export default function RiderPortalView({
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!session || !otpModalOrder) return;
+    const isLate = isOrderPastDeadline(otpModalOrder);
     const { data, error } = await supabase.rpc("verify_delivery_otp", {
       p_order_id: otpModalOrder.id,
       p_rider_id: session.id,
       p_pin: session.pin,
       p_otp: otpInput.trim(),
+      p_mark_paid_despite_late: isLate ? markPaidDespiteLate : false,
     });
     if (error) {
       setActionMsg(error.message);
     } else {
-      const lateTriggered = Boolean(
-        (data as { late_guarantee_triggered?: boolean } | null)?.late_guarantee_triggered
-      );
+      const res = data as {
+        late_guarantee_triggered?: boolean;
+        paid_despite_late?: boolean;
+      } | null;
+      const lateTriggered = Boolean(res?.late_guarantee_triggered);
+      const paidOverride = Boolean(res?.paid_despite_late);
       setSuccessMsg(
-        lateTriggered
+        lateTriggered && paidOverride
+          ? `Order #${otpModalOrder.order_number} delivered! Late record save ho gaya aur Customer Paid ki wajah se bill PAID mark ho gaya.`
+          : lateTriggered
           ? `Order #${otpModalOrder.order_number} delivered! 35m SLA Late Guarantee apply ho gayi — Bill Rs. 0 (Free).`
           : `Order #${otpModalOrder.order_number} delivered aur payment verify ho gayi!`
       );
       setTimeout(() => setSuccessMsg(""), 7000);
       setOtpModalOrder(null);
       setOtpInput("");
+      setMarkPaidDespiteLate(false);
       setActionMsg("");
       fetchOrders();
     }
@@ -423,7 +432,11 @@ export default function RiderPortalView({
                       Reached Gate
                     </button>
                     <button
-                      onClick={() => setOtpModalOrder(o)}
+                      onClick={() => {
+                        setMarkPaidDespiteLate(false);
+                        setActionMsg("");
+                        setOtpModalOrder(o);
+                      }}
                       className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 rounded bg-emerald-600 hover:bg-emerald-700 py-2.5 px-2 text-xs font-extrabold text-white transition"
                     >
                       <Banknote className="h-3.5 w-3.5" />
@@ -448,9 +461,27 @@ export default function RiderPortalView({
                 Receive Payment &amp; Verify OTP (#{otpModalOrder.order_number})
               </h2>
               {isOrderPastDeadline(otpModalOrder) ? (
-                <p className="text-xs font-extrabold text-red-700 mt-1">
-                  35m SLA Late Guarantee Triggered — Collect Rs. 0 (FREE)
-                </p>
+                <div className="mt-2 space-y-2">
+                  <p className="text-xs font-extrabold text-red-700">
+                    {markPaidDespiteLate
+                      ? `Customer Paid Override — Collect Cash: ${formatRs(Number(otpModalOrder.grand_total ?? (Array.isArray(otpModalOrder.invoices) ? otpModalOrder.invoices[0]?.grand_total : otpModalOrder.invoices?.grand_total) ?? 0))}`
+                      : "35m SLA Late Guarantee Triggered — Default: Rs. 0 (FREE)"}
+                  </p>
+                  <label className="flex items-start gap-2 rounded-lg border border-emerald-300 bg-emerald-50 p-2.5 cursor-pointer text-xs text-emerald-950">
+                    <input
+                      type="checkbox"
+                      checked={markPaidDespiteLate}
+                      onChange={(e) => setMarkPaidDespiteLate(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 accent-emerald-600"
+                    />
+                    <span>
+                      <strong className="block">Customer Paid — Mark as Paid</strong>
+                      <span className="text-[11px] text-emerald-800">
+                        Agar customer late hone ke bawajood payment de raha hai to isay check karein (Paid count hoga, late record phir bhi save rahega).
+                      </span>
+                    </span>
+                  </label>
+                </div>
               ) : (
                 <p className="text-xs font-bold text-emerald-700 mt-1">
                   Collect Cash: {formatRs(Number(otpModalOrder.grand_total ?? (Array.isArray(otpModalOrder.invoices) ? otpModalOrder.invoices[0]?.grand_total : otpModalOrder.invoices?.grand_total) ?? 0))}
@@ -469,7 +500,10 @@ export default function RiderPortalView({
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => setOtpModalOrder(null)}
+                onClick={() => {
+                  setMarkPaidDespiteLate(false);
+                  setOtpModalOrder(null);
+                }}
                 className="flex-1 rounded border border-[#c3c4c7] bg-[#f6f7f7] py-2.5 text-xs font-bold text-[#1d2327]"
               >
                 Cancel

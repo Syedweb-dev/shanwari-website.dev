@@ -705,7 +705,13 @@ $$;
 -- ============================================================================
 -- RPC 5: VERIFY 5-DIGIT OTP (Strict Order-Rider Lock + 5-Attempt Brute-Force Lock)
 -- ============================================================================
-CREATE OR REPLACE FUNCTION public.verify_delivery_otp(p_order_id UUID, p_rider_id UUID, p_pin TEXT, p_otp TEXT)
+CREATE OR REPLACE FUNCTION public.verify_delivery_otp(
+  p_order_id UUID,
+  p_rider_id UUID,
+  p_pin TEXT,
+  p_otp TEXT,
+  p_mark_paid_despite_late BOOLEAN DEFAULT false
+)
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -745,7 +751,9 @@ BEGIN
   IF v_order.sla_eligible AND v_order.deadline_at IS NOT NULL AND v_check_time > v_order.deadline_at THEN
     v_is_late := true;
     SELECT * INTO v_sla FROM public.sla_settings WHERE id = 1;
-    IF COALESCE(v_sla.reward_type, 'free_order') = 'free_order' THEN
+    IF COALESCE(p_mark_paid_despite_late, false) THEN
+      v_new_billing := 'paid';
+    ELSIF COALESCE(v_sla.reward_type, 'free_order') = 'free_order' THEN
       v_new_billing := 'free_late_guarantee';
     END IF;
   END IF;
@@ -762,11 +770,17 @@ BEGIN
   WHERE order_id = p_order_id;
 
   INSERT INTO public.order_logs (order_id, actor, action, details)
-  VALUES (p_order_id, 'rider:' || p_rider_id::text, 'otp_verified_delivered', 'Late=' || v_is_late::text || ', EarlyFlag=' || v_early_flag::text);
+  VALUES (
+    p_order_id,
+    'rider:' || p_rider_id::text,
+    'otp_verified_delivered',
+    'Late=' || v_is_late::text || ', PaidOverride=' || COALESCE(p_mark_paid_despite_late, false)::text || ', EarlyFlag=' || v_early_flag::text
+  );
 
   RETURN jsonb_build_object(
     'success', true,
     'late_guarantee_triggered', v_is_late,
+    'paid_despite_late', (v_is_late AND COALESCE(p_mark_paid_despite_late, false)),
     'billing_status', v_new_billing
   );
 END;

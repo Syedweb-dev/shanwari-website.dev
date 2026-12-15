@@ -311,7 +311,7 @@ export default function UnifiedCommandCenter({
         .from("orders")
         .select("*, invoices(*)")
         .order("ordered_at", { ascending: false })
-        .limit(150),
+        .limit(500),
     ]);
     if (sRes.data) setSettings(sRes.data as SiteSettings);
     if (slaRes.data) setSla(slaRes.data as SlaSettings);
@@ -1101,23 +1101,32 @@ export default function UnifiedCommandCenter({
     });
   }, [orders, selectedDate]);
 
+  const isOrderPastSlaDeadline = useCallback((o: OrderRecord) => {
+    if (o.late_guarantee_triggered) return true;
+    if (o.status === "delivered" && o.sla_eligible && o.deadline_at) {
+      const checkMs = new Date(o.arrived_at || o.delivered_at || o.ordered_at).getTime();
+      if (checkMs > new Date(o.deadline_at).getTime()) return true;
+    }
+    return false;
+  }, []);
+
   const isOrderLateFree = useCallback(
     (o: OrderRecord, inv?: { billing_status?: string } | null) => {
-      if (inv?.billing_status === "free_late_guarantee" || o.late_guarantee_triggered) {
+      if (inv?.billing_status === "paid") return false;
+      if (inv?.billing_status === "free_late_guarantee") return true;
+      if (isOrderPastSlaDeadline(o) && (sla.reward_type || "free_order") === "free_order") {
         return true;
-      }
-      if (
-        o.status === "delivered" &&
-        o.sla_eligible &&
-        o.deadline_at &&
-        (sla.reward_type || "free_order") === "free_order"
-      ) {
-        const checkMs = new Date(o.arrived_at || o.delivered_at || o.ordered_at).getTime();
-        if (checkMs > new Date(o.deadline_at).getTime()) return true;
       }
       return false;
     },
-    [sla.reward_type]
+    [isOrderPastSlaDeadline, sla.reward_type]
+  );
+
+  const isOrderLateButPaid = useCallback(
+    (o: OrderRecord, inv?: { billing_status?: string } | null) => {
+      return inv?.billing_status === "paid" && isOrderPastSlaDeadline(o);
+    },
+    [isOrderPastSlaDeadline]
   );
 
   const reportMetrics = useMemo(() => {
@@ -1127,10 +1136,13 @@ export default function UnifiedCommandCenter({
     let paidCount = 0;
     let lateFree = 0;
     let lateFreeAmount = 0;
+    let lateButPaid = 0;
+    let lateButPaidAmount = 0;
     dayOrders.forEach((o) => {
       const inv = Array.isArray(o.invoices) ? o.invoices[0] : o.invoices;
       const amt = Number(inv?.grand_total || 0);
       const lateFreeFlag = isOrderLateFree(o, inv);
+      const latePaidFlag = isOrderLateButPaid(o, inv);
       if (o.status === "delivered") delivered++;
       if (lateFreeFlag) {
         lateFree++;
@@ -1139,6 +1151,10 @@ export default function UnifiedCommandCenter({
         if (inv?.billing_status === "paid" || o.status === "delivered") {
           sales += amt;
           paidCount++;
+          if (latePaidFlag) {
+            lateButPaid++;
+            lateButPaidAmount += amt;
+          }
         } else {
           pendingSales += amt;
         }
@@ -1151,9 +1167,11 @@ export default function UnifiedCommandCenter({
       paidCount,
       lateFree,
       lateFreeAmount,
+      lateButPaid,
+      lateButPaidAmount,
       total: dayOrders.length,
     };
-  }, [dayOrders, isOrderLateFree]);
+  }, [dayOrders, isOrderLateFree, isOrderLateButPaid]);
 
   const exportCsv = () => {
     const rows = [
@@ -2564,7 +2582,7 @@ export default function UnifiedCommandCenter({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
                 <div className="glass-panel rounded-2xl p-5">
                   <div className="text-xs text-slate-400">Collected Day Sales</div>
                   <div className="mt-1 font-display text-2xl font-extrabold text-goldSoft">
@@ -2596,6 +2614,15 @@ export default function UnifiedCommandCenter({
                   </div>
                   <div className="mt-1 text-[11px] text-red-400 font-semibold">
                     Waived: {formatRs(reportMetrics.lateFreeAmount)}
+                  </div>
+                </div>
+                <div className="glass-panel rounded-2xl p-5 col-span-2 lg:col-span-1">
+                  <div className="text-xs text-slate-400">Late But Paid</div>
+                  <div className="mt-1 font-display text-2xl font-extrabold text-emerald-300">
+                    {reportMetrics.lateButPaid}
+                  </div>
+                  <div className="mt-1 text-[11px] text-emerald-400 font-semibold">
+                    Collected: {formatRs(reportMetrics.lateButPaidAmount)}
                   </div>
                 </div>
               </div>
@@ -2648,6 +2675,8 @@ export default function UnifiedCommandCenter({
                               >
                                 {isOrderLateFree(o, inv)
                                   ? "free_late_guarantee"
+                                  : isOrderLateButPaid(o, inv)
+                                  ? "paid (late)"
                                   : inv?.billing_status || "unpaid"}
                               </span>
                             </td>
@@ -5564,7 +5593,20 @@ export default function UnifiedCommandCenter({
                   Active Riders ({riders.length})
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {riders.map((r) => (
+                  {riders.map((r) => {
+                    const riderOrders = orders.filter((o) => o.rider_id === r.id);
+                    const riderDeliveredCount = riderOrders.filter(
+                      (o) => o.status === "delivered"
+                    ).length;
+                    const riderLateOrders = riderOrders.filter((o) =>
+                      isOrderPastSlaDeadline(o)
+                    );
+                    const riderLateCount = riderLateOrders.length;
+                    const riderLatePaidCount = riderLateOrders.filter((o) => {
+                      const inv = Array.isArray(o.invoices) ? o.invoices[0] : o.invoices;
+                      return inv?.billing_status === "paid";
+                    }).length;
+                    return (
                     <div
                       key={r.id}
                       className="rounded-2xl bg-white/[0.04] border border-white/10 p-3.5 flex items-center justify-between text-xs"
@@ -5573,6 +5615,25 @@ export default function UnifiedCommandCenter({
                         <div className="font-bold text-white">{r.name}</div>
                         <div className="text-slate-400">
                           {r.phone} • PIN: {r.pin_code}
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                          <span className="rounded-full bg-white/10 px-2 py-0.5 text-slate-300">
+                            Delivered: {riderDeliveredCount}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 ${
+                              riderLateCount > 0
+                                ? "bg-red-500/20 text-red-300"
+                                : "bg-emerald-500/20 text-emerald-300"
+                            }`}
+                          >
+                            Late: {riderLateCount} {riderLateCount === 1 ? "time" : "times"}
+                          </span>
+                          {riderLatePaidCount > 0 && (
+                            <span className="rounded-full bg-amber-500/20 text-amber-300 px-2 py-0.5">
+                              Late But Paid: {riderLatePaidCount}
+                            </span>
+                          )}
                         </div>
                         {editingPinId === r.id && (
                           <div className="mt-2 flex items-center gap-1.5">
@@ -5625,7 +5686,8 @@ export default function UnifiedCommandCenter({
                         </button>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
               </div>
