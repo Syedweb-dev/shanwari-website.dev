@@ -295,6 +295,20 @@ export default function UnifiedCommandCenter({
   const [riderForm, setRiderForm] = useState({ name: "", phone: "", pin_code: "" });
   const [selectedDate, setSelectedDate] = useState<string>(todayIsoDate());
 
+  const getStaffToken = (): string | null => {
+    try {
+      return localStorage.getItem("shinwari_staff_token") || null;
+    } catch {
+      return null;
+    }
+  };
+
+  const [staffCreds, setStaffCreds] = useState({
+    reception_login_id: "",
+    reception_passcode: "",
+    admin_passcode: "",
+  });
+
   const showToast = (msg: string) => {
     setStatusMsg(msg);
     setTimeout(() => setStatusMsg(""), 4000);
@@ -302,52 +316,31 @@ export default function UnifiedCommandCenter({
 
   const loadAll = useCallback(async () => {
     if (!isSupabaseConfigured) return;
-    const [sRes, slaRes, cRes, pRes, rRes, oRes] = await Promise.all([
+    const [sRes, slaRes, cRes, pRes, dashRes] = await Promise.all([
       supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
       supabase.from("sla_settings").select("*").eq("id", 1).maybeSingle(),
       supabase.from("categories").select("*").order("sort_order"),
       supabase.from("products").select("*").order("sort_order"),
-      supabase.from("riders").select("*").order("created_at"),
-      supabase
-        .from("orders")
-        .select("*, invoices(*)")
-        .order("ordered_at", { ascending: false })
-        .limit(500),
+      supabase.rpc("staff_get_dashboard_data", { p_staff_token: getStaffToken() }),
     ]);
     if (sRes.data) setSettings(sRes.data as SiteSettings);
     if (slaRes.data) setSla(slaRes.data as SlaSettings);
     if (cRes.data) setCategories(cRes.data as Category[]);
     if (pRes.data) setProducts(pRes.data as Product[]);
-    if (rRes.data) setRiders(rRes.data as Rider[]);
-    if (oRes.data) setOrders(oRes.data as OrderRecord[]);
-
-    try {
-      const compRes = await supabase
-        .from("complaints")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(200);
-      if (compRes.error) {
-        if (
-          compRes.error.code === "42P01" ||
-          compRes.error.message.toLowerCase().includes("does not exist")
-        ) {
-          setComplaintsTableMissing(true);
-        }
-        try {
-          const localComps = JSON.parse(
-            localStorage.getItem("shinwari_local_complaints") || "[]"
-          );
-          if (Array.isArray(localComps)) setComplaints(localComps as ComplaintRecord[]);
-        } catch {
-          // ignore
-        }
-      } else {
+    if (!dashRes.error && dashRes.data) {
+      const d = dashRes.data as { riders?: Rider[]; orders?: OrderRecord[]; complaints?: ComplaintRecord[] };
+      if (Array.isArray(d.riders)) setRiders(d.riders);
+      if (Array.isArray(d.orders)) setOrders(d.orders);
+      if (Array.isArray(d.complaints)) {
         setComplaintsTableMissing(false);
-        setComplaints((compRes.data || []) as ComplaintRecord[]);
+        setComplaints(d.complaints);
       }
-    } catch {
-      setComplaintsTableMissing(true);
+    } else if (dashRes.error && dashRes.error.message.toLowerCase().includes("unauthorized")) {
+      localStorage.removeItem("shinwari_reception_unlocked");
+      localStorage.removeItem("shinwari_staff_token");
+      localStorage.removeItem("shinwari_staff_label");
+      setUserEmail(null);
+      setIsAdminUnlocked(false);
     }
   }, []);
 
@@ -368,7 +361,7 @@ export default function UnifiedCommandCenter({
       // ignore
     }
 
-    const savedRec = localStorage.getItem("shinwari_reception_unlocked") === "true";
+    const savedRec = localStorage.getItem("shinwari_reception_unlocked") === "true" && Boolean(localStorage.getItem("shinwari_staff_token"));
     supabase.auth.getUser().then(({ data }) => {
       if (data.user?.email) {
         setUserEmail(data.user.email);
@@ -461,20 +454,15 @@ export default function UnifiedCommandCenter({
         return;
       }
 
-      // 2. Check Receptionist Staff or Master Reception Passcode
-      const { data: sData } = await supabase
-        .from("site_settings")
-        .select("sections")
-        .eq("id", 1)
-        .maybeSingle();
-      const sections = (sData?.sections || {}) as SiteSettings["sections"];
-
-      const expectedRecId = (sections.reception_login_id || "receptionist@shanwari.com").trim().toLowerCase();
-      const expectedRecPw = (sections.reception_passcode || "Shinwari@2026").trim();
-
-      if (id.toLowerCase() === expectedRecId && pw === expectedRecPw) {
-        const label = "Reception Desk";
+      // 2. Check Receptionist Staff via server-side SECURITY DEFINER RPC
+      const { data: staffAuth, error: staffErr } = await supabase.rpc("verify_staff_login", {
+        p_login_id: id,
+        p_password: pw,
+      });
+      if (!staffErr && staffAuth?.ok && staffAuth?.staff_token) {
+        const label = staffAuth.label || "Reception Desk";
         localStorage.setItem("shinwari_reception_unlocked", "true");
+        localStorage.setItem("shinwari_staff_token", staffAuth.staff_token);
         localStorage.setItem("shinwari_staff_label", label);
         setIsAdminUnlocked(false);
         setTab("live_orders");
@@ -521,20 +509,39 @@ export default function UnifiedCommandCenter({
     setRiderSession(null);
   };
 
-  const handleUnlockAdminSidebar = () => {
+  const handleUnlockAdminSidebar = async () => {
     setAdminUnlockError("");
-    const expected = (settings.sections.admin_passcode || "shinwari786").trim();
-    if (adminUnlockPin.trim() !== expected) {
+    const token = getStaffToken();
+    const { data, error } = await supabase.rpc("verify_admin_passcode", {
+      p_staff_token: token,
+      p_passcode: adminUnlockPin.trim(),
+    });
+    if (error || !data?.ok) {
       setAdminUnlockError("Ghalat Admin Passcode!");
       return;
     }
     setIsAdminUnlocked(true);
     setAdminUnlockPin("");
+    const { data: creds } = await supabase.rpc("staff_get_credentials", {
+      p_staff_token: token,
+    });
+    if (creds) {
+      setStaffCreds({
+        reception_login_id: creds.reception_login_id || "",
+        reception_passcode: creds.reception_passcode || "",
+        admin_passcode: creds.admin_passcode || "",
+      });
+    }
     showToast("Admin Controls unlocked (Session only — locks on refresh)!");
   };
 
   const handleLogout = async () => {
+    const token = getStaffToken();
+    if (token) {
+      await supabase.rpc("staff_logout", { p_staff_token: token });
+    }
     localStorage.removeItem("shinwari_reception_unlocked");
+    localStorage.removeItem("shinwari_staff_token");
     localStorage.removeItem("shinwari_staff_label");
     sessionStorage.removeItem("shinwari_reception_unlocked");
     sessionStorage.removeItem("shinwari_admin_unlocked");
@@ -548,7 +555,7 @@ export default function UnifiedCommandCenter({
     status: OrderRecord["status"],
     extra: Record<string, unknown> = {}
   ) => {
-    await supabase.from("orders").update({ status, ...extra }).eq("id", orderId);
+    await supabase.rpc("staff_update_order", { p_staff_token: getStaffToken(), p_order_id: orderId, p_patch: { status, ...extra } });
     loadAll();
   };
 
@@ -668,23 +675,25 @@ export default function UnifiedCommandCenter({
     const createdId = data?.order_id || data?.id;
     if (createdId) {
       if (posDiscount > 0) {
-        await supabase
-          .from("invoices")
-          .update({
-            discount_amount: posDiscount,
-            grand_total: posGrandTotal,
-          })
-          .eq("order_id", createdId);
+        await supabase.rpc("staff_upsert_invoice", {
+          p_staff_token: getStaffToken(),
+          p_invoice_id: null,
+          p_order_id: createdId,
+          p_patch: { discount_amount: posDiscount, grand_total: posGrandTotal },
+        });
       }
       if (posPaid) {
-        await supabase
-          .from("orders")
-          .update({ status: "delivered", delivered_at: new Date().toISOString() })
-          .eq("id", createdId);
-        await supabase
-          .from("invoices")
-          .update({ billing_status: "paid" })
-          .eq("order_id", createdId);
+        await supabase.rpc("staff_update_order", {
+          p_staff_token: getStaffToken(),
+          p_order_id: createdId,
+          p_patch: { status: "delivered", delivered_at: new Date().toISOString() },
+        });
+        await supabase.rpc("staff_upsert_invoice", {
+          p_staff_token: getStaffToken(),
+          p_invoice_id: null,
+          p_order_id: createdId,
+          p_patch: { billing_status: "paid" },
+        });
       }
     }
     if (createdId) {
@@ -733,21 +742,28 @@ export default function UnifiedCommandCenter({
 
   const saveCmsSettings = async (overrideSettings?: SiteSettings) => {
     const target = overrideSettings || settings;
-    const { error } = await supabase.from("site_settings").upsert({
-      ...target,
-      id: 1,
-      updated_at: new Date().toISOString(),
+    const token = getStaffToken();
+    const { error } = await supabase.rpc("staff_save_site_settings", {
+      p_staff_token: token,
+      p_payload: target,
     });
+    if (!error && isAdminUnlocked && (staffCreds.reception_login_id || staffCreds.reception_passcode || staffCreds.admin_passcode)) {
+      await supabase.rpc("staff_save_credentials", {
+        p_staff_token: token,
+        p_reception_login_id: staffCreds.reception_login_id,
+        p_reception_passcode: staffCreds.reception_passcode,
+        p_admin_passcode: staffCreds.admin_passcode,
+      });
+    }
     if (error) showToast(`Error: ${error.message}`);
     else showToast("Saved successfully!");
   };
 
   const saveSlaSettings = async (overrideSla?: SlaSettings) => {
     const payload = overrideSla || sla;
-    const { error } = await supabase.from("sla_settings").upsert({
-      ...payload,
-      id: 1,
-      updated_at: new Date().toISOString(),
+    const { error } = await supabase.rpc("staff_save_sla_settings", {
+      p_staff_token: getStaffToken(),
+      p_payload: payload,
     });
     if (error) showToast(`Error: ${error.message}`);
     else showToast("On-Time Guarantee SLA rules updated!");
@@ -789,7 +805,7 @@ export default function UnifiedCommandCenter({
     e.preventDefault();
     if (!newCatName.trim()) return;
     const slug = newCatName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    await supabase.from("categories").insert({ name: newCatName.trim(), slug, is_active: true });
+    await supabase.rpc("staff_manage_category", { p_staff_token: getStaffToken(), p_action: "insert", p_id: null, p_payload: { name: newCatName.trim(), slug, is_active: true } });
     setNewCatName("");
     showToast("Category added!");
     loadAll();
@@ -805,19 +821,20 @@ export default function UnifiedCommandCenter({
     );
     if (existing) return existing.id;
 
-    const { data, error } = await supabase
-      .from("categories")
-      .insert({
+    const { data, error } = await supabase.rpc("staff_manage_category", {
+      p_staff_token: getStaffToken(),
+      p_action: "insert",
+      p_id: null,
+      p_payload: {
         name: "Cold Drinks & Beverages",
         slug: "cold-drinks-beverages",
         is_active: true,
         sort_order: categories.length + 1,
-      })
-      .select("*")
-      .single();
-    if (!error && data) {
+      },
+    });
+    if (!error && data?.id) {
       await loadAll();
-      return (data as Category).id;
+      return String(data.id);
     }
     return null;
   };
@@ -832,7 +849,7 @@ export default function UnifiedCommandCenter({
     ];
     for (const d of defaults) {
       if (!categories.some((c) => c.slug === d.slug)) {
-        await supabase.from("categories").insert({ ...d, is_active: true });
+        await supabase.rpc("staff_manage_category", { p_staff_token: getStaffToken(), p_action: "insert", p_id: null, p_payload: { ...d, is_active: true } });
       }
     }
     showToast("Pakistani restaurant categories ready!");
@@ -863,13 +880,12 @@ export default function UnifiedCommandCenter({
       variations,
     };
     const { error } = editingDrinkId
-      ? await supabase.from("products").update(payload).eq("id", editingDrinkId)
-      : await supabase.from("products").insert({
-          ...payload,
-          addons: [],
-          is_special: false,
-          is_deal: false,
-          is_available: true,
+      ? await supabase.rpc("staff_manage_product", { p_staff_token: getStaffToken(), p_action: "update", p_id: editingDrinkId, p_payload: payload })
+      : await supabase.rpc("staff_manage_product", {
+          p_staff_token: getStaffToken(),
+          p_action: "insert",
+          p_id: null,
+          p_payload: { ...payload, addons: [], is_special: false, is_deal: false, is_available: true },
         });
     if (error) showToast(error.message);
     else {
@@ -894,8 +910,8 @@ export default function UnifiedCommandCenter({
       addons: enableAddons ? addonsList : [],
     };
     const { error } = editingProductId
-      ? await supabase.from("products").update(payload).eq("id", editingProductId)
-      : await supabase.from("products").insert({ ...payload, is_available: true });
+      ? await supabase.rpc("staff_manage_product", { p_staff_token: getStaffToken(), p_action: "update", p_id: editingProductId, p_payload: payload })
+      : await supabase.rpc("staff_manage_product", { p_staff_token: getStaffToken(), p_action: "insert", p_id: null, p_payload: { ...payload, is_available: true } });
 
     if (error) showToast(error.message);
     else {
@@ -966,7 +982,7 @@ export default function UnifiedCommandCenter({
       )
       .join(" + ");
 
-    const { error } = await supabase.from("products").insert({
+    const { error } = await supabase.rpc("staff_manage_product", { p_staff_token: getStaffToken(), p_action: "insert", p_id: null, p_payload: {
       name: dealName.trim(),
       description: `Includes: ${itemsDesc}`,
       category_id: dealCategoryId || null,
@@ -981,7 +997,7 @@ export default function UnifiedCommandCenter({
       is_deal: true,
       deal_badge: dealBadge.trim() || "COMBO DEAL",
       is_available: true,
-    });
+    } });
 
     if (error) showToast(error.message);
     else {
@@ -1046,9 +1062,11 @@ export default function UnifiedCommandCenter({
           : "Today's Special Combo");
       const finalPrice = customPrice > 0 ? customPrice : combinedVal;
 
-      const { data: inserted, error } = await supabase
-        .from("products")
-        .insert({
+      const { data: inserted, error } = await supabase.rpc("staff_manage_product", {
+        p_staff_token: getStaffToken(),
+        p_action: "insert",
+        p_id: null,
+        p_payload: {
           name: autoTitle,
           description: `Includes: ${itemsDesc}`,
           category_id: null,
@@ -1060,9 +1078,8 @@ export default function UnifiedCommandCenter({
           is_deal: true,
           deal_badge: "TODAY'S LIVE DEAL",
           is_available: true,
-        })
-        .select("id")
-        .single();
+        },
+      });
 
       if (error || !inserted) {
         showToast(error?.message || "Could not create live deal bundle");
@@ -1116,7 +1133,7 @@ export default function UnifiedCommandCenter({
 
   const handleAddRider = async (e: React.FormEvent) => {
     e.preventDefault();
-    const { error } = await supabase.from("riders").insert({ ...riderForm, is_active: true });
+    const { error } = await supabase.rpc("staff_manage_rider", { p_staff_token: getStaffToken(), p_action: "insert", p_id: null, p_payload: { ...riderForm, is_active: true } });
     if (error) showToast(error.message);
     else {
       showToast("Rider added!");
@@ -1965,10 +1982,12 @@ export default function UnifiedCommandCenter({
                                     });
                                     return;
                                   }
-                                  await supabase
-                                    .from("invoices")
-                                    .update({ billing_status: "paid" })
-                                    .eq("order_id", o.id);
+                                  await supabase.rpc("staff_upsert_invoice", {
+                                    p_staff_token: getStaffToken(),
+                                    p_invoice_id: null,
+                                    p_order_id: o.id,
+                                    p_patch: { billing_status: "paid" },
+                                  });
                                   await updateOrderStatus(o.id, "delivered", {
                                     delivered_at: new Date().toISOString(),
                                   });
@@ -1994,12 +2013,14 @@ export default function UnifiedCommandCenter({
                                 );
                                 const isFreeReward =
                                   isLate && (sla.reward_type || "free_order") === "free_order";
-                                await supabase
-                                  .from("invoices")
-                                  .update({
+                                await supabase.rpc("staff_upsert_invoice", {
+                                  p_staff_token: getStaffToken(),
+                                  p_invoice_id: null,
+                                  p_order_id: o.id,
+                                  p_patch: {
                                     billing_status: isFreeReward ? "free_late_guarantee" : "paid",
-                                  })
-                                  .eq("order_id", o.id);
+                                  },
+                                });
                                 await updateOrderStatus(o.id, "delivered", {
                                   delivered_at: new Date().toISOString(),
                                   late_guarantee_triggered: isLate,
@@ -3096,10 +3117,12 @@ export default function UnifiedCommandCenter({
                             <button
                               type="button"
                               onClick={async () => {
-                                await supabase
-                                  .from("products")
-                                  .update({ is_available: !p.is_available })
-                                  .eq("id", p.id);
+                                await supabase.rpc("staff_manage_product", {
+                                  p_staff_token: getStaffToken(),
+                                  p_action: "update",
+                                  p_id: p.id,
+                                  p_payload: { is_available: !p.is_available },
+                                });
                                 loadAll();
                               }}
                               className={`px-2.5 py-1 rounded-lg text-[10px] font-bold ${
@@ -3113,7 +3136,7 @@ export default function UnifiedCommandCenter({
                             <button
                               type="button"
                               onClick={async () => {
-                                await supabase.from("products").delete().eq("id", p.id);
+                                await supabase.rpc("staff_manage_product", { p_staff_token: getStaffToken(), p_action: "delete", p_id: p.id });
                                 loadAll();
                               }}
                               className="p-1.5 rounded-lg bg-red-500/15 text-red-300"
@@ -3288,7 +3311,7 @@ export default function UnifiedCommandCenter({
                             <button
                               type="button"
                               onClick={async () => {
-                                await supabase.from("products").delete().eq("id", p.id);
+                                await supabase.rpc("staff_manage_product", { p_staff_token: getStaffToken(), p_action: "delete", p_id: p.id });
                                 loadAll();
                               }}
                               className="p-1.5 rounded-lg bg-red-500/15 text-red-300 shrink-0"
@@ -3353,10 +3376,12 @@ export default function UnifiedCommandCenter({
                               type="button"
                               onClick={async () => {
                                 if (!editingCatName.trim()) return;
-                                await supabase
-                                  .from("categories")
-                                  .update({ name: editingCatName.trim() })
-                                  .eq("id", c.id);
+                                await supabase.rpc("staff_manage_category", {
+                                  p_staff_token: getStaffToken(),
+                                  p_action: "update",
+                                  p_id: c.id,
+                                  p_payload: { name: editingCatName.trim() },
+                                });
                                 setEditingCatId(null);
                                 showToast("Category updated!");
                                 loadAll();
@@ -3383,7 +3408,7 @@ export default function UnifiedCommandCenter({
                               <button
                                 type="button"
                                 onClick={async () => {
-                                  await supabase.from("categories").delete().eq("id", c.id);
+                                  await supabase.rpc("staff_manage_category", { p_staff_token: getStaffToken(), p_action: "delete", p_id: c.id });
                                   loadAll();
                                 }}
                                 className="text-red-300 hover:text-red-200"
@@ -3932,16 +3957,18 @@ export default function UnifiedCommandCenter({
                           <button
                             type="button"
                             onClick={async () => {
-                              const { error } = await supabase
-                                .from("products")
-                                .update({
+                              const { error } = await supabase.rpc("staff_manage_product", {
+                                p_staff_token: getStaffToken(),
+                                p_action: "update",
+                                p_id: d.id,
+                                p_payload: {
                                   name: editingDealForm.name.trim(),
                                   base_price: Number(editingDealForm.base_price) || 0,
                                   deal_badge: editingDealForm.deal_badge.trim() || "COMBO DEAL",
                                   description: editingDealForm.description.trim(),
                                   image_url: editingDealForm.image_url.trim(),
-                                })
-                                .eq("id", d.id);
+                                },
+                              });
                               if (error) showToast(error.message);
                               else {
                                 showToast("Deal updated!");
@@ -3988,10 +4015,12 @@ export default function UnifiedCommandCenter({
                             <button
                               type="button"
                               onClick={async () => {
-                                await supabase
-                                  .from("products")
-                                  .update({ is_deal: false })
-                                  .eq("id", d.id);
+                                await supabase.rpc("staff_manage_product", {
+                                  p_staff_token: getStaffToken(),
+                                  p_action: "update",
+                                  p_id: d.id,
+                                  p_payload: { is_deal: false },
+                                });
                                 loadAll();
                               }}
                               className="rounded-xl bg-red-500/15 hover:bg-red-500/25 px-3 py-2 text-xs font-bold text-red-300"
@@ -5571,14 +5600,11 @@ export default function UnifiedCommandCenter({
                     </label>
                     <input
                       type="text"
-                      value={settings.sections.reception_login_id || "receptionist@shanwari.com"}
+                      value={staffCreds.reception_login_id}
                       onChange={(e) =>
-                        setSettings({
-                          ...settings,
-                          sections: { ...settings.sections, reception_login_id: e.target.value },
-                        })
+                        setStaffCreds({ ...staffCreds, reception_login_id: e.target.value })
                       }
-                      placeholder="e.g. receptionist@shanwari.com"
+                      placeholder="Receptionist Login ID"
                       className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
                     />
                   </div>
@@ -5587,15 +5613,12 @@ export default function UnifiedCommandCenter({
                       Receptionist Password
                     </label>
                     <input
-                      type="text"
-                      value={settings.sections.reception_passcode || "Shinwari@2026"}
+                      type="password"
+                      value={staffCreds.reception_passcode}
                       onChange={(e) =>
-                        setSettings({
-                          ...settings,
-                          sections: { ...settings.sections, reception_passcode: e.target.value },
-                        })
+                        setStaffCreds({ ...staffCreds, reception_passcode: e.target.value })
                       }
-                      placeholder="e.g. Shinwari@2026"
+                      placeholder="New Receptionist Password"
                       className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
                     />
                   </div>
@@ -5604,15 +5627,12 @@ export default function UnifiedCommandCenter({
                       Admin Unlock Passcode
                     </label>
                     <input
-                      type="text"
-                      value={settings.sections.admin_passcode || "shinwari786"}
+                      type="password"
+                      value={staffCreds.admin_passcode}
                       onChange={(e) =>
-                        setSettings({
-                          ...settings,
-                          sections: { ...settings.sections, admin_passcode: e.target.value },
-                        })
+                        setStaffCreds({ ...staffCreds, admin_passcode: e.target.value })
                       }
-                      placeholder="e.g. shinwari786"
+                      placeholder="New Admin Passcode"
                       className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
                     />
                   </div>
@@ -5715,10 +5735,12 @@ export default function UnifiedCommandCenter({
                               type="button"
                               onClick={async () => {
                                 if (!editingPinVal.trim()) return;
-                                await supabase
-                                  .from("riders")
-                                  .update({ pin_code: editingPinVal.trim() })
-                                  .eq("id", r.id);
+                                await supabase.rpc("staff_manage_rider", {
+                                  p_staff_token: getStaffToken(),
+                                  p_action: "update",
+                                  p_id: r.id,
+                                  p_payload: { pin_code: editingPinVal.trim() },
+                                });
                                 setEditingPinId(null);
                                 setEditingPinVal("");
                                 showToast("Rider PIN updated!");
@@ -5745,7 +5767,7 @@ export default function UnifiedCommandCenter({
                         <button
                           type="button"
                           onClick={async () => {
-                            await supabase.from("riders").delete().eq("id", r.id);
+                            await supabase.rpc("staff_manage_rider", { p_staff_token: getStaffToken(), p_action: "delete", p_id: r.id });
                             loadAll();
                           }}
                           className="p-1.5 rounded-lg bg-red-500/15 text-red-300"
@@ -5871,10 +5893,12 @@ CREATE POLICY "Allow staff manage complaints" ON public.complaints FOR ALL TO an
                             onClick={async () => {
                               const nextStatus = c.status === "resolved" ? "open" : "resolved";
                               if (!complaintsTableMissing) {
-                                await supabase
-                                  .from("complaints")
-                                  .update({ status: nextStatus })
-                                  .eq("id", c.id);
+                                await supabase.rpc("staff_manage_complaint", {
+                                  p_staff_token: getStaffToken(),
+                                  p_action: "update",
+                                  p_id: c.id,
+                                  p_payload: { status: nextStatus },
+                                });
                               }
                               setComplaints((prev) =>
                                 prev.map((item) =>
@@ -5890,7 +5914,7 @@ CREATE POLICY "Allow staff manage complaints" ON public.complaints FOR ALL TO an
                             type="button"
                             onClick={async () => {
                               if (!complaintsTableMissing) {
-                                await supabase.from("complaints").delete().eq("id", c.id);
+                                await supabase.rpc("staff_manage_complaint", { p_staff_token: getStaffToken(), p_action: "delete", p_id: c.id });
                               }
                               setComplaints((prev) => prev.filter((item) => item.id !== c.id));
                             }}

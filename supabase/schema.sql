@@ -230,7 +230,7 @@ CREATE POLICY "Staff full site_settings" ON public.site_settings FOR ALL USING (
 CREATE POLICY "Staff full sla_settings" ON public.sla_settings FOR ALL USING (auth.role() = 'authenticated');
 CREATE POLICY "Staff full categories" ON public.categories FOR ALL USING (auth.role() = 'authenticated');
 CREATE POLICY "Staff full products" ON public.products FOR ALL USING (auth.role() = 'authenticated');
-CREATE POLICY "Staff full customers" ON public.customers FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Users can read own customer row" ON public.customers FOR SELECT TO authenticated USING (auth_user_id = auth.uid());
 CREATE POLICY "Staff full riders" ON public.riders FOR ALL USING (auth.role() = 'authenticated');
 CREATE POLICY "Staff full orders" ON public.orders FOR ALL USING (auth.role() = 'authenticated');
 CREATE POLICY "Staff full order_items" ON public.order_items FOR ALL USING (auth.role() = 'authenticated');

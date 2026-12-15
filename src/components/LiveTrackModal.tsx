@@ -246,19 +246,9 @@ export default function LiveTrackModal({
     setSearching(true);
     setSearchError("");
     try {
-      const isOrderNum = /^\d{1,6}$/.test(raw);
-      let query = supabase.from("orders").select("*, invoices(*)");
-      if (isOrderNum) {
-        query = query.eq("order_number", Number(raw));
-      } else {
-        const digits = raw.replace(/[^0-9]/g, "");
-        const pattern = digits.length >= 7 ? digits.slice(-10) : raw;
-        query = query.ilike("customer_phone", `%${pattern}%`);
-      }
-      const { data, error } = await query
-        .order("ordered_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      const { data, error } = await supabase.rpc("search_order_status", {
+        p_query: raw,
+      });
 
       if (error || !data) {
         setManualOrder(null);
@@ -284,7 +274,10 @@ export default function LiveTrackModal({
   const orderNumber = live?.order_number || activeItem?.orderNumber || 0;
   const orderType = live?.order_type || activeItem?.orderType || "delivery";
   const status = live?.status || activeItem?.status || "pending";
-  const otpCode = getDeterministicOtp(orderNumber, live?.delivery_otp || activeItem?.otp);
+  const isManualView = Boolean(manualOrder);
+  const otpCode = isManualView
+    ? ""
+    : getDeterministicOtp(orderNumber, live?.delivery_otp || activeItem?.otp);
   const invoice = live
     ? Array.isArray(live.invoices)
       ? live.invoices[0]
@@ -610,7 +603,16 @@ export default function LiveTrackModal({
                     </span>
                   </div>
 
-                  {otpProtectedMask ? (
+                  {isManualView ? (
+                    <div className="my-auto rounded border border-emerald-400/25 bg-[#0d1117] p-6 text-center space-y-1.5">
+                      <div className="font-mono text-2xl font-black tracking-[0.3em] text-slate-500">
+                        •••••
+                      </div>
+                      <div className="text-[11px] font-semibold text-emerald-300">
+                        Privacy Protected: Security OTP sirf usi device par show hota hai jahan se order place hua ho.
+                      </div>
+                    </div>
+                  ) : otpProtectedMask ? (
                     <div className="my-auto rounded border border-amber-400/30 bg-[#0d1117] p-6 text-center space-y-1.5">
                       <div className="font-mono text-2xl font-black tracking-[0.3em] text-slate-500 blur-[2px]">
                         •••••

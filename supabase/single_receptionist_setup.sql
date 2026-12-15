@@ -34,7 +34,7 @@ BEGIN
   FOR tbl IN
     SELECT unnest(ARRAY[
       'site_settings', 'sla_settings', 'categories', 'products',
-      'customers', 'riders', 'orders', 'order_items',
+      'riders', 'orders', 'order_items',
       'invoices', 'order_logs', 'complaints'
     ])
   LOOP
@@ -44,3 +44,14 @@ BEGIN
     EXECUTE format('CREATE POLICY %I ON public.%I FOR ALL TO anon, authenticated USING (true) WITH CHECK (true)', pol, tbl);
   END LOOP;
 END $$;
+
+-- 4. Lock down customers table: anon reads nothing, authenticated users read only their own row
+ALTER TABLE public.customers ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow operational access customers" ON public.customers;
+DROP POLICY IF EXISTS "Staff full customers" ON public.customers;
+DROP POLICY IF EXISTS "Users can read own customer row" ON public.customers;
+CREATE POLICY "Users can read own customer row"
+  ON public.customers
+  FOR SELECT
+  TO authenticated
+  USING (auth_user_id = auth.uid());
