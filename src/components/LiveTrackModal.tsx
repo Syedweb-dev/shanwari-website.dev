@@ -101,6 +101,7 @@ export default function LiveTrackModal({
   const [loading, setLoading] = useState(false);
   const [promisedMinutes, setPromisedMinutes] = useState(35);
   const [guaranteeEnabled, setGuaranteeEnabled] = useState(true);
+  const [offBannerMessage, setOffBannerMessage] = useState("");
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [otpProtectedMask, setOtpProtectedMask] = useState(false);
   const [showInvoicePopup, setShowInvoicePopup] = useState(false);
@@ -116,7 +117,7 @@ export default function LiveTrackModal({
 
     supabase
       .from("sla_settings")
-      .select("promised_minutes, guarantee_enabled")
+      .select("promised_minutes, guarantee_enabled, off_banner_message")
       .eq("id", 1)
       .maybeSingle()
       .then(({ data }) => {
@@ -125,6 +126,9 @@ export default function LiveTrackModal({
         }
         if (typeof data?.guarantee_enabled === "boolean") {
           setGuaranteeEnabled(data.guarantee_enabled);
+        }
+        if (typeof data?.off_banner_message === "string") {
+          setOffBannerMessage(data.off_banner_message.trim());
         }
       });
 
@@ -185,7 +189,23 @@ export default function LiveTrackModal({
       return;
     }
     syncOrders();
-    const unsub = subscribeOrderPulse(() => {
+    const unsub = subscribeOrderPulse((payload) => {
+      const slaObj = payload?.sla as {
+        guarantee_enabled?: boolean;
+        promised_minutes?: number;
+        off_banner_message?: string;
+      } | undefined;
+      if (slaObj) {
+        if (typeof slaObj.guarantee_enabled === "boolean") {
+          setGuaranteeEnabled(slaObj.guarantee_enabled);
+        }
+        if (typeof slaObj.promised_minutes === "number" && slaObj.promised_minutes > 0) {
+          setPromisedMinutes(slaObj.promised_minutes);
+        }
+        if (typeof slaObj.off_banner_message === "string") {
+          setOffBannerMessage(slaObj.off_banner_message.trim());
+        }
+      }
       syncOrders();
     });
     const timer = setInterval(syncOrders, 4000);
@@ -460,7 +480,27 @@ export default function LiveTrackModal({
                   </div>
                 </div>
               ) : (
-                <div className="py-4">
+                <div className="py-3 space-y-5">
+                  {!isTakeaway && !guaranteeEnabled && (
+                    <div className="overflow-hidden rounded-lg bg-amber-400/[0.07] px-3 py-1.5 text-[11px] text-amber-200/90">
+                      {(() => {
+                        const msg =
+                          offBannerMessage || "On-time guarantee is currently paused.";
+                        return msg.length > 42 ? (
+                          <div className="whitespace-nowrap overflow-hidden">
+                            <span
+                              className="inline-block pl-[100%]"
+                              style={{ animation: "shinwariMarquee 14s linear infinite" }}
+                            >
+                              {msg}
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="text-center truncate">{msg}</div>
+                        );
+                      })()}
+                    </div>
+                  )}
                   <div className="flex items-center justify-between gap-2">
                     {simpleSteps.map((s, idx) => {
                       const isActive = idx === activeStepIdx;
@@ -618,6 +658,12 @@ export default function LiveTrackModal({
           </div>
         )}
       </div>
+      <style jsx>{`
+        @keyframes shinwariMarquee {
+          0% { transform: translateX(0%); }
+          100% { transform: translateX(-100%); }
+        }
+      `}</style>
     </div>
   );
 }

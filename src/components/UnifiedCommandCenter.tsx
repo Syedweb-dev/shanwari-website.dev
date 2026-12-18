@@ -789,7 +789,13 @@ export default function UnifiedCommandCenter({
     });
     if (error) showToast(`Error: ${error.message}`);
     else {
-      broadcastOrderPulse("config_updated");
+      broadcastOrderPulse("config_updated", {
+        sla: {
+          guarantee_enabled: payload.guarantee_enabled,
+          promised_minutes: payload.promised_minutes,
+          off_banner_message: payload.off_banner_message,
+        },
+      });
       showToast("On-Time Guarantee SLA rules updated!");
     }
   };

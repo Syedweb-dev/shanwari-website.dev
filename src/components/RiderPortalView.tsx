@@ -140,7 +140,11 @@ export default function RiderPortalView({
 
   useEffect(() => {
     fetchOrders();
-    const unsub = subscribeOrderPulse(() => {
+    const unsub = subscribeOrderPulse((payload) => {
+      const slaObj = payload?.sla as { guarantee_enabled?: boolean } | undefined;
+      if (typeof slaObj?.guarantee_enabled === "boolean") {
+        setGuaranteeEnabled(slaObj.guarantee_enabled);
+      }
       fetchOrders();
     });
     const poll = setInterval(fetchOrders, 4000);
