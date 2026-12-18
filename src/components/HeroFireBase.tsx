@@ -68,19 +68,19 @@ const FRAG_SRC = `
     float intensity = clamp(baseShape * 1.24 + flameNoise * 0.96 - 0.38, 0.0, 1.0);
     float flame = pow(intensity, 1.22) * (0.88 + 0.40 * n2) * bottomSoft;
 
-    // Original realistic charcoal-fire palette with stronger reddish-gold radiance
-    vec3 colDark = vec3(0.62, 0.06, 0.01);
-    vec3 colOrange = vec3(1.00, 0.38, 0.04);
-    vec3 colGold = vec3(1.00, 0.74, 0.16);
-    vec3 colCore = vec3(1.00, 0.92, 0.50);
+    // Authentic burning charcoal redness (koylay wali laal aag — zero pale yellow)
+    vec3 colDark = vec3(0.45, 0.025, 0.005);
+    vec3 colOrange = vec3(0.92, 0.16, 0.015);
+    vec3 colGold = vec3(1.00, 0.36, 0.03);
+    vec3 colCore = vec3(1.00, 0.56, 0.08);
 
     vec3 color = mix(colDark, colOrange, smoothstep(0.06, 0.38, flame));
-    color = mix(color, colGold, smoothstep(0.38, 0.72, flame));
-    color = mix(color, colCore, smoothstep(0.72, 0.96, flame));
+    color = mix(color, colGold, smoothstep(0.38, 0.74, flame));
+    color = mix(color, colCore, smoothstep(0.74, 0.98, flame));
 
-    // Stronger glowing coal bed along the lower edge
+    // Glowing red coal bed along the lower edge
     float bedGlow = pow(1.0 - uv.y, 3.2) * 0.65;
-    color += vec3(0.98, 0.30, 0.03) * bedGlow;
+    color += vec3(0.90, 0.12, 0.015) * bedGlow;
 
     float alpha = clamp(flame * 1.38 + bedGlow * 0.62, 0.0, 0.98);
     gl_FragColor = vec4(color * alpha, alpha);
@@ -243,7 +243,7 @@ export default function HeroFireBase() {
   return (
     <div
       aria-hidden="true"
-      className="relative w-full h-24 sm:h-32 -mt-24 sm:-mt-32 bg-transparent overflow-hidden pointer-events-none select-none z-20"
+      className="relative w-full h-20 sm:h-24 -mt-20 sm:-mt-24 bg-transparent overflow-hidden pointer-events-none select-none z-20"
     >
       <div
         className="absolute inset-x-0 bottom-0 h-10"
