@@ -60,7 +60,6 @@ function AnimatedNumber({
     setDisplay(0);
     const step = (now: number) => {
       const progress = Math.min(1, (now - start) / duration);
-      // Smooth ease-out cubic
       const eased = 1 - Math.pow(1 - progress, 3);
       setDisplay(target * eased);
       if (progress < 1) {
@@ -96,11 +95,7 @@ interface StatsStripProps {
 
 const ICONS = [Clock, Flame, ShoppingBag, Star];
 
-export default function StatsStrip({
-  settings,
-  sla,
-  isDark = true,
-}: StatsStripProps) {
+export default function StatsStrip({ settings, sla }: StatsStripProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const [playKey, setPlayKey] = useState(0);
   const wasVisibleRef = useRef(false);
@@ -138,33 +133,20 @@ export default function StatsStrip({
     <section
       ref={sectionRef}
       aria-label="Shinwari Hotel Highlights"
-      className={`relative z-20 w-full border-b transition-colors ${
-        isDark
-          ? "bg-[#0e1116] border-white/10"
-          : "bg-[#faf6f0] border-zinc-200/80"
-      }`}
+      className="relative z-20 w-full bg-[#090807] text-white border-t border-amber-500/35 border-b border-amber-500/20 shadow-[0_14px_36px_rgba(0,0,0,0.45)]"
     >
-      {/* Subtle warm ember hairline fading downward to eliminate any harsh edge below hero fire */}
+      {/* Subtle warm charcoal glow right under the fire bed */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px"
+        className="pointer-events-none absolute inset-x-0 top-0 h-14"
         style={{
           background:
-            "linear-gradient(90deg, transparent 0%, rgba(217,119,6,0.55) 25%, rgba(245,158,11,0.75) 50%, rgba(217,119,6,0.55) 75%, transparent 100%)",
-        }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-16"
-        style={{
-          background: isDark
-            ? "linear-gradient(to bottom, rgba(217,119,6,0.10) 0%, rgba(14,17,22,0) 100%)"
-            : "linear-gradient(to bottom, rgba(217,119,6,0.08) 0%, rgba(250,246,240,0) 100%)",
+            "linear-gradient(to bottom, rgba(234,88,12,0.16) 0%, rgba(9,8,7,0) 100%)",
         }}
       />
 
-      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 py-8 sm:py-10">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-y-7 gap-x-4 sm:gap-x-8">
+      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 py-7 sm:py-9">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-y-6 gap-x-4 sm:gap-x-8">
           {items.map((item, idx) => {
             const Icon = ICONS[idx % ICONS.length];
             const isSlaItem = Boolean(item.use_sla_minutes || idx === 0);
@@ -186,33 +168,19 @@ export default function StatsStrip({
             return (
               <div
                 key={item.id || idx}
-                className={`flex flex-col items-start sm:items-center sm:text-center px-2 ${
+                className={`flex flex-col items-center text-center px-2 ${
                   idx > 0 && idx % 2 === 1
-                    ? isDark
-                      ? "border-l border-white/10 lg:border-l"
-                      : "border-l border-zinc-200 lg:border-l"
+                    ? "border-l border-amber-500/15"
                     : idx > 0
-                    ? isDark
-                      ? "lg:border-l lg:border-white/10"
-                      : "lg:border-l lg:border-zinc-200"
+                    ? "lg:border-l lg:border-amber-500/15"
                     : ""
                 }`}
               >
-                <div
-                  className={`mb-2 inline-flex h-8 w-8 items-center justify-center rounded-lg border ${
-                    isDark
-                      ? "bg-amber-400/10 border-amber-400/25 text-amber-400"
-                      : "bg-amber-500/10 border-amber-600/25 text-amber-700"
-                  }`}
-                >
+                <div className="mb-2 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-amber-500/20 to-orange-600/15 border border-amber-400/35 text-amber-300">
                   <Icon className="h-4 w-4" />
                 </div>
 
-                <div
-                  className={`font-display text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight ${
-                    isDark ? "text-amber-300" : "text-zinc-950"
-                  }`}
-                >
+                <div className="font-display text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-amber-300 drop-shadow-[0_2px_10px_rgba(245,158,11,0.22)]">
                   <AnimatedNumber
                     target={liveVal}
                     decimals={decimals}
@@ -222,20 +190,12 @@ export default function StatsStrip({
                   />
                 </div>
 
-                <div
-                  className={`mt-1 text-xs sm:text-sm font-bold ${
-                    isDark ? "text-white" : "text-zinc-900"
-                  }`}
-                >
+                <div className="mt-1 text-xs sm:text-sm font-bold text-[#f7f1e8] tracking-wide">
                   {liveLabel}
                 </div>
 
                 {liveSub && (
-                  <div
-                    className={`mt-0.5 text-[11px] leading-snug ${
-                      isDark ? "text-slate-400" : "text-zinc-600"
-                    }`}
-                  >
+                  <div className="mt-0.5 text-[11px] leading-snug text-stone-400">
                     {liveSub}
                   </div>
                 )}
