@@ -62,26 +62,27 @@ const FRAG_SRC = `
 
     // 100% edge-to-edge coverage (no left/right black gaps)
     float baseShape = 1.0 - uv.y;
-    float bottomSoft = smoothstep(0.0, 0.05, uv.y);
+    float bottomSoft = smoothstep(0.0, 0.04, uv.y);
 
-    float intensity = clamp(baseShape * 1.08 + flameNoise * 0.84 - 0.50, 0.0, 1.0);
-    float flame = pow(intensity, 1.45) * (0.78 + 0.38 * n2) * bottomSoft;
+    // Fuller, thicker, taller flame volume in the exact same organic charcoal style
+    float intensity = clamp(baseShape * 1.24 + flameNoise * 0.96 - 0.38, 0.0, 1.0);
+    float flame = pow(intensity, 1.22) * (0.88 + 0.40 * n2) * bottomSoft;
 
-    // Original realistic charcoal-fire shape, slightly brighter reddish-yellow glow mix
-    vec3 colDark = vec3(0.56, 0.06, 0.01);
-    vec3 colOrange = vec3(1.00, 0.36, 0.04);
-    vec3 colGold = vec3(1.00, 0.72, 0.16);
-    vec3 colCore = vec3(1.00, 0.90, 0.48);
+    // Original realistic charcoal-fire palette with stronger reddish-gold radiance
+    vec3 colDark = vec3(0.62, 0.06, 0.01);
+    vec3 colOrange = vec3(1.00, 0.38, 0.04);
+    vec3 colGold = vec3(1.00, 0.74, 0.16);
+    vec3 colCore = vec3(1.00, 0.92, 0.50);
 
-    vec3 color = mix(colDark, colOrange, smoothstep(0.08, 0.42, flame));
-    color = mix(color, colGold, smoothstep(0.42, 0.76, flame));
-    color = mix(color, colCore, smoothstep(0.76, 0.98, flame));
+    vec3 color = mix(colDark, colOrange, smoothstep(0.06, 0.38, flame));
+    color = mix(color, colGold, smoothstep(0.38, 0.72, flame));
+    color = mix(color, colCore, smoothstep(0.72, 0.96, flame));
 
-    // Warm radiant ember glow right along the bottom edge
-    float bedGlow = pow(1.0 - uv.y, 4.0) * 0.50;
-    color += vec3(0.95, 0.28, 0.03) * bedGlow;
+    // Stronger glowing coal bed along the lower edge
+    float bedGlow = pow(1.0 - uv.y, 3.2) * 0.65;
+    color += vec3(0.98, 0.30, 0.03) * bedGlow;
 
-    float alpha = clamp(flame * 1.18 + bedGlow * 0.50, 0.0, 0.96);
+    float alpha = clamp(flame * 1.38 + bedGlow * 0.62, 0.0, 0.98);
     gl_FragColor = vec4(color * alpha, alpha);
   }
 `;
@@ -242,13 +243,13 @@ export default function HeroFireBase() {
   return (
     <div
       aria-hidden="true"
-      className="relative w-full h-14 sm:h-24 -mt-14 sm:-mt-24 bg-transparent overflow-hidden pointer-events-none select-none z-20"
+      className="relative w-full h-24 sm:h-32 -mt-24 sm:-mt-32 bg-transparent overflow-hidden pointer-events-none select-none z-20"
     >
       <div
         className="absolute inset-x-0 bottom-0 h-10"
         style={{
           background:
-            "linear-gradient(to top, rgba(10,5,2,0.55) 0%, rgba(10,5,2,0.18) 60%, transparent 100%)",
+            "linear-gradient(to top, rgba(10,5,2,0.32) 0%, rgba(10,5,2,0.08) 60%, transparent 100%)",
         }}
       />
       <canvas
