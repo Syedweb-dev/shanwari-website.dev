@@ -68,19 +68,19 @@ const FRAG_SRC = `
     float intensity = clamp(baseShape * 1.24 + flameNoise * 0.96 - 0.38, 0.0, 1.0);
     float flame = pow(intensity, 1.22) * (0.88 + 0.40 * n2) * bottomSoft;
 
-    // Authentic burning charcoal redness (koylay wali laal aag — zero pale yellow)
-    vec3 colDark = vec3(0.45, 0.025, 0.005);
-    vec3 colOrange = vec3(0.92, 0.16, 0.015);
-    vec3 colGold = vec3(1.00, 0.36, 0.03);
-    vec3 colCore = vec3(1.00, 0.56, 0.08);
+    // Exact original charcoal-fire color gradients (from before Stats Strip)
+    vec3 colDark = vec3(0.42, 0.04, 0.01);
+    vec3 colOrange = vec3(0.96, 0.32, 0.03);
+    vec3 colGold = vec3(1.0, 0.70, 0.14);
+    vec3 colCore = vec3(1.0, 0.90, 0.52);
 
-    vec3 color = mix(colDark, colOrange, smoothstep(0.06, 0.38, flame));
-    color = mix(color, colGold, smoothstep(0.38, 0.74, flame));
-    color = mix(color, colCore, smoothstep(0.74, 0.98, flame));
+    vec3 color = mix(colDark, colOrange, smoothstep(0.08, 0.42, flame));
+    color = mix(color, colGold, smoothstep(0.42, 0.76, flame));
+    color = mix(color, colCore, smoothstep(0.76, 0.98, flame));
 
-    // Glowing red coal bed along the lower edge
-    float bedGlow = pow(1.0 - uv.y, 3.2) * 0.65;
-    color += vec3(0.90, 0.12, 0.015) * bedGlow;
+    // Exact original ember glow along the bottom edge (keeping current thick volume)
+    float bedGlow = pow(1.0 - uv.y, 4.0) * 0.42;
+    color += vec3(0.80, 0.22, 0.02) * bedGlow;
 
     float alpha = clamp(flame * 1.38 + bedGlow * 0.62, 0.0, 0.98);
     gl_FragColor = vec4(color * alpha, alpha);
@@ -249,7 +249,7 @@ export default function HeroFireBase() {
         className="absolute inset-x-0 bottom-0 h-10"
         style={{
           background:
-            "linear-gradient(to top, rgba(10,5,2,0.32) 0%, rgba(10,5,2,0.08) 60%, transparent 100%)",
+            "linear-gradient(to top, rgba(10,5,2,0.8) 0%, rgba(10,5,2,0.25) 60%, transparent 100%)",
         }}
       />
       <canvas
