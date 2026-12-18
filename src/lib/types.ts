@@ -128,6 +128,18 @@ export interface SiteSections {
   vision?: string;
   delivery_fee_enabled?: boolean;
   receptionists?: ReceptionistStaff[];
+  stats_strip?: StatStripItem[];
+}
+
+export interface StatStripItem {
+  id: string;
+  value: number;
+  decimals?: number;
+  prefix?: string;
+  suffix?: string;
+  label: string;
+  sublabel?: string;
+  use_sla_minutes?: boolean;
 }
 
 export interface SiteSettings {

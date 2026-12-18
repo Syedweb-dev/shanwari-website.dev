@@ -43,6 +43,7 @@ import {
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { broadcastOrderPulse, subscribeOrderPulse } from "@/lib/realtimePulse";
+import { DEFAULT_STATS_STRIP } from "@/components/StatsStrip";
 import {
   Category,
   ComplaintRecord,
@@ -2495,6 +2496,86 @@ export default function UnifiedCommandCenter({
                 >
                   Save Reason
                 </button>
+              </div>
+
+              <div className="border-t border-slate-200 pt-3 mt-2 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-extrabold">Homepage Animated Stats Strip (Live)</div>
+                    <div className="text-[11px] text-slate-500">
+                      Stat 1 ka number auto-sync hota hai SLA Minutes ({sla.promised_minutes} MIN) se. Baqi labels/numbers yahan se live edit karein.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => saveCmsSettings()}
+                    className="rounded bg-gold px-3.5 py-1.5 text-[11px] font-extrabold shrink-0"
+                  >
+                    Save Stats Live
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {(settings.sections.stats_strip && settings.sections.stats_strip.length > 0
+                    ? settings.sections.stats_strip
+                    : DEFAULT_STATS_STRIP
+                  ).map((st, idx) => {
+                    const currentList =
+                      settings.sections.stats_strip && settings.sections.stats_strip.length > 0
+                        ? settings.sections.stats_strip
+                        : DEFAULT_STATS_STRIP;
+                    const updateItem = (patch: Partial<typeof st>) => {
+                      const next = currentList.map((item, i) =>
+                        i === idx ? { ...item, ...patch } : item
+                      );
+                      setSettings({
+                        ...settings,
+                        sections: { ...settings.sections, stats_strip: next },
+                      });
+                    };
+                    const isSla = Boolean(st.use_sla_minutes || idx === 0);
+                    return (
+                      <div
+                        key={st.id || idx}
+                        className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-1.5"
+                      >
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          Stat #{idx + 1} {isSla ? "(Auto-Synced SLA)" : ""}
+                        </div>
+                        <div className="flex gap-1.5">
+                          <input
+                            type="number"
+                            step="any"
+                            disabled={isSla}
+                            value={isSla ? sla.promised_minutes : st.value}
+                            onChange={(e) =>
+                              updateItem({ value: Number(e.target.value) || 0 })
+                            }
+                            className="w-24 rounded border border-slate-300 bg-white px-2 py-1 text-xs font-bold disabled:opacity-60"
+                            placeholder="Number"
+                          />
+                          <input
+                            value={st.suffix || ""}
+                            onChange={(e) => updateItem({ suffix: e.target.value })}
+                            className="w-20 rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+                            placeholder="Suffix (+, %)"
+                          />
+                        </div>
+                        <input
+                          value={st.label}
+                          onChange={(e) => updateItem({ label: e.target.value })}
+                          className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-semibold"
+                          placeholder="Title (e.g. Fresh Daily Cuts)"
+                        />
+                        <input
+                          value={st.sublabel || ""}
+                          onChange={(e) => updateItem({ sublabel: e.target.value })}
+                          className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-[11px]"
+                          placeholder="Short subtitle"
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="border-t border-slate-200 pt-3 mt-2 space-y-2">

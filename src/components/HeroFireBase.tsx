@@ -241,16 +241,16 @@ export default function HeroFireBase() {
       aria-hidden="true"
       className="relative w-full h-14 sm:h-24 -mt-14 sm:-mt-24 overflow-hidden pointer-events-none select-none z-20"
     >
-      <div
-        className="absolute inset-x-0 bottom-0 h-10"
-        style={{
-          background:
-            "linear-gradient(to top, rgba(10,5,2,0.8) 0%, rgba(10,5,2,0.25) 60%, transparent 100%)",
-        }}
-      />
       <canvas
         ref={canvasRef}
         className="absolute inset-0 w-full h-full mix-blend-screen"
+      />
+      <div
+        className="absolute inset-x-0 bottom-0 h-10 sm:h-12 z-10"
+        style={{
+          background:
+            "linear-gradient(to top, #0e1116 0%, rgba(14,17,22,0.72) 40%, rgba(14,17,22,0) 100%)",
+        }}
       />
     </div>
   );

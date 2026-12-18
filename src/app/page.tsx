@@ -31,6 +31,7 @@ import {
 import Navbar from "@/components/Navbar";
 import HeroKenBurns from "@/components/HeroKenBurns";
 import HeroFireBase from "@/components/HeroFireBase";
+import StatsStrip from "@/components/StatsStrip";
 import MarqueeRow from "@/components/MarqueeRow";
 import DeliveryGuaranteeShowcase from "@/components/DeliveryGuaranteeShowcase";
 import ProductModal from "@/components/ProductModal";
@@ -506,6 +507,9 @@ export default function HomePage() {
 
       {/* Continuous Fiery Charcoal Animation at Hero Base */}
       <HeroFireBase />
+
+      {/* Dynamic Real-Time Animated Stats Strip */}
+      <StatsStrip settings={settings} sla={sla} isDark={isDark} />
 
       {/* Section 1: All Deals (Overall Combo & Package Deals) */}
       <motion.section
