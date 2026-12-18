@@ -117,6 +117,7 @@ export default function LiveTrackModal({
   const [liveRecords, setLiveRecords] = useState<Record<string, OrderRecord>>({});
   const [loading, setLoading] = useState(false);
   const [promisedMinutes, setPromisedMinutes] = useState(35);
+  const [guaranteeEnabled, setGuaranteeEnabled] = useState(true);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [searchInput, setSearchInput] = useState("");
   const [searching, setSearching] = useState(false);
@@ -135,12 +136,15 @@ export default function LiveTrackModal({
 
     supabase
       .from("sla_settings")
-      .select("promised_minutes")
+      .select("promised_minutes, guarantee_enabled")
       .eq("id", 1)
       .maybeSingle()
       .then(({ data }) => {
         if (data?.promised_minutes) {
           setPromisedMinutes(Number(data.promised_minutes));
+        }
+        if (typeof data?.guarantee_enabled === "boolean") {
+          setGuaranteeEnabled(data.guarantee_enabled);
         }
       });
 
@@ -335,7 +339,8 @@ export default function LiveTrackModal({
       ? new Date(live.arrived_at || live.delivered_at || "").getTime()
       : nowMs;
   const diffSec = Math.floor((deadlineMs - frozenNowMs) / 1000);
-  const isLate = !isTakeaway && diffSec < 0;
+  const showSlaTimer = !isTakeaway && guaranteeEnabled && live?.sla_eligible !== false;
+  const isLate = showSlaTimer && diffSec < 0;
   const absSec = Math.abs(diffSec);
   const minsText = String(Math.floor(absSec / 60)).padStart(2, "0");
   const secsText = String(absSec % 60).padStart(2, "0");
@@ -362,10 +367,10 @@ export default function LiveTrackModal({
 
   const ringRadius = 56;
   const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringRatio = isTakeaway
+  const ringRatio = !showSlaTimer
     ? status === "delivered"
       ? 1
-      : status === "ready"
+      : status === "arrived" || status === "ready"
       ? 0.66
       : 0.33
     : isLate
@@ -537,7 +542,7 @@ export default function LiveTrackModal({
                         />
                       </svg>
                       <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
-                        {!isTakeaway && (
+                        {showSlaTimer && (
                           <div
                             className={`inline-flex items-center gap-1 font-mono text-xl font-black ${
                               isLate ? "text-red-400" : "text-white"
@@ -560,11 +565,15 @@ export default function LiveTrackModal({
                         >
                           {isLate ? "SLA Late" : statusLabel}
                         </div>
-                        {!isTakeaway && (
+                        {showSlaTimer ? (
                           <div className="text-[10px] text-slate-400 mt-0.5">
                             {isLate
                               ? "Free Guarantee Eligible"
                               : `${effectivePromisedMins}m SLA Timer`}
+                          </div>
+                        ) : (
+                          <div className="text-[10px] text-slate-400 mt-0.5">
+                            {isTakeaway ? "Counter Pickup" : "Standard Delivery"}
                           </div>
                         )}
                       </div>

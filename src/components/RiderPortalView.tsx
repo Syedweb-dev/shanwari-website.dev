@@ -69,6 +69,7 @@ export default function RiderPortalView({
   const [gpsError, setGpsError] = useState("");
 
   const [orders, setOrders] = useState<RiderOrderRecord[]>([]);
+  const [guaranteeEnabled, setGuaranteeEnabled] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [otpModalOrder, setOtpModalOrder] = useState<RiderOrderRecord | null>(null);
   const [otpInput, setOtpInput] = useState("");
@@ -83,6 +84,7 @@ export default function RiderPortalView({
   }, []);
 
   const isOrderPastDeadline = (o: RiderOrderRecord) => {
+    if (!guaranteeEnabled) return false;
     const checkTime = o.arrived_at ? new Date(o.arrived_at).getTime() : Date.now();
     return Boolean(
       o.sla_eligible && o.deadline_at && checkTime > new Date(o.deadline_at).getTime()
@@ -112,6 +114,16 @@ export default function RiderPortalView({
 
   const fetchOrders = useCallback(async () => {
     if (!isSupabaseConfigured || !session) return;
+    supabase
+      .from("sla_settings")
+      .select("guarantee_enabled")
+      .eq("id", 1)
+      .maybeSingle()
+      .then(({ data: slaData }) => {
+        if (typeof slaData?.guarantee_enabled === "boolean") {
+          setGuaranteeEnabled(slaData.guarantee_enabled);
+        }
+      });
     const { data, error } = await supabase.rpc("get_rider_orders", {
       p_rider_id: session.id,
       p_pin: session.pin,
@@ -345,7 +357,7 @@ export default function RiderPortalView({
                         )}
                         {(() => {
                           void tick;
-                          if (!o.sla_eligible || !o.deadline_at) return null;
+                          if (!guaranteeEnabled || !o.sla_eligible || !o.deadline_at) return null;
                           const cd = formatCountdown(o.deadline_at, o.arrived_at);
                           return (
                             <span
