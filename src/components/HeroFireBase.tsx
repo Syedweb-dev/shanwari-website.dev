@@ -11,6 +11,13 @@ const VERT_SRC = `
   }
 `;
 
+/**
+ * Physically-structured 2-stage domain-warped charcoal fire shader:
+ * - Zero solid black background: alpha = 0 between flame tongues so hero photo shows crisply.
+ * - Organic variable-height roaring tongues (no flat horizontal yellow wall).
+ * - Rich blackbody reddish-ember ramp (deep crimson -> scarlet -> fiery red-orange -> thin amber core).
+ * - Native DPR rendering for crystal-clear sharp pixels.
+ */
 const FRAG_SRC = `
   precision highp float;
   varying vec2 v_uv;
@@ -18,94 +25,104 @@ const FRAG_SRC = `
   uniform vec2 u_res;
 
   float hash(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
+    p = fract(p * vec2(127.1, 311.7));
+    p += dot(p, p + 34.23);
     return fract(p.x * p.y);
   }
 
   float noise(vec2 p) {
     vec2 i = floor(p);
     vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    float a = hash(i);
-    float b = hash(i + vec2(1.0, 0.0));
-    float c = hash(i + vec2(0.0, 1.0));
-    float d = hash(i + vec2(1.0, 1.0));
-    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+      u.y
+    );
   }
 
   float fbm(vec2 p) {
     float v = 0.0;
-    float amp = 0.52;
-    for (int i = 0; i < 4; i++) {
-      v += amp * noise(p);
-      p = p * 2.04 + vec2(3.1, 7.4);
-      amp *= 0.48;
+    float a = 0.5;
+    mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+    for (int i = 0; i < 5; i++) {
+      v += a * noise(p);
+      p = rot * p * 2.03 + vec2(1.7, 9.2);
+      a *= 0.5;
     }
     return v;
   }
 
   void main() {
     vec2 uv = v_uv;
-    float aspect = clamp(u_res.x / max(u_res.y, 1.0), 3.0, 14.0);
-    float x = uv.x * aspect;
+    // Aspect-corrected coordinates so tongues stay crisp and proportional on mobile & desktop
+    float aspect = max(u_res.x / max(u_res.y, 1.0), 1.0);
+    vec2 p = vec2(uv.x * aspect * 0.72, uv.y * 1.15);
 
-    // 3D layered blazing charcoal flames
-    float t1 = u_time * 1.95;
-    float t2 = u_time * 2.75;
+    float t = u_time * 1.45;
 
-    float swayBack = sin(uv.y * 5.0 - t1 * 1.3 + x * 0.85) * 0.17;
-    float swayFront = cos(uv.y * 6.5 - t2 * 1.1 + x * 1.25) * 0.12;
+    // 2-stage domain warping creates realistic curling, licking flame silhouettes
+    vec2 q = vec2(
+      fbm(vec2(p.x * 1.6, p.y * 1.1 - t * 1.05)),
+      fbm(vec2(p.x * 1.6 + 5.2, p.y * 1.1 - t * 1.25 + 1.3))
+    );
 
-    float nBack = fbm(vec2(x * 1.85 + swayBack, uv.y * 1.45 - t1));
-    float nFront = fbm(vec2(x * 3.1 + swayFront + 4.2, uv.y * 1.95 - t2 * 1.05));
-    float nDetail = fbm(vec2(x * 5.6 - swayFront, uv.y * 3.2 - t2 * 1.4));
+    vec2 r = vec2(
+      fbm(p * 2.1 + 1.65 * q + vec2(1.7, 9.2 - t * 1.65)),
+      fbm(p * 2.1 + 1.65 * q + vec2(8.3, 2.8 - t * 1.95))
+    );
 
-    // Higher flame reach so flames seamlessly bridge the hero edge with ZERO black gap
-    float topFade = smoothstep(1.0, 0.08, uv.y);
-    float baseHeight = pow(1.0 - uv.y, 0.92);
+    float turb = fbm(p * 2.4 + 1.35 * r - vec2(0.0, t * 2.2));
 
-    // Back ember layer (fuller, taller)
-    float backInt = clamp(baseHeight * 1.28 + nBack * 0.90 - 0.36, 0.0, 1.0);
-    float backFlame = pow(backInt, 1.18) * topFade;
+    // Variable flame heights across X (tall roaring clusters & lower simmering gaps)
+    float columnVar =
+      0.58 +
+      0.24 * sin(p.x * 2.1 + t * 0.9) +
+      0.18 * noise(vec2(p.x * 1.8, t * 0.65));
 
-    // Front sharp 3D flame tongues (brighter, taller)
-    float frontInt = clamp(baseHeight * 1.22 + nFront * 0.95 + nDetail * 0.28 - 0.48, 0.0, 1.0);
-    float frontFlame = pow(frontInt, 1.38) * (0.90 + 0.38 * nDetail) * topFade;
+    // Vertical energy profile: strong at base (uv.y = 0), sharp tapering toward top (uv.y = 1)
+    float verticalFalloff = 1.0 - smoothstep(0.0, columnVar * 1.08, uv.y);
+    float rawHeat = verticalFalloff * (0.48 + 1.12 * turb) - pow(uv.y, 1.55) * 0.42;
 
-    // Blazing coal bed along the lower edge
-    float coalBed = pow(1.0 - uv.y, 2.8) * (0.85 + 0.35 * nBack);
+    // Keep bottom glowing seam anchored cleanly right onto the black StatsStrip
+    float baseAnchor = smoothstep(0.22, 0.0, uv.y) * (0.38 + 0.35 * q.x);
+    float heat = clamp(rawHeat + baseAnchor * 0.55, 0.0, 1.25);
 
-    // Bright rising embers/sparks
-    vec2 sparkUV = vec2(x * 7.2, uv.y * 4.2 - u_time * 1.9);
-    vec2 cell = floor(sparkUV);
-    vec2 f = fract(sparkUV) - 0.5;
-    float rnd = hash(cell);
-    vec2 offset = vec2(sin(u_time * 3.1 + rnd * 25.0) * 0.19, (rnd - 0.5) * 0.22);
-    float sparkDist = length(f - offset);
-    float spark = step(0.82, rnd) * smoothstep(0.11, 0.015, sparkDist) * smoothstep(0.04, 0.3, uv.y) * smoothstep(0.98, 0.2, uv.y);
+    // Crisp flame alpha with clean wispy edges (ZERO black box)
+    float flameAlpha = smoothstep(0.18, 0.44, heat) * smoothstep(1.0, 0.86, uv.y);
 
-    // Rich reddish charcoal-ember 3D palette (deep crimson -> fiery red-orange -> warm amber core)
-    vec3 colCrimson = vec3(0.52, 0.02, 0.01);
-    vec3 colEmber   = vec3(0.92, 0.13, 0.02);
-    vec3 colOrange  = vec3(1.00, 0.28, 0.03);
-    vec3 colGold    = vec3(1.00, 0.52, 0.08);
-    vec3 colCore    = vec3(1.00, 0.72, 0.20);
+    // Physical blackbody reddish-ember ramp (rich red dominates; amber only in thin hot pockets)
+    vec3 cDarkRed = vec3(0.32, 0.015, 0.005);
+    vec3 cCrimson = vec3(0.76, 0.055, 0.008);
+    vec3 cScarlet = vec3(0.96, 0.20, 0.015);
+    vec3 cOrange  = vec3(1.00, 0.46, 0.05);
+    vec3 cAmber   = vec3(1.00, 0.78, 0.26);
 
-    vec3 backCol = mix(colCrimson, colEmber, smoothstep(0.06, 0.40, backFlame));
-    backCol = mix(backCol, colOrange, smoothstep(0.40, 0.82, backFlame));
+    vec3 col = mix(cDarkRed, cCrimson, smoothstep(0.16, 0.38, heat));
+    col = mix(col, cScarlet, smoothstep(0.38, 0.60, heat));
+    col = mix(col, cOrange,  smoothstep(0.60, 0.84, heat));
+    // Restrict bright amber-gold ONLY to the hottest inner filaments near the base
+    float coreMask = smoothstep(0.84, 1.12, heat) * smoothstep(0.45, 0.0, uv.y);
+    col = mix(col, cAmber, coreMask * 0.92);
 
-    vec3 frontCol = mix(colEmber, colOrange, smoothstep(0.04, 0.30, frontFlame));
-    frontCol = mix(frontCol, colGold, smoothstep(0.30, 0.68, frontFlame));
-    frontCol = mix(frontCol, colCore, smoothstep(0.68, 0.95, frontFlame));
+    // Subtle sharp rising glowing sparks / embers
+    vec2 sCoord = vec2(p.x * 5.8, uv.y * 3.6 - u_time * 1.55);
+    vec2 sCell = floor(sCoord);
+    vec2 sF = fract(sCoord) - 0.5;
+    float sRnd = hash(sCell);
+    vec2 sOff = vec2(sin(u_time * 2.8 + sRnd * 31.0) * 0.2, (sRnd - 0.5) * 0.24);
+    float sDist = length(sF - sOff);
+    float spark =
+      step(0.87, sRnd) *
+      smoothstep(0.095, 0.018, sDist) *
+      smoothstep(0.06, 0.32, uv.y) *
+      smoothstep(0.98, 0.28, uv.y);
 
-    vec3 color = backCol * backFlame * 1.05;
-    color = mix(color, frontCol, clamp(frontFlame * 1.22, 0.0, 1.0));
-    color += vec3(1.00, 0.36, 0.04) * coalBed * 0.72;
-    color += vec3(1.00, 0.88, 0.42) * spark * 1.45;
+    col += vec3(1.0, 0.55, 0.14) * spark * 1.15;
+    float alpha = clamp(flameAlpha + spark * 0.85, 0.0, 1.0);
 
-    float alpha = clamp(backFlame * 0.98 + frontFlame * 1.15 + coalBed * 0.65 + spark, 0.0, 1.0);
-    gl_FragColor = vec4(color * alpha, alpha);
+    // Premultiplied alpha output for zero dark fringe / zero halo
+    gl_FragColor = vec4(col * alpha, alpha);
   }
 `;
 
@@ -126,7 +143,7 @@ export default function HeroFireBase() {
     const startTime = performance.now();
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
       const rect = canvas.getBoundingClientRect();
       canvas.width = Math.max(1, Math.floor(rect.width * dpr));
       canvas.height = Math.max(1, Math.floor(rect.height * dpr));
@@ -192,7 +209,7 @@ export default function HeroFireBase() {
 
           let lastFrame = 0;
           const render = (now: number) => {
-            if (now - lastFrame < 24) {
+            if (now - lastFrame < 16) {
               rafId = requestAnimationFrame(render);
               return;
             }
@@ -220,7 +237,7 @@ export default function HeroFireBase() {
       }
     }
 
-    // Crisp Canvas2D fallback
+    // Crisp Canvas2D fallback (transparent background, reddish-orange flames)
     const ctx = canvas.getContext("2d");
     if (ctx) {
       const render2d = (now: number) => {
@@ -228,18 +245,18 @@ export default function HeroFireBase() {
         const w = canvas.width;
         const h = canvas.height;
         ctx.clearRect(0, 0, w, h);
-        ctx.globalCompositeOperation = "lighter";
 
-        const tongues = w < 640 ? 18 : 34;
+        const tongues = w < 640 ? 20 : 38;
         for (let i = 0; i < tongues; i++) {
           const x = ((i + 0.5) / tongues) * w;
-          const flameH = h * (0.65 + 0.34 * Math.abs(Math.sin(t * 1.4 + i * 1.7)));
-          const baseW = (w / tongues) * 1.6;
+          const flameH = h * (0.42 + 0.48 * Math.abs(Math.sin(t * 1.5 + i * 2.1)));
+          const baseW = (w / tongues) * 1.55;
 
           const grad = ctx.createLinearGradient(x, h, x, h - flameH);
-          grad.addColorStop(0, "rgba(255, 235, 110, 0.92)");
-          grad.addColorStop(0.45, "rgba(255, 130, 25, 0.72)");
-          grad.addColorStop(1, "rgba(180, 20, 10, 0)");
+          grad.addColorStop(0, "rgba(255, 175, 45, 0.92)");
+          grad.addColorStop(0.35, "rgba(245, 65, 10, 0.85)");
+          grad.addColorStop(0.75, "rgba(165, 15, 5, 0.55)");
+          grad.addColorStop(1, "rgba(110, 5, 2, 0)");
 
           ctx.fillStyle = grad;
           ctx.beginPath();
@@ -263,13 +280,9 @@ export default function HeroFireBase() {
   return (
     <div
       aria-hidden="true"
-      className="relative w-full h-24 sm:h-32 -mt-10 sm:-mt-14 bg-[#090807] overflow-hidden pointer-events-none select-none z-20"
+      className="relative w-full h-[96px] sm:h-[112px] -mt-[96px] sm:-mt-[112px] bg-transparent overflow-hidden pointer-events-none select-none z-20"
     >
-      <canvas
-        ref={canvasRef}
-        className="relative w-full h-full mix-blend-screen"
-        style={{ filter: "contrast(1.18) saturate(1.32) brightness(1.04)" }}
-      />
+      <canvas ref={canvasRef} className="block w-full h-full" />
     </div>
   );
 }
