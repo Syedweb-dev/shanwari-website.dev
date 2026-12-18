@@ -12,7 +12,7 @@ const VERT_SRC = `
 `;
 
 const FRAG_SRC = `
-  precision mediump float;
+  precision highp float;
   varying vec2 v_uv;
   uniform float u_time;
   uniform vec2 u_res;
@@ -106,12 +106,12 @@ export default function HeroFireBase() {
     let timerId: number | null = null;
     let disposed = false;
     const startTime = performance.now();
-    const frameIntervalMs = isMobile ? 42 : 33; // ~24fps mobile, ~30fps desktop
+    const frameIntervalMs = isMobile ? 33 : 33; // ~24fps mobile, ~30fps desktop
 
     const resize = () => {
       // Soft fire looks identical at lower DPR while cutting mobile GPU load up to 4x
       const mobileNow = window.innerWidth < 768;
-      const dpr = mobileNow ? 0.8 : Math.min(window.devicePixelRatio || 1, 1.0);
+      const dpr = mobileNow ? Math.min(window.devicePixelRatio || 1, 1.0) : Math.min(window.devicePixelRatio || 1, 1.25);
       const rect = canvas.getBoundingClientRect();
       canvas.width = Math.max(1, Math.floor(rect.width * dpr));
       canvas.height = Math.max(1, Math.floor(rect.height * dpr));

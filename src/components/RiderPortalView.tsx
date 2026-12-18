@@ -361,8 +361,14 @@ export default function RiderPortalView({
                         )}
                         {(() => {
                           void tick;
-                          if (!guaranteeEnabled || !o.sla_eligible || !o.deadline_at) return null;
-                          const cd = formatCountdown(o.deadline_at, o.arrived_at);
+                          if (!guaranteeEnabled) return null;
+                          const effectiveDeadline =
+                            o.deadline_at ||
+                            (o.ordered_at
+                              ? new Date(new Date(o.ordered_at).getTime() + 35 * 60000).toISOString()
+                              : null);
+                          if (!effectiveDeadline) return null;
+                          const cd = formatCountdown(effectiveDeadline, o.arrived_at);
                           return (
                             <span
                               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${

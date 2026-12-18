@@ -295,8 +295,7 @@ export default function LiveTrackModal({
   const showSlaTimer =
     !isTakeaway &&
     guaranteeEnabled &&
-    live?.sla_eligible !== false &&
-    Boolean(live?.deadline_at || activeItem?.createdAt);
+    status !== "cancelled";
   const effectivePromisedMins = live?.sla_promised_minutes || promisedMinutes;
   const totalSec = Math.max(60, effectivePromisedMins * 60);
   const startMs =
