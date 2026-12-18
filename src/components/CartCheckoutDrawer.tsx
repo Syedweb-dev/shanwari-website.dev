@@ -1,5 +1,6 @@
 "use client";
 
+import LocalQrCode from "./LocalQrCode";
 import React, { useState } from "react";
 import { broadcastOrderPulse } from "@/lib/realtimePulse";
 import { motion, AnimatePresence } from "framer-motion";
@@ -329,10 +330,9 @@ export default function CartCheckoutDrawer({
                       {confirmedOrder.otp}
                     </div>
                     <div className="mx-auto w-36 h-36 bg-white rounded-2xl p-2.5 flex items-center justify-center">
-                      <img
-                        src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(
-                          `SHINWARI|ORD:${confirmedOrder.orderNumber}|CODE:${confirmedOrder.otp}`
-                        )}`}
+                      <LocalQrCode
+                        value={`SHINWARI|ORD:${confirmedOrder.orderNumber}|CODE:${confirmedOrder.otp}`}
+                        size={120}
                         alt="Order QR"
                         className="w-full h-full object-contain"
                       />

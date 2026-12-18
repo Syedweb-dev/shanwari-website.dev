@@ -1195,12 +1195,13 @@ export default function UnifiedCommandCenter({
     (o: OrderRecord, inv?: { billing_status?: string } | null) => {
       if (inv?.billing_status === "paid") return false;
       if (inv?.billing_status === "free_late_guarantee") return true;
+      if (!sla.guarantee_enabled) return false;
       if (isOrderPastSlaDeadline(o) && (sla.reward_type || "free_order") === "free_order") {
         return true;
       }
       return false;
     },
-    [isOrderPastSlaDeadline, sla.reward_type]
+    [isOrderPastSlaDeadline, sla.guarantee_enabled, sla.reward_type]
   );
 
   const isOrderLateButPaid = useCallback(

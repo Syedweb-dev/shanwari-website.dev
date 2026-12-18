@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { OrderRecord } from "@/lib/types";
+import LocalQrCode from "@/components/LocalQrCode";
 import { formatRs } from "@/lib/utils";
 
 function formatCountdown(deadline?: string | null, stoppedAt?: string | null) {
@@ -32,10 +33,9 @@ function formatCountdown(deadline?: string | null, stoppedAt?: string | null) {
 
 function getOrderIdentityCode(order: OrderRecord): string {
   if (order.delivery_otp && order.delivery_otp.trim().length > 0) {
-    return order.delivery_otp;
+    return order.delivery_otp.trim();
   }
-  const num = Number(order.order_number) || 1000;
-  return String(((num * 7919 + 104729) % 90000) + 10000);
+  return "";
 }
 
 function TrackOrderContent() {
@@ -48,6 +48,7 @@ function TrackOrderContent() {
   const [order, setOrder] = useState<OrderRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [tick, setTick] = useState(0);
+  const [guaranteeEnabled, setGuaranteeEnabled] = useState(true);
 
   useEffect(() => {
     if (paramId && paramToken) {
@@ -56,9 +57,18 @@ function TrackOrderContent() {
       return;
     }
     try {
+      let parsed: Record<string, string> | null = null;
       const raw = localStorage.getItem("shinwari_active_order");
       if (raw) {
-        const parsed = JSON.parse(raw);
+        parsed = JSON.parse(raw);
+      } else {
+        const rawList = localStorage.getItem("shinwari_active_orders");
+        if (rawList) {
+          const arr = JSON.parse(rawList);
+          if (Array.isArray(arr) && arr.length > 0) parsed = arr[0];
+        }
+      }
+      if (parsed) {
         const savedId = parsed.orderId || parsed.id || null;
         const savedToken = parsed.token || parsed.tracking_token || null;
         setOrderId(savedId);
@@ -104,6 +114,17 @@ function TrackOrderContent() {
       setLoading(false);
       return;
     }
+    supabase
+      .from("sla_settings")
+      .select("guarantee_enabled")
+      .eq("id", 1)
+      .maybeSingle()
+      .then(({ data: slaData }) => {
+        if (typeof slaData?.guarantee_enabled === "boolean") {
+          setGuaranteeEnabled(slaData.guarantee_enabled);
+        }
+      });
+
     const { data, error } = await supabase.rpc("get_customer_order", {
       p_order_id: orderId,
       p_tracking_token: token,
@@ -196,12 +217,9 @@ function TrackOrderContent() {
   const qrPayload = `SHINWARI|ORD:${order.order_number}|CODE:${identityCode}|BILL:${
     invoice?.invoice_number || order.order_number
   }`;
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
-    qrPayload
-  )}`;
 
   const countdown =
-    order.sla_eligible && order.status !== "cancelled"
+    guaranteeEnabled && order.sla_eligible && order.order_type === "delivery" && order.status !== "cancelled" && order.deadline_at
       ? formatCountdown(
           order.deadline_at,
           order.arrived_at || order.delivered_at
@@ -360,8 +378,9 @@ function TrackOrderContent() {
                 </div>
 
                 <div className="shrink-0 flex flex-col items-center gap-2 rounded-2xl bg-white p-3 shadow-2xl">
-                  <img
-                    src={qrUrl}
+                  <LocalQrCode
+                    value={qrPayload}
+                    size={144}
                     alt={`Order #${order.order_number} Check-In QR`}
                     className="h-36 w-36 object-contain"
                   />
