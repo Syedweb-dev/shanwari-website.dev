@@ -85,12 +85,12 @@ const FRAG_SRC = `
     float sparkDist = length(f - offset);
     float spark = step(0.82, rnd) * smoothstep(0.11, 0.015, sparkDist) * smoothstep(0.04, 0.3, uv.y) * smoothstep(0.98, 0.2, uv.y);
 
-    // Extra-bright vivid 3D palette
-    vec3 colCrimson = vec3(0.70, 0.07, 0.01);
-    vec3 colEmber   = vec3(1.00, 0.30, 0.03);
-    vec3 colOrange  = vec3(1.00, 0.58, 0.07);
-    vec3 colGold    = vec3(1.00, 0.85, 0.24);
-    vec3 colCore    = vec3(1.00, 0.97, 0.72);
+    // Rich reddish charcoal-ember 3D palette (deep crimson -> fiery red-orange -> warm amber core)
+    vec3 colCrimson = vec3(0.52, 0.02, 0.01);
+    vec3 colEmber   = vec3(0.92, 0.13, 0.02);
+    vec3 colOrange  = vec3(1.00, 0.28, 0.03);
+    vec3 colGold    = vec3(1.00, 0.52, 0.08);
+    vec3 colCore    = vec3(1.00, 0.72, 0.20);
 
     vec3 backCol = mix(colCrimson, colEmber, smoothstep(0.06, 0.40, backFlame));
     backCol = mix(backCol, colOrange, smoothstep(0.40, 0.82, backFlame));
@@ -263,12 +263,12 @@ export default function HeroFireBase() {
   return (
     <div
       aria-hidden="true"
-      className="relative w-full h-24 sm:h-32 -mt-24 sm:-mt-32 bg-transparent overflow-hidden pointer-events-none select-none z-20"
+      className="relative w-full h-24 sm:h-32 -mt-10 sm:-mt-14 bg-[#090807] overflow-hidden pointer-events-none select-none z-20"
     >
       <canvas
         ref={canvasRef}
         className="relative w-full h-full mix-blend-screen"
-        style={{ filter: "contrast(1.16) saturate(1.24) brightness(1.14)" }}
+        style={{ filter: "contrast(1.18) saturate(1.32) brightness(1.04)" }}
       />
     </div>
   );
