@@ -147,7 +147,7 @@ export default function RiderPortalView({
       }
       fetchOrders();
     });
-    const poll = setInterval(fetchOrders, 4000);
+    const poll = setInterval(fetchOrders, 20000);
     return () => {
       unsub();
       clearInterval(poll);

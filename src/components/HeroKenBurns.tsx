@@ -85,7 +85,7 @@ export default function HeroKenBurns({
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="inline-flex items-center gap-2.5 rounded-full bg-black/55 backdrop-blur-xl px-4 py-1.5 text-xs font-medium text-white shadow-lg"
+            className="inline-flex items-center gap-2.5 rounded-full bg-black/55 backdrop-blur-sm sm:backdrop-blur-xl px-4 py-1.5 text-xs font-medium text-white shadow-lg"
           >
             <span
               className={`h-2 w-2 rounded-full ${
@@ -140,7 +140,7 @@ export default function HeroKenBurns({
             <button
               type="button"
               onClick={onOpenDealsDrawer}
-              className="inline-flex items-center gap-2 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-xl text-white font-semibold px-6 py-3.5 text-sm sm:text-base transition-all duration-200 hover:-translate-y-1 shadow-lg active:scale-95"
+              className="inline-flex items-center gap-2 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-sm sm:backdrop-blur-xl text-white font-semibold px-6 py-3.5 text-sm sm:text-base transition-all duration-200 hover:-translate-y-1 shadow-lg active:scale-95"
             >
               <Sparkles className="h-4 w-4 text-goldSoft" />
               <span>{hero.secondary_cta_label || "Live Deals"}</span>

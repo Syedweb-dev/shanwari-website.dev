@@ -12,7 +12,7 @@ const VERT_SRC = `
 `;
 
 const FRAG_SRC = `
-  precision highp float;
+  precision mediump float;
   varying vec2 v_uv;
   uniform float u_time;
   uniform vec2 u_res;
@@ -47,12 +47,10 @@ const FRAG_SRC = `
 
   void main() {
     vec2 uv = v_uv;
-    // Normalize horizontal scale so mobile & desktop have identical crisp flame density
     float aspect = clamp(u_res.x / max(u_res.y, 1.0), 2.5, 14.0);
     float xCoord = uv.x * aspect * 1.15;
 
     float t = u_time * 1.85;
-    // Balanced, zero-tilt vertical flame sway
     float sway = sin(uv.y * 4.5 - t * 1.4 + xCoord * 0.7) * 0.14;
     vec2 q = vec2(xCoord + sway, uv.y * 1.65 - t);
 
@@ -60,15 +58,14 @@ const FRAG_SRC = `
     float n2 = fbm(vec2(xCoord * 3.6 - sway * 0.8, uv.y * 2.8 - t * 1.35));
     float flameNoise = n1 * 0.62 + n2 * 0.38;
 
-    // 100% edge-to-edge coverage (no left/right black gaps)
     float baseShape = 1.0 - uv.y;
     float bottomSoft = smoothstep(0.0, 0.04, uv.y);
 
-    // Fuller, thicker, taller flame volume in the exact same organic charcoal style
+    // Exact same thick organic charcoal flame volume
     float intensity = clamp(baseShape * 1.24 + flameNoise * 0.96 - 0.38, 0.0, 1.0);
     float flame = pow(intensity, 1.22) * (0.88 + 0.40 * n2) * bottomSoft;
 
-    // Exact original charcoal-fire color gradients (from before Stats Strip)
+    // Exact original charcoal-fire color gradients
     vec3 colDark = vec3(0.42, 0.04, 0.01);
     vec3 colOrange = vec3(0.96, 0.32, 0.03);
     vec3 colGold = vec3(1.0, 0.70, 0.14);
@@ -78,7 +75,6 @@ const FRAG_SRC = `
     color = mix(color, colGold, smoothstep(0.42, 0.76, flame));
     color = mix(color, colCore, smoothstep(0.76, 0.98, flame));
 
-    // Exact original ember glow along the bottom edge (keeping current thick volume)
     float bedGlow = pow(1.0 - uv.y, 4.0) * 0.42;
     color += vec3(0.80, 0.22, 0.02) * bedGlow;
 
@@ -94,17 +90,28 @@ export default function HeroFireBase() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
+
     const gl = canvas.getContext("webgl", {
       alpha: true,
       premultipliedAlpha: true,
-      antialias: true,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      powerPreference: "low-power",
+      preserveDrawingBuffer: false,
     });
 
     let rafId = 0;
+    let timerId: number | null = null;
+    let disposed = false;
     const startTime = performance.now();
+    const frameIntervalMs = isMobile ? 42 : 33; // ~24fps mobile, ~30fps desktop
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      // Soft fire looks identical at lower DPR while cutting mobile GPU load up to 4x
+      const mobileNow = window.innerWidth < 768;
+      const dpr = mobileNow ? 0.8 : Math.min(window.devicePixelRatio || 1, 1.0);
       const rect = canvas.getBoundingClientRect();
       canvas.width = Math.max(1, Math.floor(rect.width * dpr));
       canvas.height = Math.max(1, Math.floor(rect.height * dpr));
@@ -114,7 +121,26 @@ export default function HeroFireBase() {
     };
 
     resize();
-    window.addEventListener("resize", resize);
+    window.addEventListener("resize", resize, { passive: true });
+
+    let isVisible = true;
+    let isTabActive = !document.hidden;
+
+    const onVisibility = () => {
+      isTabActive = !document.hidden;
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    const observer =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            (entries) => {
+              isVisible = entries[0]?.isIntersecting ?? true;
+            },
+            { threshold: 0.01 }
+          )
+        : null;
+    if (observer) observer.observe(canvas);
 
     if (gl) {
       const compile = (type: number, src: string) => {
@@ -155,87 +181,79 @@ export default function HeroFireBase() {
           const timeLoc = gl.getUniformLocation(prog, "u_time");
           const resLoc = gl.getUniformLocation(prog, "u_res");
 
-          let isVisible = true;
-          const observer =
-            typeof IntersectionObserver !== "undefined"
-              ? new IntersectionObserver(
-                  (entries) => {
-                    isVisible = entries[0]?.isIntersecting ?? true;
-                    if (isVisible && rafId === 0) {
-                      rafId = requestAnimationFrame(render);
-                    }
-                  },
-                  { threshold: 0.01 }
-                )
-              : null;
-          if (observer) observer.observe(canvas);
-
-          let lastFrame = 0;
-          const render = (now: number) => {
-            if (now - lastFrame < 33) {
-              rafId = requestAnimationFrame(render);
-              return;
+          const drawFrame = () => {
+            if (disposed) return;
+            if (isVisible && isTabActive) {
+              const t = (performance.now() - startTime) * 0.001;
+              gl.clearColor(0, 0, 0, 0);
+              gl.clear(gl.COLOR_BUFFER_BIT);
+              gl.uniform1f(timeLoc, t);
+              gl.uniform2f(resLoc, canvas.width, canvas.height);
+              gl.drawArrays(gl.TRIANGLES, 0, 6);
             }
-            lastFrame = now;
-            if (!isVisible) {
-              rafId = 0;
-              return;
-            }
-            const t = (now - startTime) * 0.001;
-            gl.clearColor(0, 0, 0, 0);
-            gl.clear(gl.COLOR_BUFFER_BIT);
-            gl.uniform1f(timeLoc, t);
-            gl.uniform2f(resLoc, canvas.width, canvas.height);
-            gl.drawArrays(gl.TRIANGLES, 0, 6);
-            rafId = requestAnimationFrame(render);
+            timerId = window.setTimeout(() => {
+              rafId = requestAnimationFrame(drawFrame);
+            }, frameIntervalMs);
           };
 
-          rafId = requestAnimationFrame(render);
+          rafId = requestAnimationFrame(drawFrame);
           return () => {
+            disposed = true;
             cancelAnimationFrame(rafId);
+            if (timerId !== null) clearTimeout(timerId);
             if (observer) observer.disconnect();
+            document.removeEventListener("visibilitychange", onVisibility);
             window.removeEventListener("resize", resize);
           };
         }
       }
     }
 
-    // Canvas2D fallback (original shape, zero dots/bubbles)
+    // Canvas2D fallback (throttled & paused off-screen)
     const ctx = canvas.getContext("2d");
     if (ctx) {
-      const render2d = (now: number) => {
-        const t = (now - startTime) * 0.003;
-        const w = canvas.width;
-        const h = canvas.height;
-        ctx.clearRect(0, 0, w, h);
-        ctx.globalCompositeOperation = "lighter";
+      const render2d = () => {
+        if (disposed) return;
+        if (isVisible && isTabActive) {
+          const t = (performance.now() - startTime) * 0.003;
+          const w = canvas.width;
+          const h = canvas.height;
+          ctx.clearRect(0, 0, w, h);
+          ctx.globalCompositeOperation = "lighter";
 
-        const tongues = w < 640 ? 16 : 28;
-        for (let i = 0; i < tongues; i++) {
-          const x = ((i + 0.5) / tongues) * w;
-          const flameH = h * (0.45 + 0.42 * Math.abs(Math.sin(t * 1.3 + i * 1.9)));
-          const baseW = (w / tongues) * 1.45;
+          const tongues = w < 640 ? 14 : 26;
+          for (let i = 0; i < tongues; i++) {
+            const x = ((i + 0.5) / tongues) * w;
+            const flameH = h * (0.45 + 0.42 * Math.abs(Math.sin(t * 1.3 + i * 1.9)));
+            const baseW = (w / tongues) * 1.45;
 
-          const grad = ctx.createLinearGradient(x, h, x, h - flameH);
-          grad.addColorStop(0, "rgba(255, 200, 65, 0.58)");
-          grad.addColorStop(0.5, "rgba(255, 108, 22, 0.45)");
-          grad.addColorStop(1, "rgba(185, 28, 28, 0)");
+            const grad = ctx.createLinearGradient(x, h, x, h - flameH);
+            grad.addColorStop(0, "rgba(255, 200, 65, 0.58)");
+            grad.addColorStop(0.5, "rgba(255, 108, 22, 0.45)");
+            grad.addColorStop(1, "rgba(185, 28, 28, 0)");
 
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.moveTo(x - baseW * 0.5, h);
-          ctx.quadraticCurveTo(x - baseW * 0.25, h - flameH * 0.55, x, h - flameH);
-          ctx.quadraticCurveTo(x + baseW * 0.25, h - flameH * 0.55, x + baseW * 0.5, h);
-          ctx.closePath();
-          ctx.fill();
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.moveTo(x - baseW * 0.5, h);
+            ctx.quadraticCurveTo(x - baseW * 0.25, h - flameH * 0.55, x, h - flameH);
+            ctx.quadraticCurveTo(x + baseW * 0.25, h - flameH * 0.55, x + baseW * 0.5, h);
+            ctx.closePath();
+            ctx.fill();
+          }
         }
-        rafId = requestAnimationFrame(render2d);
+        timerId = window.setTimeout(() => {
+          rafId = requestAnimationFrame(render2d);
+        }, frameIntervalMs);
       };
       rafId = requestAnimationFrame(render2d);
     }
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(rafId);
+      if (timerId !== null) clearTimeout(timerId);
+      if (observer) observer.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("resize", resize);
     };
   }, []);
@@ -255,6 +273,7 @@ export default function HeroFireBase() {
       <canvas
         ref={canvasRef}
         className="absolute inset-0 w-full h-full mix-blend-screen"
+        style={{ transform: "translateZ(0)", willChange: "transform" }}
       />
     </div>
   );

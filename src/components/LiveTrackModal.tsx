@@ -208,7 +208,7 @@ export default function LiveTrackModal({
       }
       syncOrders();
     });
-    const timer = setInterval(syncOrders, 4000);
+    const timer = setInterval(syncOrders, 20000);
     const tick = setInterval(() => setNowMs(Date.now()), 1000);
     return () => {
       unsub();
