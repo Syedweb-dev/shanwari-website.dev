@@ -41,7 +41,7 @@ export default function HeroKenBurns({
   const isZoomIn = index % 2 === 0;
 
   return (
-    <section className="relative min-h-[92vh] flex items-center overflow-hidden pt-28 pb-28 sm:pb-32">
+    <section className="relative min-h-[92vh] flex items-center overflow-hidden pt-28 pb-32 sm:pb-36">
       {/* Full-Bleed Animated Slideshow OR Video Background */}
       <div className="absolute inset-0 z-0">
         {isVideoMode ? (

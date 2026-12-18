@@ -12,11 +12,10 @@ const VERT_SRC = `
 `;
 
 /**
- * Physically-structured 2-stage domain-warped charcoal fire shader:
- * - Zero solid black background: alpha = 0 between flame tongues so hero photo shows crisply.
- * - Organic variable-height roaring tongues (no flat horizontal yellow wall).
- * - Rich blackbody reddish-ember ramp (deep crimson -> scarlet -> fiery red-orange -> thin amber core).
- * - Native DPR rendering for crystal-clear sharp pixels.
+ * Tall, distinct, sharp vertical FLAME TONGUES (sholay) shader:
+ * - Zero black background: hero photo shows cleanly between every flame peak.
+ * - Anisotropic vertical stretching creates pointed roaring tongues (not a flat wave).
+ * - Rich bright reddish-orange core with deep crimson tips and rising glowing sparks.
  */
 const FRAG_SRC = `
   precision highp float;
@@ -43,85 +42,84 @@ const FRAG_SRC = `
 
   float fbm(vec2 p) {
     float v = 0.0;
-    float a = 0.5;
-    mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
-    for (int i = 0; i < 5; i++) {
+    float a = 0.52;
+    for (int i = 0; i < 4; i++) {
       v += a * noise(p);
-      p = rot * p * 2.03 + vec2(1.7, 9.2);
-      a *= 0.5;
+      p = p * 2.08 + vec2(1.7, 9.2);
+      a *= 0.48;
     }
     return v;
   }
 
   void main() {
     vec2 uv = v_uv;
-    // Aspect-corrected coordinates so tongues stay crisp and proportional on mobile & desktop
     float aspect = max(u_res.x / max(u_res.y, 1.0), 1.0);
-    vec2 p = vec2(uv.x * aspect * 0.72, uv.y * 1.15);
+    // Compress X relative to Y so flames form TALL pointed tongues instead of a flat wave
+    float x = uv.x * aspect * 1.45;
+    float y = uv.y;
+    float t = u_time * 1.85;
 
-    float t = u_time * 1.45;
+    // Subtle sideways lick/curl as flames rise upward
+    float sway =
+      sin(y * 6.5 - t * 2.2 + x * 1.4) * 0.14 * y +
+      (fbm(vec2(x * 1.6, y * 1.8 - t * 1.6)) - 0.5) * 0.52 * (0.25 + y);
 
-    // 2-stage domain warping creates realistic curling, licking flame silhouettes
-    vec2 q = vec2(
-      fbm(vec2(p.x * 1.6, p.y * 1.1 - t * 1.05)),
-      fbm(vec2(p.x * 1.6 + 5.2, p.y * 1.1 - t * 1.25 + 1.3))
-    );
+    float wx = x + sway;
 
-    vec2 r = vec2(
-      fbm(p * 2.1 + 1.65 * q + vec2(1.7, 9.2 - t * 1.65)),
-      fbm(p * 2.1 + 1.65 * q + vec2(8.3, 2.8 - t * 1.95))
-    );
+    // Distinct vertical flame noise stretched upward (high X frequency, low Y frequency)
+    float n1 = fbm(vec2(wx * 2.35, y * 0.95 - t * 1.45));
+    float n2 = fbm(vec2(wx * 4.60 + 3.7, y * 1.40 - t * 2.15));
+    float n3 = fbm(vec2(wx * 7.80 - 2.1, y * 2.20 - t * 2.85));
 
-    float turb = fbm(p * 2.4 + 1.35 * r - vec2(0.0, t * 2.2));
+    // Explicit multi-peak flame ridge envelope (creates real pointed sholay heights)
+    float ridgeA = pow(abs(sin(wx * 1.55 + n1 * 1.8)), 0.85);
+    float ridgeB = pow(abs(sin(wx * 2.95 - t * 0.45 + n2 * 1.4)), 0.95);
+    float envelope = mix(ridgeA, ridgeB, 0.48);
 
-    // Variable flame heights across X (tall roaring clusters & lower simmering gaps)
-    float columnVar =
-      0.58 +
-      0.24 * sin(p.x * 2.1 + t * 0.9) +
-      0.18 * noise(vec2(p.x * 1.8, t * 0.65));
+    // Local peak height varies organically from 0.28 (deep valley showing hero) to 0.96 (tall roaring tongue)
+    float peakHeight = 0.28 + 0.56 * envelope + 0.22 * n1;
 
-    // Vertical energy profile: strong at base (uv.y = 0), sharp tapering toward top (uv.y = 1)
-    float verticalFalloff = 1.0 - smoothstep(0.0, columnVar * 1.08, uv.y);
-    float rawHeat = verticalFalloff * (0.48 + 1.12 * turb) - pow(uv.y, 1.55) * 0.42;
+    // Sharp vertical taper: thick bright base -> razor-pointed flickering tips
+    float shape = 1.0 - (y / max(peakHeight, 0.08));
+    float turbulence = n1 * 0.52 + n2 * 0.34 + n3 * 0.14;
+    float heat = shape * 1.12 + (turbulence - 0.42) * 0.85;
 
-    // Keep bottom glowing seam anchored cleanly right onto the black StatsStrip
-    float baseAnchor = smoothstep(0.22, 0.0, uv.y) * (0.38 + 0.35 * q.x);
-    float heat = clamp(rawHeat + baseAnchor * 0.55, 0.0, 1.25);
+    // Anchor a thick blazing ember base right onto the black StatsStrip
+    float baseCoal = smoothstep(0.20, 0.0, y) * (0.68 + 0.32 * n2);
+    heat = max(heat, baseCoal);
 
-    // Crisp flame alpha with clean wispy edges (ZERO black box)
-    float flameAlpha = smoothstep(0.18, 0.44, heat) * smoothstep(1.0, 0.86, uv.y);
+    // Crisp flame silhouette with zero blurry box edges
+    float flameAlpha = smoothstep(0.08, 0.30, heat) * smoothstep(1.0, 0.84, y);
 
-    // Physical blackbody reddish-ember ramp (rich red dominates; amber only in thin hot pockets)
-    vec3 cDarkRed = vec3(0.32, 0.015, 0.005);
-    vec3 cCrimson = vec3(0.76, 0.055, 0.008);
-    vec3 cScarlet = vec3(0.96, 0.20, 0.015);
-    vec3 cOrange  = vec3(1.00, 0.46, 0.05);
-    vec3 cAmber   = vec3(1.00, 0.78, 0.26);
+    // Thick, heavy, vivid reddish-fire palette (rich crimson tips -> blazing scarlet -> fiery orange -> bright amber base)
+    vec3 cCrimson = vec3(0.58, 0.025, 0.006);
+    vec3 cRed     = vec3(0.95, 0.14,  0.012);
+    vec3 cOrange  = vec3(1.00, 0.40,  0.03);
+    vec3 cGold    = vec3(1.00, 0.72,  0.14);
+    vec3 cCore    = vec3(1.00, 0.90,  0.46);
 
-    vec3 col = mix(cDarkRed, cCrimson, smoothstep(0.16, 0.38, heat));
-    col = mix(col, cScarlet, smoothstep(0.38, 0.60, heat));
-    col = mix(col, cOrange,  smoothstep(0.60, 0.84, heat));
-    // Restrict bright amber-gold ONLY to the hottest inner filaments near the base
-    float coreMask = smoothstep(0.84, 1.12, heat) * smoothstep(0.45, 0.0, uv.y);
-    col = mix(col, cAmber, coreMask * 0.92);
+    vec3 col = mix(cCrimson, cRed,    smoothstep(0.06, 0.28, heat));
+    col = mix(col, cOrange,           smoothstep(0.28, 0.55, heat));
+    col = mix(col, cGold,             smoothstep(0.55, 0.82, heat));
+    // Hot glowing core filaments deep inside each thick flame tongue
+    col = mix(col, cCore,             smoothstep(0.82, 1.08, heat) * smoothstep(0.55, 0.0, y));
 
-    // Subtle sharp rising glowing sparks / embers
-    vec2 sCoord = vec2(p.x * 5.8, uv.y * 3.6 - u_time * 1.55);
+    // Crisp rising sparks / embers drifting up above the tips
+    vec2 sCoord = vec2(x * 3.8, y * 4.2 - u_time * 1.8);
     vec2 sCell = floor(sCoord);
     vec2 sF = fract(sCoord) - 0.5;
     float sRnd = hash(sCell);
-    vec2 sOff = vec2(sin(u_time * 2.8 + sRnd * 31.0) * 0.2, (sRnd - 0.5) * 0.24);
+    vec2 sOff = vec2(sin(u_time * 3.2 + sRnd * 29.0) * 0.22, (sRnd - 0.5) * 0.25);
     float sDist = length(sF - sOff);
     float spark =
-      step(0.87, sRnd) *
-      smoothstep(0.095, 0.018, sDist) *
-      smoothstep(0.06, 0.32, uv.y) *
-      smoothstep(0.98, 0.28, uv.y);
+      step(0.86, sRnd) *
+      smoothstep(0.095, 0.015, sDist) *
+      smoothstep(0.08, 0.35, y) *
+      smoothstep(0.99, 0.25, y);
 
-    col += vec3(1.0, 0.55, 0.14) * spark * 1.15;
-    float alpha = clamp(flameAlpha + spark * 0.85, 0.0, 1.0);
+    col += vec3(1.0, 0.65, 0.18) * spark * 1.35;
+    float alpha = clamp(flameAlpha + spark * 0.9, 0.0, 1.0);
 
-    // Premultiplied alpha output for zero dark fringe / zero halo
     gl_FragColor = vec4(col * alpha, alpha);
   }
 `;
@@ -237,7 +235,7 @@ export default function HeroFireBase() {
       }
     }
 
-    // Crisp Canvas2D fallback (transparent background, reddish-orange flames)
+    // Canvas2D fallback: tall distinct pointed flame tongues
     const ctx = canvas.getContext("2d");
     if (ctx) {
       const render2d = (now: number) => {
@@ -246,23 +244,24 @@ export default function HeroFireBase() {
         const h = canvas.height;
         ctx.clearRect(0, 0, w, h);
 
-        const tongues = w < 640 ? 20 : 38;
+        const tongues = w < 640 ? 18 : 34;
         for (let i = 0; i < tongues; i++) {
           const x = ((i + 0.5) / tongues) * w;
-          const flameH = h * (0.42 + 0.48 * Math.abs(Math.sin(t * 1.5 + i * 2.1)));
-          const baseW = (w / tongues) * 1.55;
+          const sway = Math.sin(t * 2.1 + i * 1.9) * (w / tongues) * 0.35;
+          const flameH = h * (0.45 + 0.5 * Math.abs(Math.sin(t * 1.4 + i * 2.3)));
+          const baseW = (w / tongues) * 1.45;
 
-          const grad = ctx.createLinearGradient(x, h, x, h - flameH);
-          grad.addColorStop(0, "rgba(255, 175, 45, 0.92)");
-          grad.addColorStop(0.35, "rgba(245, 65, 10, 0.85)");
-          grad.addColorStop(0.75, "rgba(165, 15, 5, 0.55)");
-          grad.addColorStop(1, "rgba(110, 5, 2, 0)");
+          const grad = ctx.createLinearGradient(x, h, x + sway, h - flameH);
+          grad.addColorStop(0, "rgba(255, 220, 95, 0.96)");
+          grad.addColorStop(0.28, "rgba(255, 110, 15, 0.92)");
+          grad.addColorStop(0.65, "rgba(215, 32, 8, 0.78)");
+          grad.addColorStop(1, "rgba(120, 6, 2, 0)");
 
           ctx.fillStyle = grad;
           ctx.beginPath();
           ctx.moveTo(x - baseW * 0.5, h);
-          ctx.quadraticCurveTo(x - baseW * 0.25, h - flameH * 0.55, x, h - flameH);
-          ctx.quadraticCurveTo(x + baseW * 0.25, h - flameH * 0.55, x + baseW * 0.5, h);
+          ctx.quadraticCurveTo(x - baseW * 0.2, h - flameH * 0.55, x + sway, h - flameH);
+          ctx.quadraticCurveTo(x + baseW * 0.2, h - flameH * 0.55, x + baseW * 0.5, h);
           ctx.closePath();
           ctx.fill();
         }
@@ -280,7 +279,7 @@ export default function HeroFireBase() {
   return (
     <div
       aria-hidden="true"
-      className="relative w-full h-[96px] sm:h-[112px] -mt-[96px] sm:-mt-[112px] bg-transparent overflow-hidden pointer-events-none select-none z-20"
+      className="relative w-full h-[112px] sm:h-[132px] -mt-[112px] sm:-mt-[132px] bg-transparent overflow-hidden pointer-events-none select-none z-20"
     >
       <canvas ref={canvasRef} className="block w-full h-full" />
     </div>
