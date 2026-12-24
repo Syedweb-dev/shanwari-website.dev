@@ -454,3 +454,21 @@ section[id],
     transition: none !important;
   }
 }
+
+/* Kill native play-button overlays in Android WebView / APK / iOS Safari */
+video.hero-scrub-video {
+  pointer-events: none !important;
+  -webkit-touch-callout: none !important;
+  user-select: none !important;
+}
+video.hero-scrub-video::-webkit-media-controls,
+video.hero-scrub-video::-webkit-media-controls-enclosure,
+video.hero-scrub-video::-webkit-media-controls-panel,
+video.hero-scrub-video::-webkit-media-controls-start-playback-button,
+video.hero-scrub-video::-webkit-media-controls-overlay-play-button,
+video.hero-scrub-video::-webkit-media-controls-play-button {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  -webkit-appearance: none !important;
+}
