@@ -306,3 +306,36 @@ button, a, [role="button"] {
     animation: none !important;
   }
 }
+
+/* v79 Calm Cinematic Section Depth Transitions (GPU-only, zero scroll-jack lag) */
+section[id],
+.shinwari-hero-shell {
+  scroll-margin-top: 88px;
+}
+
+.shinwari-stage-frame {
+  transform-origin: center top;
+  transition:
+    opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.shinwari-stage-frame[data-stage-active="false"] {
+  opacity: 0.74;
+  transform: translate3d(0, 10px, 0) scale(0.978);
+}
+
+.shinwari-stage-frame[data-stage-active="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shinwari-stage-frame,
+  .shinwari-stage-frame[data-stage-active="false"] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}

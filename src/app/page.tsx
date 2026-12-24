@@ -47,6 +47,7 @@ import KitchenDispatchAnimation, {
   KitchenDispatchPayload,
 } from "@/components/KitchenDispatchAnimation";
 import LiveDealsButton from "@/components/LiveDealsButton";
+import SectionStageNavigator from "@/components/SectionStageNavigator";
 import {
   useShinwariTheme,
   FloatingThemeSwitcher,
@@ -492,6 +493,7 @@ export default function HomePage() {
       />
 
       <FloatingThemeSwitcher theme={theme} onToggle={toggleTheme} />
+      <SectionStageNavigator />
       <LiveDealsButton
         count={activeLiveDeals.length}
         onClick={() => setDealsDrawerOpen(true)}
