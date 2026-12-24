@@ -42,6 +42,7 @@ import {
   MessageCircle,
   Eye,
   EyeOff,
+  Pencil,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { broadcastOrderPulse, subscribeOrderPulse } from "@/lib/realtimePulse";
@@ -171,6 +172,9 @@ export default function UnifiedCommandCenter({
   const [totpVerifying, setTotpVerifying] = useState(false);
   const [totpCopied, setTotpCopied] = useState(false);
   const [resetModal, setResetModal] = useState<{
+    role: "staff" | "rider";
+    riderId?: string;
+    label: string;
     email: string;
     expiresAt: number;
     verificationToken: string;
@@ -328,7 +332,34 @@ export default function UnifiedCommandCenter({
   const [editingPinVal, setEditingPinVal] = useState("");
 
   // Riders & Reports State
-  const [riderForm, setRiderForm] = useState({ name: "", phone: "", pin_code: "" });
+  const [riderForm, setRiderForm] = useState({
+    name: "",
+    phone: "",
+    login_id: "",
+    email: "",
+    pin_code: "",
+  });
+  const [editingRiderModal, setEditingRiderModal] = useState<{
+    id: string;
+    name: string;
+    phone: string;
+    login_id: string;
+    email: string;
+    pin_code: string;
+  } | null>(null);
+  const [showAdminUnlockPw, setShowAdminUnlockPw] = useState(false);
+  const [showCredRecPw, setShowCredRecPw] = useState(false);
+  const [showCredAdminPw, setShowCredAdminPw] = useState(false);
+  const [showRiderPinInput, setShowRiderPinInput] = useState(false);
+  const [otpResendCooldown, setOtpResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (otpResendCooldown <= 0) return;
+    const t = setInterval(() => {
+      setOtpResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(t);
+  }, [otpResendCooldown]);
   const [selectedDate, setSelectedDate] = useState<string>(todayIsoDate());
 
   const getStaffToken = (): string | null => {
@@ -341,6 +372,7 @@ export default function UnifiedCommandCenter({
 
   const [staffCreds, setStaffCreds] = useState({
     reception_login_id: "",
+    reception_email: "",
     reception_passcode: "",
     admin_passcode: "",
   });
@@ -534,6 +566,7 @@ export default function UnifiedCommandCenter({
         sessionPayload,
       });
       setOtpCodeInput("");
+      setOtpResendCooldown(30);
       return true;
     } catch {
       setAuthError("OTP service unavailable.");
@@ -656,7 +689,9 @@ export default function UnifiedCommandCenter({
     setResetSuccess("");
     setResetBusy(true);
     try {
-      const { data: recData, error: recErr } = await supabase.rpc("get_staff_recovery_email");
+      const { data: recData, error: recErr } = await supabase.rpc("get_account_recovery_email", {
+        p_login_id: email.trim(),
+      });
       if (recErr || !recData?.ok || !recData?.email) {
         setAuthError(recErr?.message || recData?.error || "Recovery Gmail configured nahi hai.");
         return;
@@ -679,6 +714,9 @@ export default function UnifiedCommandCenter({
       setResetOtp("");
       setResetNewPw("");
       setResetModal({
+        role: recData.role === "rider" ? "rider" : "staff",
+        riderId: recData.rider_id || undefined,
+        label: recData.label || "Reception Desk",
         email: recData.email,
         expiresAt: json.expiresAt,
         verificationToken: json.verificationToken,
@@ -693,8 +731,13 @@ export default function UnifiedCommandCenter({
   const handleConfirmResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!resetModal) return;
-    if (resetNewPw.trim().length < 6) {
-      setAuthError("Naya password kam az kam 6 characters ka hona chahiye.");
+    const minLen = resetModal.role === "rider" ? 4 : 6;
+    if (resetNewPw.trim().length < minLen) {
+      setAuthError(
+        resetModal.role === "rider"
+          ? "Naya Rider PIN kam az kam 4 characters ka hona chahiye."
+          : "Naya password kam az kam 6 characters ka hona chahiye."
+      );
       return;
     }
     setResetBusy(true);
@@ -715,7 +758,9 @@ export default function UnifiedCommandCenter({
         setAuthError(vJson.error || "Ghalat 6-digit reset code.");
         return;
       }
-      const { data: rData, error: rErr } = await supabase.rpc("reset_staff_password_with_otp", {
+      const { data: rData, error: rErr } = await supabase.rpc("reset_account_password_with_otp", {
+        p_role: resetModal.role,
+        p_rider_id: resetModal.role === "rider" ? resetModal.riderId || null : null,
         p_new_password: resetNewPw.trim(),
       });
       if (rErr || !rData?.ok) {
@@ -903,8 +948,9 @@ export default function UnifiedCommandCenter({
     if (creds) {
       setStaffCreds({
         reception_login_id: creds.reception_login_id || "",
-        reception_passcode: creds.reception_passcode || "",
-        admin_passcode: creds.admin_passcode || "",
+        reception_email: creds.reception_email || "",
+        reception_passcode: "",
+        admin_passcode: "",
       });
     }
     showToast("Admin Controls unlocked (Session only — locks on refresh)!");
@@ -1132,12 +1178,13 @@ export default function UnifiedCommandCenter({
       p_staff_token: token,
       p_payload: target,
     });
-    if (!error && isAdminUnlocked && (staffCreds.reception_login_id || staffCreds.reception_passcode || staffCreds.admin_passcode)) {
+    if (!error && isAdminUnlocked && (staffCreds.reception_login_id || staffCreds.reception_email || staffCreds.reception_passcode || staffCreds.admin_passcode)) {
       await supabase.rpc("staff_save_credentials", {
         p_staff_token: token,
         p_reception_login_id: staffCreds.reception_login_id,
         p_reception_passcode: staffCreds.reception_passcode,
         p_admin_passcode: staffCreds.admin_passcode,
+        p_reception_email: staffCreds.reception_email,
       });
     }
     if (error) showToast(`Error: ${error.message}`);
@@ -1537,7 +1584,7 @@ export default function UnifiedCommandCenter({
     else {
       broadcastOrderPulse("order_updated");
       showToast("Rider added!");
-      setRiderForm({ name: "", phone: "", pin_code: "" });
+      setRiderForm({ name: "", phone: "", login_id: "", email: "", pin_code: "" });
       loadAll();
     }
   };
@@ -1746,7 +1793,7 @@ export default function UnifiedCommandCenter({
               onClick={handleStartForgotPassword}
               className="text-xs text-zinc-400 hover:text-goldSoft underline underline-offset-4 transition disabled:opacity-60"
             >
-              {resetBusy ? "Sending reset code..." : "Forgot Password?"}
+              {resetBusy ? "Sending reset code..." : "Forgot Password / Rider PIN?"}
             </button>
           </div>
         </form>
@@ -1918,6 +1965,24 @@ export default function UnifiedCommandCenter({
                 className="w-full rounded-lg bg-[#0d1015] border border-white/15 px-4 py-3 text-center font-mono text-2xl tracking-[0.35em] text-white focus:outline-none focus:border-white/40"
               />
               {authError && <div className="text-xs text-red-400">{authError}</div>}
+              <div className="flex items-center justify-between text-[11px] text-slate-400">
+                <span>Code nahi mila? Spam check karein ya:</span>
+                <button
+                  type="button"
+                  disabled={otpResendCooldown > 0 || otpVerifying}
+                  onClick={() =>
+                    pendingOtp &&
+                    triggerEmailOtp(
+                      pendingOtp.role,
+                      pendingOtp.email,
+                      pendingOtp.sessionPayload
+                    )
+                  }
+                  className="font-semibold text-goldSoft hover:text-white disabled:opacity-50"
+                >
+                  {otpResendCooldown > 0 ? `Resend (${otpResendCooldown}s)` : "Resend Code"}
+                </button>
+              </div>
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -2316,16 +2381,26 @@ export default function UnifiedCommandCenter({
                     Admin settings (Reports, CMS, Staff) ke liye passcode enter karein.
                   </p>
                   <div className="flex gap-1.5">
-                    <input
-                      type="password"
-                      value={adminUnlockPin}
-                      onChange={(e) => {
-                        setAdminUnlockPin(e.target.value);
-                        setAdminUnlockError("");
-                      }}
-                      placeholder="Admin Passcode"
-                      className="w-full min-w-0 rounded bg-[#2c3338] border border-[#3c434a] px-2.5 py-1.5 text-xs text-white placeholder-[#8c8f94] focus:outline-none focus:border-[#2271b1]"
-                    />
+                    <div className="relative flex-1 min-w-0">
+                      <input
+                        type={showAdminUnlockPw ? "text" : "password"}
+                        value={adminUnlockPin}
+                        onChange={(e) => {
+                          setAdminUnlockPin(e.target.value);
+                          setAdminUnlockError("");
+                        }}
+                        placeholder="Admin Passcode"
+                        className="w-full min-w-0 rounded bg-[#2c3338] border border-[#3c434a] px-2.5 pr-8 py-1.5 text-xs text-white placeholder-[#8c8f94] focus:outline-none focus:border-[#2271b1]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowAdminUnlockPw((v) => !v)}
+                        aria-label="Toggle admin passcode visibility"
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[#8c8f94] hover:text-white p-0.5"
+                      >
+                        {showAdminUnlockPw ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
                     <button
                       type="button"
                       onClick={handleUnlockAdminSidebar}
@@ -3025,6 +3100,86 @@ export default function UnifiedCommandCenter({
                   </table>
                 </div>
               </div>
+              {editingRiderModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const { error: uErr } = await supabase.rpc("staff_manage_rider", {
+                        p_staff_token: getStaffToken(),
+                        p_action: "update",
+                        p_id: editingRiderModal.id,
+                        p_payload: {
+                          name: editingRiderModal.name,
+                          phone: editingRiderModal.phone,
+                          login_id: editingRiderModal.login_id,
+                          email: editingRiderModal.email,
+                          pin_code: editingRiderModal.pin_code,
+                        },
+                      });
+                      if (uErr) {
+                        showToast(uErr.message);
+                      } else {
+                        showToast("Rider updated!");
+                        setEditingRiderModal(null);
+                        loadAll();
+                      }
+                    }}
+                    className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#12161d] p-6 space-y-3 text-white shadow-2xl"
+                  >
+                    <h3 className="text-base font-bold">Edit Rider</h3>
+                    <input
+                      required
+                      value={editingRiderModal.name}
+                      onChange={(e) => setEditingRiderModal({ ...editingRiderModal, name: e.target.value })}
+                      placeholder="Rider Name"
+                      className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                    />
+                    <input
+                      required
+                      value={editingRiderModal.phone}
+                      onChange={(e) => setEditingRiderModal({ ...editingRiderModal, phone: e.target.value })}
+                      placeholder="Phone Number"
+                      className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                    />
+                    <input
+                      value={editingRiderModal.login_id}
+                      onChange={(e) => setEditingRiderModal({ ...editingRiderModal, login_id: e.target.value })}
+                      placeholder="Rider Login ID (optional)"
+                      className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                    />
+                    <input
+                      type="email"
+                      value={editingRiderModal.email}
+                      onChange={(e) => setEditingRiderModal({ ...editingRiderModal, email: e.target.value })}
+                      placeholder="Rider Gmail (for OTP)"
+                      className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                    />
+                    <input
+                      required
+                      value={editingRiderModal.pin_code}
+                      onChange={(e) => setEditingRiderModal({ ...editingRiderModal, pin_code: e.target.value })}
+                      placeholder="4-Digit PIN"
+                      className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                    />
+                    <div className="flex gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setEditingRiderModal(null)}
+                        className="flex-1 rounded-xl border border-white/15 py-2 text-xs text-slate-300"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="flex-1 rounded-xl bg-gold py-2 text-xs font-extrabold text-zinc-950"
+                      >
+                        Save Changes
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
             </div>
           )}
 
@@ -6293,7 +6448,7 @@ export default function UnifiedCommandCenter({
                     Save Credentials
                   </button>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div className="space-y-1">
                     <label className="text-[11px] font-bold text-slate-300">
                       Receptionist Login ID
@@ -6310,31 +6465,63 @@ export default function UnifiedCommandCenter({
                   </div>
                   <div className="space-y-1">
                     <label className="text-[11px] font-bold text-slate-300">
-                      Receptionist Password
+                      Receptionist OTP Gmail
                     </label>
                     <input
-                      type="password"
-                      value={staffCreds.reception_passcode}
+                      type="email"
+                      value={staffCreds.reception_email}
                       onChange={(e) =>
-                        setStaffCreds({ ...staffCreds, reception_passcode: e.target.value })
+                        setStaffCreds({ ...staffCreds, reception_email: e.target.value })
                       }
-                      placeholder="New Receptionist Password"
+                      placeholder="e.g. owner@gmail.com"
                       className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
                     />
                   </div>
                   <div className="space-y-1">
                     <label className="text-[11px] font-bold text-slate-300">
-                      Admin Unlock Passcode
+                      New Receptionist Password
                     </label>
-                    <input
-                      type="password"
-                      value={staffCreds.admin_passcode}
-                      onChange={(e) =>
-                        setStaffCreds({ ...staffCreds, admin_passcode: e.target.value })
-                      }
-                      placeholder="New Admin Passcode"
-                      className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
-                    />
+                    <div className="relative">
+                      <input
+                        type={showCredRecPw ? "text" : "password"}
+                        value={staffCreds.reception_passcode}
+                        onChange={(e) =>
+                          setStaffCreds({ ...staffCreds, reception_passcode: e.target.value })
+                        }
+                        placeholder="Leave blank to keep current"
+                        className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 pr-9 py-2.5 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCredRecPw((v) => !v)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
+                      >
+                        {showCredRecPw ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-300">
+                      New Admin Unlock Passcode
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showCredAdminPw ? "text" : "password"}
+                        value={staffCreds.admin_passcode}
+                        onChange={(e) =>
+                          setStaffCreds({ ...staffCreds, admin_passcode: e.target.value })
+                        }
+                        placeholder="Leave blank to keep current"
+                        className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 pr-9 py-2.5 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCredAdminPw((v) => !v)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
+                      >
+                        {showCredAdminPw ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -6360,14 +6547,42 @@ export default function UnifiedCommandCenter({
                   className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
                 />
                 <input
-                  required
-                  value={riderForm.pin_code}
+                  value={riderForm.login_id}
                   onChange={(e) =>
-                    setRiderForm({ ...riderForm, pin_code: e.target.value })
+                    setRiderForm({ ...riderForm, login_id: e.target.value })
                   }
-                  placeholder="4-Digit Rider PIN"
+                  placeholder="Rider Login ID (optional)"
                   className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
                 />
+                <input
+                  type="email"
+                  required
+                  value={riderForm.email}
+                  onChange={(e) =>
+                    setRiderForm({ ...riderForm, email: e.target.value })
+                  }
+                  placeholder="Rider Gmail (for Login & Reset OTP)"
+                  className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                />
+                <div className="relative">
+                  <input
+                    required
+                    type={showRiderPinInput ? "text" : "password"}
+                    value={riderForm.pin_code}
+                    onChange={(e) =>
+                      setRiderForm({ ...riderForm, pin_code: e.target.value })
+                    }
+                    placeholder="4-Digit Rider PIN"
+                    className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 pr-9 py-2.5 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowRiderPinInput((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
+                  >
+                    {showRiderPinInput ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
                 <button
                   type="submit"
                   className="w-full rounded-xl bg-gold py-2.5 text-xs font-extrabold text-zinc-950"
@@ -6404,6 +6619,13 @@ export default function UnifiedCommandCenter({
                         <div className="text-slate-400">
                           {r.phone} • PIN: {r.pin_code}
                         </div>
+                        {(r.email || r.login_id) && (
+                          <div className="text-[10px] text-slate-400 truncate mt-0.5">
+                            {r.login_id ? `ID: ${r.login_id}` : ""}
+                            {r.login_id && r.email ? " • " : ""}
+                            {r.email ? r.email : ""}
+                          </div>
+                        )}
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
                           <span className="rounded-full bg-white/10 px-2 py-0.5 text-slate-300">
                             Delivered: {riderDeliveredCount}
@@ -6464,6 +6686,23 @@ export default function UnifiedCommandCenter({
                           className="rounded-lg bg-white/10 hover:bg-white/20 px-2.5 py-1 text-[11px] font-bold text-amber-200"
                         >
                           PIN
+                        </button>
+                        <button
+                          type="button"
+                          title="Edit Rider"
+                          onClick={() =>
+                            setEditingRiderModal({
+                              id: r.id,
+                              name: r.name,
+                              phone: r.phone,
+                              login_id: r.login_id || "",
+                              email: r.email || "",
+                              pin_code: r.pin_code || "",
+                            })
+                          }
+                          className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 mr-1"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"

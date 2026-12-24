@@ -10,6 +10,10 @@ const ALLOWED_HOSTS = new Set([
 function createWindow() {
   const deskSession = session.fromPartition("persist:shinwari-desk");
 
+  // Clear stale HTTP cache on boot so new Cloudflare Pages deploys always load immediately
+  // (keeps localStorage login session intact inside persist:shinwari-desk)
+  deskSession.clearCache().catch(() => {});
+
   const win = new BrowserWindow({
     width: 1280,
     height: 820,
@@ -25,6 +29,21 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
     },
+  });
+
+  // Enable F5 / Ctrl+R / Ctrl+Shift+R hard reload shortcuts inside the Desktop app
+  win.webContents.on("before-input-event", (event, input) => {
+    const isReload =
+      input.key === "F5" ||
+      ((input.control || input.meta) && input.key.toLowerCase() === "r");
+    if (isReload) {
+      event.preventDefault();
+      if (input.shift) {
+        deskSession.clearCache().finally(() => win.webContents.reloadIgnoringCache());
+      } else {
+        win.webContents.reloadIgnoringCache();
+      }
+    }
   });
 
   win.webContents.on("will-navigate", (event, url) => {
@@ -52,7 +71,9 @@ function createWindow() {
     return { action: "deny" };
   });
 
-  win.loadURL(CONTROL_URL);
+  win.loadURL(CONTROL_URL, {
+    extraHeaders: "pragma: no-cache\nCache-Control: no-cache\n",
+  });
 }
 
 app.whenReady().then(() => {

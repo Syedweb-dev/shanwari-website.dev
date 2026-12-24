@@ -213,6 +213,8 @@ export interface Rider {
   id: string;
   name: string;
   phone: string;
+  login_id?: string;
+  email?: string;
   pin_code?: string;
   is_active: boolean;
 }
