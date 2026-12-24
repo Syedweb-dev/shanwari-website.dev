@@ -30,7 +30,8 @@ jobs:
   build-macos:
     runs-on: macos-14
     timeout-minutes: 25
-    continue-on-error: true
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
     defaults:
       run:
         working-directory: desktop
@@ -43,6 +44,8 @@ jobs:
       - run: npm run dist:mac
       - uses: actions/upload-artifact@v4
         with:
-          name: shinwari-desk-macos-dmg
-          path: desktop/dist/*.dmg
+          name: shinwari-desk-macos-dmg-and-zip
+          path: |
+            desktop/dist/*.dmg
+            desktop/dist/*.zip
           retention-days: 30
