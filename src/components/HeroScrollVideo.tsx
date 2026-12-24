@@ -14,9 +14,10 @@ interface HeroScrollVideoProps {
 }
 
 /**
- * Sticky scroll-scrubbed Hero section.
- * As the user scrolls, the waiter-menu video scrubs forward smoothly and
- * transitions into the Full Kitchen Menu section below via a calm depth/fade reveal.
+ * Sticky scroll-scrubbed Hero section (3-beat cinematic storytelling):
+ *  - 0–32%: Main center headline fades out smoothly as scrolling begins
+ *  - 28–66%: Subtle left-side charcoal craft intro glides in
+ *  - 62–98%: Subtle right-side table menu cue glides in before handing off to Menu
  */
 export default function HeroScrollVideo({
   hotelName,
@@ -48,7 +49,7 @@ export default function HeroScrollVideo({
       const vid = videoRef.current;
       if (vid && videoReady && vid.duration && Number.isFinite(vid.duration)) {
         const targetTime = p * Math.max(0, vid.duration - 0.05);
-        if (Math.abs(vid.currentTime - targetTime) > 0.04) {
+        if (Math.abs(vid.currentTime - targetTime) > 0.035) {
           try {
             vid.currentTime = targetTime;
           } catch {
@@ -75,19 +76,36 @@ export default function HeroScrollVideo({
     };
   }, [videoReady]);
 
-  // Smooth fade-out & subtle zoom into the menu at the end of the scroll track
-  const textOpacity = Math.max(0, 1 - progress * 2.1);
-  const mediaScale = 1 + progress * 0.14;
-  const veilOpacity = Math.min(0.92, Math.max(0.28, 0.36 + progress * 0.58));
+  // Beat 1: Center Headline fades out cleanly
+  const heroOpacity = Math.max(0, 1 - progress * 3.4);
+  // Beat 2: Left-side intro fades in around 0.25–0.65
+  const leftOpacity =
+    progress < 0.22
+      ? 0
+      : progress < 0.42
+        ? (progress - 0.22) / 0.2
+        : progress < 0.6
+          ? 1
+          : Math.max(0, 1 - (progress - 0.6) / 0.16);
+  // Beat 3: Right-side table cue fades in around 0.6–0.98
+  const rightOpacity =
+    progress < 0.56
+      ? 0
+      : progress < 0.74
+        ? (progress - 0.56) / 0.18
+        : Math.max(0, 1 - Math.max(0, progress - 0.9) / 0.12);
+
+  const mediaScale = 1 + progress * 0.1;
+  const veilOpacity = Math.min(0.76, 0.34 + progress * 0.38);
 
   return (
     <div
       id="hero-stage"
       ref={outerRef}
-      className="shinwari-hero-shell relative w-full h-[185vh] sm:h-[210vh]"
+      className="shinwari-hero-shell relative w-full h-[210vh] sm:h-[230vh]"
     >
       <div className="sticky top-0 h-screen w-full overflow-hidden bg-[#0e0a07]">
-        {/* Background Scroll-Scrubbed Video (or sharp Dastarkhwan fallback) */}
+        {/* Background Scroll-Scrubbed Video */}
         <div
           className="absolute inset-0 will-change-transform"
           style={{ transform: `scale(${mediaScale})` }}
@@ -113,25 +131,25 @@ export default function HeroScrollVideo({
           )}
         </div>
 
-        {/* Rich moody gradient veil that deepens gently as user scrolls into menu */}
+        {/* Soft cinematic vignette */}
         <div
           aria-hidden="true"
           className="absolute inset-0 pointer-events-none"
           style={{
-            background: `linear-gradient(180deg, rgba(14,10,7,${veilOpacity * 0.85}) 0%, rgba(14,10,7,${veilOpacity * 0.55}) 45%, rgba(14,10,7,${Math.min(0.96, veilOpacity + 0.25)}) 100%)`,
+            background: `linear-gradient(180deg, rgba(12,9,6,${veilOpacity * 0.78}) 0%, rgba(12,9,6,${veilOpacity * 0.32}) 48%, rgba(12,9,6,${Math.min(0.92, veilOpacity + 0.25)}) 100%)`,
           }}
         />
 
-        {/* Hero Typography & Actions */}
+        {/* Beat 1: Center Opening Headline */}
         <div
-          className="relative z-10 flex h-full w-full flex-col items-center justify-center px-4 sm:px-6 text-center will-change-transform"
+          className="absolute inset-0 z-10 flex flex-col items-center justify-center px-4 sm:px-6 text-center will-change-transform"
           style={{
-            opacity: textOpacity,
-            transform: `translate3d(0, ${-progress * 42}px, 0)`,
-            pointerEvents: textOpacity < 0.1 ? "none" : "auto",
+            opacity: heroOpacity,
+            transform: `translate3d(0, ${-progress * 60}px, 0)`,
+            pointerEvents: heroOpacity < 0.15 ? "none" : "auto",
           }}
         >
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-black/55 border border-amber-400/30 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300 backdrop-blur-sm">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-black/55 border border-amber-400/30 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
             <Flame className="h-3.5 w-3.5" />
             {promisedMinutes}m On-Time Guarantee · Live Charcoal
           </span>
@@ -141,7 +159,7 @@ export default function HeroScrollVideo({
           </h1>
 
           <p className="mt-4 max-w-xl text-sm sm:text-lg text-amber-50/85 leading-relaxed">
-            Scroll down to step inside {hotelName} and explore our live iron-wok menu.
+            Scroll down to step inside {hotelName} and bring the menu to your table.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
@@ -157,7 +175,7 @@ export default function HeroScrollVideo({
               <button
                 type="button"
                 onClick={onOpenDeals}
-                className="inline-flex items-center gap-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-6 py-3.5 text-sm font-bold text-white backdrop-blur-sm transition-transform hover:scale-105 active:scale-95"
+                className="inline-flex items-center gap-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-6 py-3.5 text-sm font-bold text-white transition-transform hover:scale-105 active:scale-95"
               >
                 <Sparkles className="h-4 w-4 text-amber-300" />
                 <span>Our Deals</span>
@@ -165,7 +183,7 @@ export default function HeroScrollVideo({
             ) : (
               <Link
                 href="/deals"
-                className="inline-flex items-center gap-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-6 py-3.5 text-sm font-bold text-white backdrop-blur-sm transition-transform hover:scale-105 active:scale-95"
+                className="inline-flex items-center gap-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-6 py-3.5 text-sm font-bold text-white transition-transform hover:scale-105 active:scale-95"
               >
                 <Sparkles className="h-4 w-4 text-amber-300" />
                 <span>Our Deals</span>
@@ -174,13 +192,49 @@ export default function HeroScrollVideo({
           </div>
         </div>
 
-        {/* Calm scroll progress cue */}
+        {/* Beat 2: Left-Side Subtle Editorial Caption */}
+        <div
+          className="absolute inset-y-0 left-6 sm:left-14 z-10 flex items-center max-w-sm pointer-events-none will-change-transform"
+          style={{
+            opacity: leftOpacity,
+            transform: `translate3d(${(1 - leftOpacity) * -28}px, 0, 0)`,
+          }}
+        >
+          <div className="space-y-2 border-l-2 border-amber-400/70 pl-5">
+            <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-300">
+              Live Charcoal Kitchen
+            </span>
+            <h2 className="font-display text-2xl sm:text-4xl font-bold text-white drop-shadow-lg leading-tight">
+              Hand-beaten iron woks, fresh cuts, zero shortcuts.
+            </h2>
+          </div>
+        </div>
+
+        {/* Beat 3: Right-Side Subtle Editorial Caption */}
+        <div
+          className="absolute inset-y-0 right-6 sm:right-14 z-10 flex items-center max-w-sm text-right pointer-events-none will-change-transform"
+          style={{
+            opacity: rightOpacity,
+            transform: `translate3d(${(1 - rightOpacity) * 28}px, 0, 0)`,
+          }}
+        >
+          <div className="space-y-2 border-r-2 border-amber-400/70 pr-5">
+            <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-300">
+              Your Table Awaits
+            </span>
+            <h2 className="font-display text-2xl sm:text-4xl font-bold text-white drop-shadow-lg leading-tight">
+              Opening the full kitchen menu right below.
+            </h2>
+          </div>
+        </div>
+
+        {/* Scroll Cue */}
         <div
           aria-hidden="true"
-          className="absolute bottom-16 sm:bottom-20 inset-x-0 z-10 flex flex-col items-center gap-2 pointer-events-none"
-          style={{ opacity: Math.max(0, 1 - progress * 3) }}
+          className="absolute bottom-14 sm:bottom-16 inset-x-0 z-10 flex flex-col items-center gap-2 pointer-events-none"
+          style={{ opacity: Math.max(0, 1 - progress * 4.5) }}
         >
-          <span className="text-[10px] font-semibold uppercase tracking-[0.26em] text-amber-200/80">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.26em] text-amber-200/85">
             Scroll to enter
           </span>
           <div className="h-7 w-[1.5px] bg-gradient-to-b from-amber-300/90 to-transparent" />

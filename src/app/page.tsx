@@ -137,6 +137,56 @@ const SHOWCASE_FALLBACK_PRODUCTS: Product[] = [
   },
 ];
 
+
+function CountUpStat({
+  target,
+  suffix = "",
+  durationMs = 1100,
+}: {
+  target: number;
+  suffix?: string;
+  durationMs?: number;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [val, setVal] = useState(0);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let started = false;
+    let rafId: number | null = null;
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && !started) {
+          started = true;
+          const t0 = performance.now();
+          const tick = (now: number) => {
+            const prog = Math.min(1, (now - t0) / durationMs);
+            const eased = 1 - Math.pow(1 - prog, 3);
+            setVal(Math.round(eased * target));
+            if (prog < 1) rafId = requestAnimationFrame(tick);
+          };
+          rafId = requestAnimationFrame(tick);
+        }
+      },
+      { threshold: 0.4 }
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
+  }, [target, durationMs]);
+
+  return (
+    <span ref={ref}>
+      {val}
+      {suffix}
+    </span>
+  );
+}
+
 export default function HomePage() {
   const { theme, toggleTheme } = useShinwariTheme();
   const isDark = theme === "dark";
@@ -590,6 +640,8 @@ export default function HomePage() {
         subtitle="Fresh mutton karahi, charcoal tikka, and hand-beaten naan — served straight from the iron wok."
         products={filteredMenu.length > 0 ? filteredMenu : products.length > 0 ? products : SHOWCASE_FALLBACK_PRODUCTS}
         paletteOffset={2}
+        bgImageSrc="/images/dastarkhwan-table.jpg"
+        dishShape="circle"
         actionHref="/menu"
         actionLabel="Browse Full Menu Grid"
         onViewDetails={(item) =>
@@ -611,6 +663,8 @@ export default function HomePage() {
         subtitle="Complete Shinwari combo platters, karahi packages & cold drink bundles."
         products={allDeals.length > 0 ? allDeals : SHOWCASE_FALLBACK_PRODUCTS.filter((x) => x.is_deal)}
         paletteOffset={0}
+        bgImageSrc="/images/bg-deals-stage.jpg"
+        dishShape="rounded"
         actionHref="/deals"
         actionLabel="View All Deals"
         onViewDetails={(item) => setSelectedDeal(item)}
@@ -629,6 +683,8 @@ export default function HomePage() {
         }
         products={specials.length > 0 ? specials : SHOWCASE_FALLBACK_PRODUCTS.filter((x) => x.is_special)}
         paletteOffset={1}
+        bgImageSrc="/images/bg-charcoal-stage.jpg"
+        dishShape="arch"
         onViewDetails={(item) => setSelectedProduct(item)}
         onOrder={(item) => setSelectedProduct(item)}
       />
@@ -666,7 +722,7 @@ export default function HomePage() {
 
         <div className="grid grid-cols-3 gap-6 max-w-2xl mx-auto py-4 border-y border-white/10">
           <div>
-            <div className="text-2xl sm:text-3xl font-black text-goldSoft">100%</div>
+            <div className="text-2xl sm:text-3xl font-black text-goldSoft"><CountUpStat target={100} suffix="%" /></div>
             <div className="mt-1 text-xs opacity-75">Fresh Halal Mutton</div>
           </div>
           <div>
@@ -674,7 +730,7 @@ export default function HomePage() {
             <div className="mt-1 text-xs opacity-75">Charcoal Iron Karahi</div>
           </div>
           <div>
-            <div className="text-2xl sm:text-3xl font-black text-goldSoft">{sla.promised_minutes}m</div>
+            <div className="text-2xl sm:text-3xl font-black text-goldSoft"><CountUpStat target={sla.promised_minutes} suffix="m" /></div>
             <div className="mt-1 text-xs opacity-75">On-Time Guarantee</div>
           </div>
         </div>
