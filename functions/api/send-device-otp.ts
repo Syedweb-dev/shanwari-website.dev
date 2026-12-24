@@ -1,14 +1,7 @@
 /**
  * Cloudflare Pages Function: POST /api/send-device-otp
- * Sends a 6-digit new-device verification OTP using Brevo (300 free/day)
- * with automatic Resend failover.
- *
- * Required Cloudflare Pages Environment Variables (Secrets):
- * - BREVO_API_KEY
- * - BREVO_SENDER_EMAIL (verified sender email in Brevo)
- * - RESEND_API_KEY (optional failover)
- * - RESEND_FROM_EMAIL (optional failover, e.g. "Shinwari Hotel <noreply@yourdomain.com>")
- * - OTP_SIGNING_SECRET (random 32+ char secret for HMAC verification)
+ * Sends a 6-digit verification OTP using Brevo (300 free/day) with Resend failover.
+ * Returns specific non-secret diagnostic messages if a provider rejects or env vars are missing.
  */
 
 interface Env {
@@ -45,7 +38,6 @@ export async function onRequestPost(context: { request: Request; env: Env }) {
     const body = (await context.request.json()) as {
       email?: string;
       role?: "staff" | "rider" | "admin";
-      deviceLabel?: string;
     };
 
     const email = (body.email || "").trim().toLowerCase();
@@ -54,14 +46,14 @@ export async function onRequestPost(context: { request: Request; env: Env }) {
     }
 
     const otp = generate6DigitOtp();
-    const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
+    const expiresAt = Date.now() + 10 * 60 * 1000;
     const subject = "Your Shinwari Hotel Verification Code";
-    const textBody = `Your verification code is: ${otp}\n\nValid for 10 minutes. Do not share this code with anyone.`;
+    const textBody = `Your verification code is: ${otp}\n\nValid for 10 minutes. Do not share this code.`;
     const htmlBody = `
       <div style="font-family:system-ui,sans-serif;max-width:420px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px;">
         <h2 style="margin:0 0 12px;font-size:18px;color:#111827;">Shinwari Hotel Verification</h2>
         <p style="margin:0 0 16px;font-size:14px;color:#4b5563;">
-          Use this code to verify your new device (${(body.role || "staff").toUpperCase()}):
+          Use this code to verify your login (${(body.role || "staff").toUpperCase()}):
         </p>
         <div style="font-size:32px;font-weight:700;letter-spacing:6px;color:#111827;background:#f3f4f6;padding:14px;text-align:center;border-radius:8px;">
           ${otp}
@@ -72,20 +64,25 @@ export async function onRequestPost(context: { request: Request; env: Env }) {
       </div>
     `;
 
+    const reasons: string[] = [];
     let sent = false;
     let provider = "";
 
-    // 1. Primary: Brevo (300 free emails/day)
-    if (context.env.BREVO_API_KEY && context.env.BREVO_SENDER_EMAIL) {
+    const brevoKey = (context.env.BREVO_API_KEY || "").trim();
+    const brevoSender = (context.env.BREVO_SENDER_EMAIL || "").trim();
+    const resendKey = (context.env.RESEND_API_KEY || "").trim();
+    const resendFrom = (context.env.RESEND_FROM_EMAIL || "").trim();
+
+    if (brevoKey && brevoSender) {
       const brevoRes = await fetch("https://api.brevo.com/v3/smtp/email", {
         method: "POST",
         headers: {
-          "api-key": context.env.BREVO_API_KEY,
+          "api-key": brevoKey,
           "content-type": "application/json",
           accept: "application/json",
         },
         body: JSON.stringify({
-          sender: { name: "Shinwari Hotel", email: context.env.BREVO_SENDER_EMAIL },
+          sender: { name: "Shinwari Hotel", email: brevoSender },
           to: [{ email }],
           subject,
           htmlContent: htmlBody,
@@ -95,19 +92,23 @@ export async function onRequestPost(context: { request: Request; env: Env }) {
       if (brevoRes.ok) {
         sent = true;
         provider = "brevo";
+      } else {
+        const errTxt = (await brevoRes.text()).slice(0, 160);
+        reasons.push(`Brevo ${brevoRes.status}: ${errTxt}`);
       }
+    } else {
+      reasons.push("Missing BREVO_API_KEY or BREVO_SENDER_EMAIL env var in Cloudflare Pages");
     }
 
-    // 2. Failover: Resend
-    if (!sent && context.env.RESEND_API_KEY && context.env.RESEND_FROM_EMAIL) {
+    if (!sent && resendKey && resendFrom) {
       const resendRes = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${context.env.RESEND_API_KEY}`,
+          Authorization: `Bearer ${resendKey}`,
           "content-type": "application/json",
         },
         body: JSON.stringify({
-          from: context.env.RESEND_FROM_EMAIL,
+          from: resendFrom,
           to: [email],
           subject,
           html: htmlBody,
@@ -117,20 +118,30 @@ export async function onRequestPost(context: { request: Request; env: Env }) {
       if (resendRes.ok) {
         sent = true;
         provider = "resend";
+      } else {
+        const errTxt = (await resendRes.text()).slice(0, 160);
+        reasons.push(`Resend ${resendRes.status}: ${errTxt}`);
       }
+    } else if (!sent) {
+      reasons.push("Missing RESEND_API_KEY or RESEND_FROM_EMAIL");
     }
 
     if (!sent) {
       return Response.json(
-        { ok: false, error: "Email provider not configured or rejected request." },
+        { ok: false, error: reasons.join(" | ") },
         { status: 503 }
       );
     }
 
-    const secret = context.env.OTP_SIGNING_SECRET || "";
-    const verificationToken = secret
-      ? await hmacHex(secret, `${email}:${otp}:${expiresAt}`)
-      : null;
+    const secret = (context.env.OTP_SIGNING_SECRET || "").trim();
+    if (!secret) {
+      return Response.json(
+        { ok: false, error: "Missing OTP_SIGNING_SECRET env var in Cloudflare Pages." },
+        { status: 503 }
+      );
+    }
+
+    const verificationToken = await hmacHex(secret, `${email}:${otp}:${expiresAt}`);
 
     return Response.json({
       ok: true,
