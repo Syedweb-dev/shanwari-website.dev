@@ -144,6 +144,15 @@ export default function UnifiedCommandCenter({
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [riderSession, setRiderSession] = useState<RiderSession | null>(null);
   const [loginLoading, setLoginLoading] = useState(false);
+  const [pendingOtp, setPendingOtp] = useState<{
+    role: "staff" | "rider";
+    email: string;
+    expiresAt: number;
+    verificationToken: string;
+    sessionPayload: Record<string, unknown>;
+  } | null>(null);
+  const [otpCodeInput, setOtpCodeInput] = useState("");
+  const [otpVerifying, setOtpVerifying] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState("");
@@ -433,6 +442,93 @@ export default function UnifiedCommandCenter({
     }
   }, [posProductId, products]);
 
+  const maskEmail = (em: string) => {
+    const [u, d] = em.split("@");
+    if (!d) return em;
+    return `${u.slice(0, 2)}***@${d}`;
+  };
+
+  const triggerEmailOtp = async (
+    role: "staff" | "rider",
+    otpEmail: string,
+    sessionPayload: Record<string, unknown>
+  ): Promise<boolean> => {
+    try {
+      const res = await fetch("/api/send-device-otp", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: otpEmail, role }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        expiresAt?: number;
+        verificationToken?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.ok || !json.verificationToken || !json.expiresAt) {
+        setAuthError(json.error || "Could not send verification OTP.");
+        return false;
+      }
+      setPendingOtp({
+        role,
+        email: otpEmail,
+        expiresAt: json.expiresAt,
+        verificationToken: json.verificationToken,
+        sessionPayload,
+      });
+      setOtpCodeInput("");
+      return true;
+    } catch {
+      setAuthError("OTP service unavailable.");
+      return false;
+    }
+  };
+
+  const handleVerifyEmailOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingOtp) return;
+    setAuthError("");
+    setOtpVerifying(true);
+    try {
+      const res = await fetch("/api/verify-device-otp", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          email: pendingOtp.email,
+          otp: otpCodeInput.trim(),
+          expiresAt: pendingOtp.expiresAt,
+          verificationToken: pendingOtp.verificationToken,
+        }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) {
+        setAuthError(json.error || "Incorrect OTP code.");
+        setOtpVerifying(false);
+        return;
+      }
+
+      if (pendingOtp.role === "rider") {
+        const nextRider = pendingOtp.sessionPayload as unknown as RiderSession;
+        localStorage.setItem("shinwari_rider_session", JSON.stringify(nextRider));
+        setRiderSession(nextRider);
+      } else {
+        const sp = pendingOtp.sessionPayload as { staff_token: string; label: string };
+        localStorage.setItem("shinwari_reception_unlocked", "true");
+        localStorage.setItem("shinwari_staff_token", sp.staff_token);
+        localStorage.setItem("shinwari_staff_label", sp.label);
+        setIsAdminUnlocked(false);
+        setTab("live_orders");
+        setUserEmail(sp.label);
+        loadAll();
+      }
+      setPendingOtp(null);
+      setOtpCodeInput("");
+    } catch {
+      setAuthError("Verification failed.");
+    }
+    setOtpVerifying(false);
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError("");
@@ -457,6 +553,12 @@ export default function UnifiedCommandCenter({
           pin: pw,
           session_token: riderData.session_token,
         };
+        const riderOtpEmail = String(riderData.otp_email || "").trim().toLowerCase();
+        if (riderOtpEmail && riderOtpEmail.includes("@")) {
+          await triggerEmailOtp("rider", riderOtpEmail, nextRider as unknown as Record<string, unknown>);
+          setLoginLoading(false);
+          return;
+        }
         localStorage.setItem("shinwari_rider_session", JSON.stringify(nextRider));
         setRiderSession(nextRider);
         setLoginLoading(false);
@@ -470,6 +572,15 @@ export default function UnifiedCommandCenter({
       });
       if (!staffErr && staffAuth?.ok && staffAuth?.staff_token) {
         const label = staffAuth.label || "Reception Desk";
+        const staffOtpEmail = String(staffAuth.otp_email || "").trim().toLowerCase();
+        if (staffOtpEmail && staffOtpEmail.includes("@")) {
+          await triggerEmailOtp("staff", staffOtpEmail, {
+            staff_token: staffAuth.staff_token,
+            label,
+          });
+          setLoginLoading(false);
+          return;
+        }
         localStorage.setItem("shinwari_reception_unlocked", "true");
         localStorage.setItem("shinwari_staff_token", staffAuth.staff_token);
         localStorage.setItem("shinwari_staff_label", label);
@@ -1358,6 +1469,54 @@ export default function UnifiedCommandCenter({
             {loginLoading ? "Verifying..." : "Sign In"}
           </button>
         </form>
+        {pendingOtp && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+            <form
+              onSubmit={handleVerifyEmailOtp}
+              className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#12161d] p-6 space-y-4 text-white shadow-2xl"
+            >
+              <div className="space-y-1">
+                <h3 className="text-lg font-bold">Verify Device</h3>
+                <p className="text-xs text-slate-400">
+                  Enter the 6-digit code sent to{" "}
+                  <span className="font-mono text-white">{maskEmail(pendingOtp.email)}</span>
+                </p>
+              </div>
+              <input
+                type="text"
+                inputMode="numeric"
+                required
+                maxLength={6}
+                value={otpCodeInput}
+                onChange={(e) => setOtpCodeInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="000000"
+                className="w-full rounded-lg bg-[#0d1015] border border-white/15 px-4 py-3 text-center font-mono text-2xl tracking-[0.35em] text-white focus:outline-none focus:border-white/40"
+              />
+              {authError && <div className="text-xs text-red-400">{authError}</div>}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingOtp(null);
+                    setOtpCodeInput("");
+                    setAuthError("");
+                  }}
+                  className="flex-1 rounded-lg border border-white/15 py-2.5 text-xs font-medium text-slate-300 hover:bg-white/5"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={otpVerifying || otpCodeInput.length !== 6}
+                  className="flex-1 rounded-lg bg-white text-zinc-950 disabled:opacity-50 py-2.5 text-xs font-bold hover:bg-slate-200"
+                >
+                  {otpVerifying ? "Verifying..." : "Verify & Sign In"}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
       </div>
     );
   }

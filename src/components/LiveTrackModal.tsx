@@ -28,8 +28,20 @@ export interface StoredActiveOrder {
   }>;
 }
 
+const RESET_EPOCH = "v68";
+
 export function readStoredActiveOrders(): StoredActiveOrder[] {
   if (typeof window === "undefined") return [];
+  try {
+    if (localStorage.getItem("shinwari_reset_epoch") !== RESET_EPOCH) {
+      localStorage.removeItem("shinwari_active_order");
+      localStorage.removeItem("shinwari_active_orders");
+      localStorage.setItem("shinwari_reset_epoch", RESET_EPOCH);
+      return [];
+    }
+  } catch {
+    // ignore
+  }
   const map = new Map<string, StoredActiveOrder>();
 
   const ingest = (item: unknown) => {
