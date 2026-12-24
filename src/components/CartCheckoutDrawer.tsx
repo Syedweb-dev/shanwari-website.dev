@@ -99,6 +99,10 @@ export default function CartCheckoutDrawer({
         setLng(pos.coords.longitude);
         setGpsStatus("Exact GPS Location Locked!");
         setShowGpsPrompt(false);
+        setTimeout(() => {
+          const form = document.getElementById("checkout-form") as HTMLFormElement | null;
+          if (form) form.requestSubmit();
+        }, 120);
       },
       () => {
         setGpsStatus("Location permission skipped — please write full address.");
@@ -131,9 +135,6 @@ export default function CartCheckoutDrawer({
       return;
     }
     if (orderType === "delivery" && (lat === null || lng === null)) {
-      setErrorMsg(
-        "Home Delivery ke liye Live GPS Location lock karna lazmi hai — neeche 'Lock Exact GPS Location (Required *)' button dabayein."
-      );
       setShowGpsPrompt(true);
       return;
     }
@@ -506,30 +507,10 @@ export default function CartCheckoutDrawer({
                           className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
                         />
 
-                        {/* 2-Step Custom GPS Pre-Permission Trigger */}
-                        <button
-                          type="button"
-                          onClick={() => setShowGpsPrompt(true)}
-                          className={`w-full flex items-center justify-between rounded-xl px-4 py-2.5 text-xs font-semibold border transition-all ${
-                            lat && lng
-                              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                              : "border-goldSoft/30 bg-gold/10 text-goldSoft hover:bg-gold/15"
-                          }`}
-                        >
-                          <span className="inline-flex items-center gap-2">
-                            {lat && lng ? (
-                              <CheckCircle2 className="h-4 w-4" />
-                            ) : (
-                              <Navigation className="h-4 w-4" />
-                            )}
-                            {lat !== null && lng !== null
-                              ? "Exact GPS Location Locked (Required ✓)"
-                              : "Lock Exact GPS Location (Required *)"}
-                          </span>
-                          <MapPin className="h-3.5 w-3.5" />
-                        </button>
-                        {gpsStatus && (
-                          <p className="text-[11px] text-zinc-400">{gpsStatus}</p>
+                        {lat !== null && lng !== null && (
+                          <p className="text-[11px] text-emerald-400/90 px-1">
+                            Location ready for rider.
+                          </p>
                         )}
                       </div>
                     )}
@@ -617,7 +598,7 @@ export default function CartCheckoutDrawer({
                       <span>Sending to Kitchen...</span>
                     </>
                   ) : (
-                    <span>Place Live Order • {formatRs(grandTotal)}</span>
+                    <span>Place Order • {formatRs(grandTotal)}</span>
                   )}
                 </button>
               </div>
@@ -635,10 +616,10 @@ export default function CartCheckoutDrawer({
                   <Navigation className="h-6 w-6 text-ember" />
                 </div>
                 <h4 className="font-display text-xl font-bold text-white">
-                  Share Exact Delivery Location
+                  Allow Location for Rider
                 </h4>
                 <p className="text-sm text-zinc-300 leading-relaxed">
-                  To help our rider reach your doorstep without calling for directions and activate our On-Time Guarantee, allow your browser to attach your GPS pin.
+                  Please allow us to track your location so our rider can reach your doorstep quickly.
                 </p>
                 <div className="flex gap-3 pt-2">
                   <button

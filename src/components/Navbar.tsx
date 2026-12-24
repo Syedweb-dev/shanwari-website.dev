@@ -197,7 +197,7 @@ export default function Navbar({
             </Link>
             <Link
               href="/about#mission-vision"
-              className="rounded-full px-3.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/15 hover:text-amber-100 transition-colors"
+              className="rounded-full px-3.5 py-2 text-xs font-medium text-white/85 hover:bg-white/10 hover:text-white transition-colors"
             >
               Mission &amp; Vision
             </Link>
@@ -310,7 +310,7 @@ export default function Navbar({
             <Link
               href="/about#mission-vision"
               onClick={() => setMobileOpen(false)}
-              className="block rounded-2xl px-4 py-3 text-sm font-semibold text-amber-200 hover:bg-white/10"
+              className="block rounded-2xl px-4 py-3 text-sm font-medium text-white/90 hover:bg-white/10"
             >
               Mission &amp; Vision
             </Link>
