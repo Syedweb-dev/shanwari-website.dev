@@ -3,11 +3,13 @@
   "appName": "Shinwari Hotel",
   "webDir": "out",
   "server": {
-    "androidScheme": "https"
+    "url": "https://shanwari-website-dev.pages.dev",
+    "androidScheme": "https",
+    "cleartext": false
   },
   "plugins": {
     "SplashScreen": {
-      "launchShowDuration": 1400,
+      "launchShowDuration": 1200,
       "launchAutoHide": true,
       "backgroundColor": "#0b0e14",
       "androidSplashResourceName": "splash",
