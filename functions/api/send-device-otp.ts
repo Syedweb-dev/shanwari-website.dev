@@ -1,10 +1,15 @@
 /**
  * Cloudflare Pages Function: POST /api/send-device-otp
- * Sends a 6-digit verification OTP using Brevo (300 free/day) with Resend failover.
+ * Priority order:
+ *   1. Google Apps Script (100/day free, instant, zero activation wait)
+ *   2. Brevo (300/day free failover)
+ *   3. Resend (100/day free failover)
  * Returns specific non-secret diagnostic messages if a provider rejects or env vars are missing.
  */
 
 interface Env {
+  APPS_SCRIPT_URL?: string;
+  APPS_SCRIPT_SECRET?: string;
   BREVO_API_KEY?: string;
   BREVO_SENDER_EMAIL?: string;
   RESEND_API_KEY?: string;
@@ -37,7 +42,7 @@ export async function onRequestPost(context: { request: Request; env: Env }) {
   try {
     const body = (await context.request.json()) as {
       email?: string;
-      role?: "staff" | "rider" | "admin";
+      role?: "staff" | "rider" | "admin" | "reset";
     };
 
     const email = (body.email || "").trim().toLowerCase();
@@ -47,14 +52,19 @@ export async function onRequestPost(context: { request: Request; env: Env }) {
 
     const otp = generate6DigitOtp();
     const expiresAt = Date.now() + 10 * 60 * 1000;
-    const subject = "Your Shinwari Hotel Verification Code";
-    const textBody = `Your verification code is: ${otp}\n\nValid for 10 minutes. Do not share this code.`;
+    const isReset = body.role === "reset";
+    const subject = isReset
+      ? "Shinwari Hotel Password Reset Code"
+      : "Your Shinwari Hotel Verification Code";
+    const heading = isReset ? "Password Reset Code" : "Shinwari Hotel Verification";
+    const subtitle = isReset
+      ? "Use this 6-digit code to reset your Control Panel password:"
+      : `Use this code to verify your login (${(body.role || "staff").toUpperCase()}):`;
+    const textBody = `${subtitle}\n\n${otp}\n\nValid for 10 minutes. Do not share this code.`;
     const htmlBody = `
       <div style="font-family:system-ui,sans-serif;max-width:420px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:12px;">
-        <h2 style="margin:0 0 12px;font-size:18px;color:#111827;">Shinwari Hotel Verification</h2>
-        <p style="margin:0 0 16px;font-size:14px;color:#4b5563;">
-          Use this code to verify your login (${(body.role || "staff").toUpperCase()}):
-        </p>
+        <h2 style="margin:0 0 12px;font-size:18px;color:#111827;">${heading}</h2>
+        <p style="margin:0 0 16px;font-size:14px;color:#4b5563;">${subtitle}</p>
         <div style="font-size:32px;font-weight:700;letter-spacing:6px;color:#111827;background:#f3f4f6;padding:14px;text-align:center;border-radius:8px;">
           ${otp}
         </div>
@@ -68,12 +78,52 @@ export async function onRequestPost(context: { request: Request; env: Env }) {
     let sent = false;
     let provider = "";
 
+    const appsScriptUrl = (context.env.APPS_SCRIPT_URL || "").trim();
+    const appsScriptSecret = (context.env.APPS_SCRIPT_SECRET || "").trim();
     const brevoKey = (context.env.BREVO_API_KEY || "").trim();
     const brevoSender = (context.env.BREVO_SENDER_EMAIL || "").trim();
     const resendKey = (context.env.RESEND_API_KEY || "").trim();
     const resendFrom = (context.env.RESEND_FROM_EMAIL || "").trim();
 
-    if (brevoKey && brevoSender) {
+    // 1. Primary: Google Apps Script (free Gmail sender, zero approval wait)
+    if (appsScriptUrl && appsScriptSecret) {
+      try {
+        const gsRes = await fetch(appsScriptUrl, {
+          method: "POST",
+          redirect: "follow",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            secret: appsScriptSecret,
+            to: email,
+            subject,
+            html: htmlBody,
+            text: textBody,
+          }),
+        });
+        const gsText = await gsRes.text();
+        let gsJson: { ok?: boolean; error?: string } | null = null;
+        try {
+          gsJson = JSON.parse(gsText);
+        } catch {
+          gsJson = null;
+        }
+        if (gsRes.ok && gsJson?.ok) {
+          sent = true;
+          provider = "gmail-apps-script";
+        } else {
+          reasons.push(
+            `AppsScript ${gsRes.status}: ${gsJson?.error || gsText.slice(0, 140)}`
+          );
+        }
+      } catch (e) {
+        reasons.push(`AppsScript network error: ${String(e).slice(0, 120)}`);
+      }
+    } else {
+      reasons.push("Missing APPS_SCRIPT_URL or APPS_SCRIPT_SECRET");
+    }
+
+    // 2. Failover: Brevo
+    if (!sent && brevoKey && brevoSender) {
       const brevoRes = await fetch("https://api.brevo.com/v3/smtp/email", {
         method: "POST",
         headers: {
@@ -96,10 +146,9 @@ export async function onRequestPost(context: { request: Request; env: Env }) {
         const errTxt = (await brevoRes.text()).slice(0, 160);
         reasons.push(`Brevo ${brevoRes.status}: ${errTxt}`);
       }
-    } else {
-      reasons.push("Missing BREVO_API_KEY or BREVO_SENDER_EMAIL env var in Cloudflare Pages");
     }
 
+    // 3. Failover: Resend
     if (!sent && resendKey && resendFrom) {
       const resendRes = await fetch("https://api.resend.com/emails", {
         method: "POST",
@@ -122,8 +171,6 @@ export async function onRequestPost(context: { request: Request; env: Env }) {
         const errTxt = (await resendRes.text()).slice(0, 160);
         reasons.push(`Resend ${resendRes.status}: ${errTxt}`);
       }
-    } else if (!sent) {
-      reasons.push("Missing RESEND_API_KEY or RESEND_FROM_EMAIL");
     }
 
     if (!sent) {

@@ -170,6 +170,16 @@ export default function UnifiedCommandCenter({
   const [totpCodeInput, setTotpCodeInput] = useState("");
   const [totpVerifying, setTotpVerifying] = useState(false);
   const [totpCopied, setTotpCopied] = useState(false);
+  const [resetModal, setResetModal] = useState<{
+    email: string;
+    expiresAt: number;
+    verificationToken: string;
+  } | null>(null);
+  const [resetOtp, setResetOtp] = useState("");
+  const [resetNewPw, setResetNewPw] = useState("");
+  const [showResetPw, setShowResetPw] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetSuccess, setResetSuccess] = useState("");
   const [authError, setAuthError] = useState("");
   const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(false);
   const [adminUnlockPin, setAdminUnlockPin] = useState("");
@@ -559,13 +569,35 @@ export default function UnifiedCommandCenter({
         localStorage.setItem("shinwari_rider_session", JSON.stringify(nextRider));
         setRiderSession(nextRider);
       } else {
-        const sp = pendingOtp.sessionPayload as { staff_token: string; label: string };
+        const sp = pendingOtp.sessionPayload as {
+          staff_token?: string;
+          loginId?: string;
+          password?: string;
+          label: string;
+        };
+        let finalToken = sp.staff_token || "";
+        let finalLabel = sp.label || "Reception Desk";
+        if (!finalToken && sp.loginId && sp.password) {
+          const { data: sessData, error: sessErr } = await supabase.rpc(
+            "issue_staff_session_after_otp",
+            { p_login_id: sp.loginId, p_password: sp.password }
+          );
+          if (sessErr || !sessData?.ok || !sessData?.staff_token) {
+            setAuthError(sessErr?.message || "Session create nahi ho saki. Dobara try karein.");
+            setOtpVerifying(false);
+            return;
+          }
+          finalToken = sessData.staff_token;
+          finalLabel = sessData.label || finalLabel;
+        }
         localStorage.setItem("shinwari_reception_unlocked", "true");
-        localStorage.setItem("shinwari_staff_token", sp.staff_token);
-        localStorage.setItem("shinwari_staff_label", sp.label);
+        localStorage.setItem("shinwari_staff_token", finalToken);
+        localStorage.setItem("shinwari_staff_label", finalLabel);
+        // Kick any previously logged-in browser/device in <100ms
+        broadcastOrderPulse("session_revoked", { active_token: finalToken });
         setIsAdminUnlocked(false);
         setTab("live_orders");
-        setUserEmail(sp.label);
+        setUserEmail(finalLabel);
         loadAll();
       }
       setPendingOtp(null);
@@ -619,6 +651,89 @@ export default function UnifiedCommandCenter({
     }
   };
 
+  const handleStartForgotPassword = async () => {
+    setAuthError("");
+    setResetSuccess("");
+    setResetBusy(true);
+    try {
+      const { data: recData, error: recErr } = await supabase.rpc("get_staff_recovery_email");
+      if (recErr || !recData?.ok || !recData?.email) {
+        setAuthError(recErr?.message || recData?.error || "Recovery Gmail configured nahi hai.");
+        return;
+      }
+      const res = await fetch("/api/send-device-otp", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: recData.email, role: "reset" }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        expiresAt?: number;
+        verificationToken?: string;
+      };
+      if (!res.ok || !json.ok || !json.verificationToken || !json.expiresAt) {
+        setAuthError(json.error || "Reset OTP send nahi ho saka.");
+        return;
+      }
+      setResetOtp("");
+      setResetNewPw("");
+      setResetModal({
+        email: recData.email,
+        expiresAt: json.expiresAt,
+        verificationToken: json.verificationToken,
+      });
+    } catch {
+      setAuthError("Reset OTP service unavailable.");
+    } finally {
+      setResetBusy(false);
+    }
+  };
+
+  const handleConfirmResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetModal) return;
+    if (resetNewPw.trim().length < 6) {
+      setAuthError("Naya password kam az kam 6 characters ka hona chahiye.");
+      return;
+    }
+    setResetBusy(true);
+    setAuthError("");
+    try {
+      const vRes = await fetch("/api/verify-device-otp", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          email: resetModal.email,
+          otp: resetOtp.trim(),
+          expiresAt: resetModal.expiresAt,
+          verificationToken: resetModal.verificationToken,
+        }),
+      });
+      const vJson = (await vRes.json()) as { ok?: boolean; error?: string };
+      if (!vRes.ok || !vJson.ok) {
+        setAuthError(vJson.error || "Ghalat 6-digit reset code.");
+        return;
+      }
+      const { data: rData, error: rErr } = await supabase.rpc("reset_staff_password_with_otp", {
+        p_new_password: resetNewPw.trim(),
+      });
+      if (rErr || !rData?.ok) {
+        setAuthError(rErr?.message || rData?.error || "Password reset nahi ho saka.");
+        return;
+      }
+      setPassword(resetNewPw.trim());
+      setResetModal(null);
+      setResetOtp("");
+      setResetNewPw("");
+      setResetSuccess("Password update ho gaya! Ab naye password se Sign In karein.");
+    } catch {
+      setAuthError("Password reset karne mein masla aaya.");
+    } finally {
+      setResetBusy(false);
+    }
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError("");
@@ -667,6 +782,15 @@ export default function UnifiedCommandCenter({
       }
       if (staffAuth?.locked) {
         setAuthError("Too many failed attempts. 15 minute baad dobara try karein.");
+        setLoginLoading(false);
+        return;
+      }
+      if (staffAuth?.ok && staffAuth?.requires_email_otp && staffAuth?.otp_email) {
+        await triggerEmailOtp("staff", String(staffAuth.otp_email).trim().toLowerCase(), {
+          loginId: id,
+          password: pw,
+          label: staffAuth.label || "Reception Desk",
+        });
         setLoginLoading(false);
         return;
       }
@@ -1603,6 +1727,11 @@ export default function UnifiedCommandCenter({
               </div>
             </div>
           </div>
+          {resetSuccess && (
+            <div className="rounded-xl bg-emerald-500/20 border border-emerald-400/40 p-3 text-xs text-emerald-200">
+              {resetSuccess}
+            </div>
+          )}
           <button
             type="submit"
             disabled={loginLoading}
@@ -1610,6 +1739,16 @@ export default function UnifiedCommandCenter({
           >
             {loginLoading ? "Verifying..." : "Sign In"}
           </button>
+          <div className="text-center">
+            <button
+              type="button"
+              disabled={resetBusy}
+              onClick={handleStartForgotPassword}
+              className="text-xs text-zinc-400 hover:text-goldSoft underline underline-offset-4 transition disabled:opacity-60"
+            >
+              {resetBusy ? "Sending reset code..." : "Forgot Password?"}
+            </button>
+          </div>
         </form>
         {pendingTotp && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
@@ -1682,6 +1821,74 @@ export default function UnifiedCommandCenter({
                   className="flex-1 rounded-lg bg-gold text-zinc-950 disabled:opacity-50 py-2.5 text-xs font-bold hover:bg-amber-300"
                 >
                   {totpVerifying ? "Verifying..." : "Verify & Sign In"}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+        {resetModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
+            <form
+              onSubmit={handleConfirmResetPassword}
+              className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#12161d] p-6 space-y-4 text-white shadow-2xl"
+            >
+              <div className="space-y-1">
+                <h3 className="text-lg font-bold">Reset Password</h3>
+                <p className="text-xs text-slate-400">
+                  6-digit reset code bhej diya gaya hai{" "}
+                  <span className="font-mono text-white">{maskEmail(resetModal.email)}</span> par.
+                </p>
+              </div>
+              <input
+                type="text"
+                inputMode="numeric"
+                required
+                autoFocus
+                maxLength={6}
+                value={resetOtp}
+                onChange={(e) => setResetOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="000000"
+                className="w-full rounded-lg bg-[#0d1015] border border-white/15 px-4 py-3 text-center font-mono text-2xl tracking-[0.35em] text-white focus:outline-none focus:border-white/40"
+              />
+              <div className="relative">
+                <input
+                  type={showResetPw ? "text" : "password"}
+                  required
+                  minLength={6}
+                  value={resetNewPw}
+                  onChange={(e) => setResetNewPw(e.target.value)}
+                  placeholder="New Password (min 6 chars)"
+                  className="w-full rounded-lg bg-[#0d1015] border border-white/15 px-4 py-3 pr-11 text-sm text-white placeholder-zinc-400 focus:outline-none focus:border-white/40"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowResetPw((prev) => !prev)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-zinc-400 hover:text-white"
+                  aria-label="Toggle password visibility"
+                >
+                  {showResetPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              {authError && <div className="text-xs text-red-400">{authError}</div>}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetModal(null);
+                    setResetOtp("");
+                    setResetNewPw("");
+                    setAuthError("");
+                  }}
+                  className="flex-1 rounded-lg border border-white/15 py-2.5 text-xs font-medium text-slate-300 hover:bg-white/5"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={resetBusy || resetOtp.length !== 6 || resetNewPw.trim().length < 6}
+                  className="flex-1 rounded-lg bg-gold text-zinc-950 disabled:opacity-50 py-2.5 text-xs font-bold hover:bg-amber-300"
+                >
+                  {resetBusy ? "Saving..." : "Reset Password"}
                 </button>
               </div>
             </form>
