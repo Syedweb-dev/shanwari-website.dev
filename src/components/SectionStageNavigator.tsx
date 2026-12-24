@@ -76,8 +76,8 @@ export default function SectionStageNavigator() {
         });
       },
       {
-        threshold: [0.08, 0.35],
-        rootMargin: "-4% 0px -6% 0px",
+        threshold: [0.18, 0.45],
+        rootMargin: "-14% 0px -14% 0px",
       }
     );
 

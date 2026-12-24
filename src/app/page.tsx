@@ -53,21 +53,8 @@ import {
   FloatingThemeSwitcher,
 } from "@/components/ThemeToggle";
 
-function SectionAmbientGlow({ align = "left" }: { align?: "left" | "right" }) {
-  return (
-    <div className="relative h-14 w-full overflow-hidden pointer-events-none flex items-center justify-center">
-      <div
-        className={`shinwari-ambient-mist absolute top-1/2 -translate-y-1/2 h-44 w-[520px] rounded-full transition-opacity duration-500 ${
-          align === "left" ? "-left-24" : "-right-24"
-        }`}
-      />
-      <div className="relative mx-auto w-full max-w-5xl h-[2px] overflow-hidden rounded-full">
-        <div className="shinwari-divider-track h-full w-full" />
-        <div className="animate-shine absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white to-transparent opacity-90" />
-      </div>
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-white shadow-[0_0_14px_3px_rgba(255,255,255,0.75)]" />
-    </div>
-  );
+function SectionAmbientGlow(_props: { align?: "left" | "right" }) {
+  return null;
 }
 
 export default function HomePage() {
@@ -524,10 +511,6 @@ export default function HomePage() {
         className="relative z-10 py-20 px-4 sm:px-6 mx-auto max-w-7xl"
       >
         <div className="flex flex-col items-center text-center gap-3 mb-10">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 border border-amber-400/25 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-300">
-            <Flame className="h-3.5 w-3.5" />
-            Charcoal Combo Offers
-          </span>
           <h2
             className={`font-display text-3xl sm:text-5xl font-bold tracking-tight ${
               isDark ? "text-white" : "text-zinc-950"
@@ -543,10 +526,10 @@ export default function HomePage() {
             Complete Shinwari combo platters, karahi packages &amp; cold drink bundles.
           </p>
           <Link
-            href="/menu"
+            href="/deals"
             className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-amber-300 px-6 py-2.5 text-xs font-extrabold text-zinc-950 shadow-lg transition-transform hover:scale-105"
           >
-            <span>Explore Full Menu</span>
+            <span>All Deals</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
@@ -575,17 +558,17 @@ export default function HomePage() {
         viewport={{ once: true, amount: 0.08 }}
             className="relative z-10 py-16 px-4 sm:px-6 mx-auto max-w-7xl"
           >
-            <div className="mb-8">
+            <div className="flex flex-col items-center text-center gap-2.5 mb-10">
               <h2
-                className={`mt-1 font-display text-3xl sm:text-4xl font-bold ${
+                className={`font-display text-3xl sm:text-5xl font-bold tracking-tight ${
                   isDark ? "text-white" : "text-zinc-950"
                 }`}
               >
                 {settings.sections.specialties.title}
               </h2>
               <p
-                className={`mt-1.5 text-sm ${
-                  isDark ? "text-slate-300" : "text-zinc-600"
+                className={`max-w-xl text-sm sm:text-base ${
+                  isDark ? "text-orange-100/75" : "text-zinc-600"
                 }`}
               >
                 {settings.sections.specialties.subtitle}
@@ -615,16 +598,14 @@ export default function HomePage() {
         viewport={{ once: true, amount: 0.08 }}
         className="relative z-10 py-16 px-4 sm:px-6 mx-auto max-w-7xl"
       >
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
-          <div>
-            <h2
-              className={`mt-1 font-display text-3xl sm:text-4xl font-bold ${
-                isDark ? "text-white" : "text-zinc-950"
-              }`}
-            >
-              Full Kitchen Menu
-            </h2>
-          </div>
+        <div className="flex flex-col items-center text-center gap-5 mb-10">
+          <h2
+            className={`font-display text-3xl sm:text-5xl font-bold tracking-tight ${
+              isDark ? "text-white" : "text-zinc-950"
+            }`}
+          >
+            Full Kitchen Menu
+          </h2>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative w-full sm:w-60">
@@ -716,110 +697,92 @@ export default function HomePage() {
 
       <SectionAmbientGlow align="left" />
 
-      {/* Section 4: The Shinwari Fire & Owner */}
+      {/* Section 4: The Shinwari Fire — Open Full-Bleed Editorial Band (Zero Boxes) */}
+      <div className="shinwari-band-about w-full">
       <motion.section
         id="about"
-        initial={{ opacity: 0, y: 24 }}
+        initial={{ opacity: 0, y: 20 }}
         whileInView={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        viewport={{ once: true, amount: 0.1 }}
-        className="relative z-10 py-16 px-4 sm:px-6 mx-auto max-w-7xl space-y-6"
+        viewport={{ once: false, amount: 0.22 }}
+        className="relative z-10 py-24 px-4 sm:px-6 mx-auto max-w-5xl text-center space-y-10"
       >
-        <div className="glass-adaptive rounded-3xl p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-7 space-y-4">
-            <h2
-              className={`font-display text-3xl sm:text-4xl font-bold ${
-                isDark ? "text-white" : "text-zinc-950"
-              }`}
-            >
-              {settings.sections.about.title || "The Shinwari Fire"}
-            </h2>
-            <p
-              className={`text-sm sm:text-base leading-relaxed ${
-                isDark ? "text-slate-300" : "text-zinc-700"
-              }`}
-            >
-              {settings.sections.about.body && settings.sections.about.body.length > 40
-                ? settings.sections.about.body
-                : "Born from the timeless dastarkhwan traditions of Khyber & Peshawar, every karahi at Shinwari Hotel is seared over blazing natural charcoal in heavy hand-beaten iron woks. Using only fresh hand-cut mutton, vine-ripened tomatoes, crushed black pepper, and zero artificial shortcuts, we bring the unmistakable aroma of live Shinwari fire straight to your table."}
-            </p>
-            <div className="grid grid-cols-3 gap-3 pt-2">
-              <div className={`rounded-2xl p-3 border ${isDark ? "bg-white/[0.04] border-white/10" : "bg-zinc-50 border-zinc-200"}`}>
-                <div className="text-lg font-black text-goldSoft">100%</div>
-                <div className="text-[11px] opacity-80">Fresh Halal Mutton</div>
-              </div>
-              <div className={`rounded-2xl p-3 border ${isDark ? "bg-white/[0.04] border-white/10" : "bg-zinc-50 border-zinc-200"}`}>
-                <div className="text-lg font-black text-goldSoft">Live</div>
-                <div className="text-[11px] opacity-80">Charcoal Iron Karahi</div>
-              </div>
-              <div className={`rounded-2xl p-3 border ${isDark ? "bg-white/[0.04] border-white/10" : "bg-zinc-50 border-zinc-200"}`}>
-                <div className="text-lg font-black text-goldSoft">{sla.promised_minutes}m</div>
-                <div className="text-[11px] opacity-80">On-Time Guarantee</div>
-              </div>
-            </div>
-            <div className="pt-2 flex flex-wrap gap-3">
-              <Link
-                href="/about"
-                className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-6 py-3 text-xs font-extrabold text-zinc-950 shadow-lg"
-              >
-                {settings.sections.about.cta_label || "Read Our Story & About"}
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/about#mission-vision"
-                className={`inline-flex items-center gap-2 rounded-full px-5 py-3 text-xs font-bold transition ${
-                  isDark
-                    ? "bg-white/10 hover:bg-white/20 text-white"
-                    : "bg-zinc-100 hover:bg-zinc-200 text-zinc-900"
-                }`}
-              >
-                Mission &amp; Vision
-              </Link>
-            </div>
-          </div>
-
-          {/* Owner / Founder Spotlight Card */}
-          <div
-            className={`lg:col-span-5 rounded-3xl p-6 border flex flex-col sm:flex-row lg:flex-col items-center sm:items-start lg:items-center text-center sm:text-left lg:text-center gap-4 ${
-              isDark
-                ? "bg-white/[0.04] border-white/10"
-                : "bg-white border-zinc-200 shadow-sm"
+        <div className="space-y-4">
+          <h2
+            className={`font-display text-4xl sm:text-5xl font-bold tracking-tight ${
+              isDark ? "text-white" : "text-zinc-950"
             }`}
           >
-            {settings.sections.owner?.image_url?.trim() && (
-              <img
-                src={settings.sections.owner.image_url}
-                alt={settings.sections.owner?.name || "Owner — Shinwari Hotel"}
-                loading="lazy"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).style.display = "none";
-                }}
-                className="h-24 w-24 rounded-2xl object-cover shrink-0 shadow-lg"
-              />
-            )}
-            <div className="space-y-1.5">
-              <div className="text-[11px] font-bold uppercase tracking-widest text-goldSoft">
-                {settings.sections.owner?.role || "Founder & Host"}
-              </div>
-              <h3
-                className={`font-display text-xl font-bold ${
-                  isDark ? "text-white" : "text-zinc-950"
-                }`}
-              >
-                {settings.sections.owner?.name || "Shinwari Hospitality"}
-              </h3>
-              <p
-                className={`text-xs leading-relaxed ${
-                  isDark ? "text-slate-300" : "text-zinc-600"
-                }`}
-              >
-                {settings.sections.owner?.bio ||
-                  "Committed to serving honest Peshawari flavors, generous portions, and warm Pakistani hospitality every single day."}
-              </p>
-            </div>
+            {settings.sections.about.title || "The Shinwari Fire"}
+          </h2>
+          <p
+            className={`mx-auto max-w-2xl text-sm sm:text-base leading-relaxed ${
+              isDark ? "text-rose-100/80" : "text-zinc-700"
+            }`}
+          >
+            {settings.sections.about.body && settings.sections.about.body.length > 40
+              ? settings.sections.about.body
+              : "Born from the timeless dastarkhwan traditions of Khyber & Peshawar, every karahi at Shinwari Hotel is seared over blazing natural charcoal in heavy hand-beaten iron woks. Using only fresh hand-cut mutton, vine-ripened tomatoes, crushed black pepper, and zero artificial shortcuts, we bring the unmistakable aroma of live Shinwari fire straight to your table."}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-3 gap-6 max-w-2xl mx-auto py-4 border-y border-white/10">
+          <div>
+            <div className="text-2xl sm:text-3xl font-black text-goldSoft">100%</div>
+            <div className="mt-1 text-xs opacity-75">Fresh Halal Mutton</div>
+          </div>
+          <div>
+            <div className="text-2xl sm:text-3xl font-black text-goldSoft">Live</div>
+            <div className="mt-1 text-xs opacity-75">Charcoal Iron Karahi</div>
+          </div>
+          <div>
+            <div className="text-2xl sm:text-3xl font-black text-goldSoft">{sla.promised_minutes}m</div>
+            <div className="mt-1 text-xs opacity-75">On-Time Guarantee</div>
           </div>
         </div>
+
+        <div className="flex flex-col items-center gap-3">
+          {settings.sections.owner?.image_url?.trim() && (
+            <img
+              src={settings.sections.owner.image_url}
+              alt={settings.sections.owner?.name || "Owner — Shinwari Hotel"}
+              loading="lazy"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).style.display = "none";
+              }}
+              className="h-20 w-20 rounded-full object-cover shadow-xl ring-2 ring-amber-400/30"
+            />
+          )}
+          <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-goldSoft">
+            {settings.sections.owner?.role || "Founder & Host"} · {settings.sections.owner?.name || "Shinwari Hospitality"}
+          </div>
+          <p className={`max-w-lg text-xs sm:text-sm ${isDark ? "text-slate-300/90" : "text-zinc-600"}`}>
+            {settings.sections.owner?.bio ||
+              "Committed to serving honest Peshawari flavors, generous portions, and warm Pakistani hospitality every single day."}
+          </p>
+        </div>
+
+        <div className="pt-1 flex flex-wrap items-center justify-center gap-3">
+          <Link
+            href="/about"
+            className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-6 py-3 text-xs font-extrabold text-zinc-950 shadow-lg transition-transform hover:scale-105"
+          >
+            {settings.sections.about.cta_label || "Read Our Story & About"}
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+          <Link
+            href="/about#mission-vision"
+            className={`inline-flex items-center gap-2 rounded-full px-6 py-3 text-xs font-bold transition ${
+              isDark
+                ? "bg-white/10 hover:bg-white/20 text-white"
+                : "bg-zinc-100 hover:bg-zinc-200 text-zinc-900"
+            }`}
+          >
+            Mission &amp; Vision
+          </Link>
+        </div>
       </motion.section>
+      </div>
 
       <TopVideosSection config={settings.sections.top_videos} theme={theme} />
 

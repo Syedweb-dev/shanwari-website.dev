@@ -314,8 +314,8 @@ button, a, [role="button"] {
     radial-gradient(ellipse 72% 55% at 50% 0%, rgba(217, 119, 6, 0.22), transparent 72%),
     radial-gradient(ellipse 60% 50% at 88% 85%, rgba(180, 83, 9, 0.16), transparent 65%),
     linear-gradient(180deg, #1b120b 0%, #24160e 52%, #140f0c 100%);
-  border-top: 1px solid rgba(251, 191, 36, 0.14);
-  border-bottom: 1px solid rgba(251, 191, 36, 0.1);
+  background-image: radial-gradient(ellipse 72% 55% at 50% 0%, rgba(217, 119, 6, 0.24), transparent 72%), radial-gradient(ellipse 60% 50% at 88% 85%, rgba(180, 83, 9, 0.16), transparent 65%), radial-gradient(rgba(251, 191, 36, 0.06) 1px, transparent 1px), linear-gradient(180deg, #1b120b 0%, #24160e 52%, #140f0c 100%);
+  background-size: auto, auto, 32px 32px, auto;
 }
 
 .shinwari-band-specials {
@@ -323,7 +323,8 @@ button, a, [role="button"] {
   background:
     radial-gradient(ellipse 65% 55% at 15% 25%, rgba(194, 65, 12, 0.16), transparent 68%),
     linear-gradient(180deg, #141010 0%, #1e1513 55%, #110f12 100%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background-image: radial-gradient(ellipse 65% 55% at 15% 25%, rgba(194, 65, 12, 0.18), transparent 68%), radial-gradient(rgba(251, 146, 60, 0.05) 1px, transparent 1px), linear-gradient(180deg, #141010 0%, #1e1513 55%, #110f12 100%);
+  background-size: auto, 30px 30px, auto;
 }
 
 .shinwari-band-menu {
@@ -332,17 +333,23 @@ button, a, [role="button"] {
     radial-gradient(ellipse 70% 55% at 82% 15%, rgba(16, 185, 129, 0.12), transparent 68%),
     radial-gradient(ellipse 55% 45% at 12% 85%, rgba(217, 119, 6, 0.1), transparent 62%),
     linear-gradient(180deg, #0d1412 0%, #131e1a 52%, #0e1316 100%);
-  border-top: 1px solid rgba(52, 211, 153, 0.12);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background-image: radial-gradient(ellipse 70% 55% at 82% 15%, rgba(16, 185, 129, 0.14), transparent 68%), radial-gradient(ellipse 55% 45% at 12% 85%, rgba(217, 119, 6, 0.11), transparent 62%), radial-gradient(rgba(52, 211, 153, 0.05) 1px, transparent 1px), linear-gradient(180deg, #0d1412 0%, #131e1a 52%, #0e1316 100%);
+  background-size: auto, auto, 34px 34px, auto;
 }
 
-#about {
+.shinwari-band-about {
   position: relative;
-  border-radius: 28px;
   background:
-    radial-gradient(ellipse 65% 55% at 50% 0%, rgba(185, 28, 28, 0.14), transparent 70%),
-    linear-gradient(180deg, rgba(28, 16, 16, 0.92) 0%, rgba(18, 12, 13, 0.96) 100%);
-  border: 1px solid rgba(248, 113, 113, 0.12);
+    radial-gradient(circle at 20% 25%, rgba(220, 38, 38, 0.12), transparent 40%),
+    radial-gradient(circle at 80% 75%, rgba(217, 119, 6, 0.1), transparent 42%),
+    radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(180deg, #1b1010 0%, #231312 52%, #130e10 100%);
+  background-size: auto, auto, 28px 28px, auto;
+}
+#about {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
 }
 
 html[data-theme="light"] .shinwari-band-deals {
