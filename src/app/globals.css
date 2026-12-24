@@ -4,13 +4,13 @@
 
 :root,
 html[data-theme="dark"] {
-  --bg-page: #0f1218;
+  --bg-page: #120d09;
   --text-main: #ffffff;
   --text-muted: #cbd5e1;
-  --glass-bg: rgba(24, 29, 39, 0.92);
+  --glass-bg: rgba(24, 17, 12, 0.94);
   --glass-card-hover: rgba(34, 41, 56, 0.98);
   --pill-bg: rgba(255, 255, 255, 0.12);
-  --surface-elevated: #181d27;
+  --surface-elevated: #1b130d;
   --accent-gold: #e5be53;
 }
 

@@ -31,7 +31,7 @@ import {
 import Navbar from "@/components/Navbar";
 import HeroKenBurns from "@/components/HeroKenBurns";
 import HeroFireBase from "@/components/HeroFireBase";
-import HeroScrollVideo from "@/components/HeroScrollVideo";
+import CinematicDeckStage from "@/components/CinematicDeckStage";
 import StatsStrip from "@/components/StatsStrip";
 import MarqueeRow from "@/components/MarqueeRow";
 import DeliveryGuaranteeShowcase from "@/components/DeliveryGuaranteeShowcase";
@@ -610,34 +610,37 @@ export default function HomePage() {
       />
 
       <FloatingThemeSwitcher theme={theme} onToggle={toggleTheme} />
-      <SectionStageNavigator />
       <LiveDealsButton
         count={activeLiveDeals.length}
         onClick={() => setDealsDrawerOpen(true)}
       />
 
-      <HeroScrollVideo
+      <CinematicDeckStage
         hotelName={settings.hotel_name}
         promisedMinutes={sla.promised_minutes}
         videoSrc="/videos/hero-walkin.mp4"
-        posterSrc="/images/dastarkhwan-table.jpg"
-        onScrollToMenu={() => {
-          document.getElementById("menu")?.scrollIntoView({ behavior: "smooth" });
-        }}
-        onOpenDeals={() => setDealsDrawerOpen(true)}
-      />
-
-      {/* v82 Stage 1: Full Kitchen Menu (FIRST right below Hero & Stats) */}
-      <DishStageShowcase
-        id="menu"
-        heading="Full Kitchen Menu"
-        subtitle="Fresh mutton karahi, charcoal tikka, and hand-beaten naan — served straight from the iron wok."
-        products={filteredMenu.length > 0 ? filteredMenu : products.length > 0 ? products : SHOWCASE_FALLBACK_PRODUCTS}
-        paletteOffset={2}
-        bgImageSrc="/images/dastarkhwan-table.jpg"
-        dishShape="circle"
-        actionHref="/menu"
-        actionLabel="Browse Full Menu Grid"
+        menuProducts={
+          filteredMenu.length > 0
+            ? filteredMenu
+            : products.length > 0
+              ? products
+              : SHOWCASE_FALLBACK_PRODUCTS
+        }
+        dealProducts={
+          allDeals.length > 0
+            ? allDeals
+            : SHOWCASE_FALLBACK_PRODUCTS.filter((x) => x.is_deal)
+        }
+        specialProducts={
+          specials.length > 0
+            ? specials
+            : SHOWCASE_FALLBACK_PRODUCTS.filter((x) => x.is_special)
+        }
+        specialTitle={settings.sections.specialties.title || "Chef's Signature Cuts"}
+        specialSubtitle={
+          settings.sections.specialties.subtitle ||
+          "Traditional namkeen dumba karahi & smoky seekh kebab."
+        }
         onViewDetails={(item) =>
           item.is_deal ? setSelectedDeal(item) : setSelectedProduct(item)
         }
@@ -648,39 +651,7 @@ export default function HomePage() {
             setSelectedProduct(item);
           }
         }}
-      />
-
-      {/* v82 Stage 2: Our Deals (SECOND) */}
-      <DishStageShowcase
-        id="deals"
-        heading="Our Deals"
-        subtitle="Complete Shinwari combo platters, karahi packages & cold drink bundles."
-        products={allDeals.length > 0 ? allDeals : SHOWCASE_FALLBACK_PRODUCTS.filter((x) => x.is_deal)}
-        paletteOffset={0}
-        bgImageSrc="/images/bg-deals-stage.jpg"
-        dishShape="rounded"
-        actionHref="/deals"
-        actionLabel="View All Deals"
-        onViewDetails={(item) => setSelectedDeal(item)}
-        onOrder={(item) =>
-          handleAddToCart(item, "Combo Deal", item.base_price, [], 1)
-        }
-      />
-
-      {/* v82 Stage 3: Chef's Signature Cuts (THIRD) */}
-      <DishStageShowcase
-        id="specialties"
-        heading={settings.sections.specialties.title || "Chef's Signature Cuts"}
-        subtitle={
-          settings.sections.specialties.subtitle ||
-          "Traditional namkeen dumba karahi & smoky seekh kebab."
-        }
-        products={specials.length > 0 ? specials : SHOWCASE_FALLBACK_PRODUCTS.filter((x) => x.is_special)}
-        paletteOffset={1}
-        bgImageSrc="/images/bg-charcoal-stage.jpg"
-        dishShape="rounded"
-        onViewDetails={(item) => setSelectedProduct(item)}
-        onOrder={(item) => setSelectedProduct(item)}
+        onOpenDealsDrawer={() => setDealsDrawerOpen(true)}
       />
 
       <DeliveryGuaranteeShowcase sla={sla} theme={theme} />
