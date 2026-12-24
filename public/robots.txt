@@ -1,7 +1,0 @@
-User-agent: *
-Allow: /
-Disallow: /control/
-Disallow: /control/
-Disallow: /rider/
-
-Sitemap: https://shanwari-website-dev.pages.dev/sitemap.xml

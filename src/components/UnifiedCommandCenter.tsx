@@ -40,6 +40,8 @@ import {
   VolumeX,
   AlertCircle,
   MessageCircle,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { broadcastOrderPulse, subscribeOrderPulse } from "@/lib/realtimePulse";
@@ -155,6 +157,7 @@ export default function UnifiedCommandCenter({
   const [otpVerifying, setOtpVerifying] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [authError, setAuthError] = useState("");
   const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(false);
   const [adminUnlockPin, setAdminUnlockPin] = useState("");
@@ -570,7 +573,22 @@ export default function UnifiedCommandCenter({
         p_login_id: id,
         p_password: pw,
       });
-      if (!staffErr && staffAuth?.ok && staffAuth?.staff_token) {
+      if (staffErr) {
+        setAuthError(`Login API error: ${staffErr.message || "Unknown RPC error"}`);
+        setLoginLoading(false);
+        return;
+      }
+      if (staffAuth?.locked) {
+        setAuthError("Too many failed attempts. 15 minute baad dobara try karein.");
+        setLoginLoading(false);
+        return;
+      }
+      if (staffAuth?.ok && !staffAuth?.staff_token) {
+        setAuthError("Login succeeded but staff_token missing from verify_staff_login RPC.");
+        setLoginLoading(false);
+        return;
+      }
+      if (staffAuth?.ok && staffAuth?.staff_token) {
         const label = staffAuth.label || "Reception Desk";
         const staffOtpEmail = String(staffAuth.otp_email || "").trim().toLowerCase();
         if (staffOtpEmail && staffOtpEmail.includes("@")) {
@@ -1451,14 +1469,25 @@ export default function UnifiedCommandCenter({
               <label className="block text-[11px] font-semibold text-zinc-300 mb-1">
                 Password / PIN
               </label>
-              <input
-                type="password"
-                required
-                placeholder="Enter Password or PIN"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl bg-white/10 border border-white/15 px-4 py-3 text-sm text-white placeholder-zinc-400"
-              />
+              <div className="relative">
+                <input
+                  type={showLoginPassword ? "text" : "password"}
+                  required
+                  placeholder="Enter Password or PIN"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full rounded-xl bg-white/10 border border-white/15 px-4 py-3 pr-11 text-sm text-white placeholder-zinc-400"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowLoginPassword((prev) => !prev)}
+                  aria-label={showLoginPassword ? "Hide password" : "Show password"}
+                  title={showLoginPassword ? "Hide password" : "Show password"}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition"
+                >
+                  {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
           </div>
           <button
