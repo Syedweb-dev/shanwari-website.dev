@@ -48,7 +48,6 @@ import KitchenDispatchAnimation, {
   KitchenDispatchPayload,
 } from "@/components/KitchenDispatchAnimation";
 import LiveDealsButton from "@/components/LiveDealsButton";
-import SectionStageNavigator from "@/components/SectionStageNavigator";
 import DishStageShowcase from "@/components/DishStageShowcase";
 import {
   useShinwariTheme,
@@ -578,7 +577,7 @@ export default function HomePage() {
 
   return (
     <div
-      className={`min-h-screen relative overflow-x-hidden transition-colors duration-300 ${
+      className={`min-h-screen relative overflow-x-clip transition-colors duration-300 ${
         isDark ? "bg-[#0F1218] text-white" : "bg-[#F5F7FB] text-zinc-900"
       }`}
     >

@@ -272,48 +272,59 @@ export default function CinematicDeckStage({
     const outer = outerRef.current;
     if (!outer) return;
 
+    let targetP = 0;
+    let smoothP = 0;
     let rafId: number | null = null;
-    const update = () => {
+
+    const readScroll = () => {
       const rect = outer.getBoundingClientRect();
       const scrollable = Math.max(1, outer.offsetHeight - window.innerHeight);
-      const p = Math.max(0, Math.min(1, -rect.top / scrollable));
-      setProgress(p);
+      targetP = Math.max(0, Math.min(1, -rect.top / scrollable));
+      if (rafId === null) rafId = requestAnimationFrame(tick);
+    };
 
-      // Scrub the hero video smoothly during the first 35% of the locked track
+    const tick = () => {
+      // Smooth spring lerp eliminates harsh scroll stepiness
+      const diff = targetP - smoothP;
+      smoothP = Math.abs(diff) < 0.001 ? targetP : smoothP + diff * 0.16;
+      setProgress(smoothP);
+
+      // Throttled seek (!vid.seeking) keeps decoder butter-smooth with zero lag
       const vid = videoRef.current;
-      if (vid && videoReady && vid.duration && Number.isFinite(vid.duration)) {
-        const vp = Math.min(1, p / 0.34);
-        const target = vp * Math.max(0, vid.duration - 0.05);
-        if (Math.abs(vid.currentTime - target) > 0.04) {
+      if (vid && videoReady && vid.duration && Number.isFinite(vid.duration) && !vid.seeking) {
+        const vp = Math.min(1, smoothP / 0.28);
+        const targetTime = vp * Math.max(0, vid.duration - 0.06);
+        if (Math.abs(vid.currentTime - targetTime) > 0.06) {
           try {
-            vid.currentTime = target;
+            vid.currentTime = targetTime;
           } catch {
             // ignore seek contention
           }
         }
       }
-      rafId = null;
+
+      if (Math.abs(targetP - smoothP) >= 0.001) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = null;
+      }
     };
 
-    const onScroll = () => {
-      if (rafId === null) rafId = requestAnimationFrame(update);
-    };
-
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
+    readScroll();
+    window.addEventListener("scroll", readScroll, { passive: true });
+    window.addEventListener("resize", readScroll, { passive: true });
     return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("scroll", readScroll);
+      window.removeEventListener("resize", readScroll);
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
   }, [videoReady]);
 
   // Smooth layer reveal progress (0 -> 1)
   const clamp = (v: number) => Math.max(0, Math.min(1, v));
-  const menuLayer = clamp((progress - 0.18) / 0.16); // Water-fade OVER hero
-  const dealsLayer = clamp((progress - 0.46) / 0.16); // Water-fade OVER menu
-  const specLayer = clamp((progress - 0.74) / 0.16); // Door-open OVER deals
+  const menuLayer = clamp((progress - 0.14) / 0.14); // Water-fade OVER hero
+  const dealsLayer = clamp((progress - 0.42) / 0.14); // Water-fade OVER menu
+  const specLayer = clamp((progress - 0.70) / 0.14); // Door-open OVER deals
 
   const activeStage =
     specLayer > 0.55 ? 3 : dealsLayer > 0.55 ? 2 : menuLayer > 0.55 ? 1 : 0;
