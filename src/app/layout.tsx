@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import UpdateAvailableBanner from "@/components/UpdateAvailableBanner";
 
 export const metadata: Metadata = {
   title: "Shinwari Hotel Rawalpindi | Live Charcoal Karahi & BBQ",
@@ -32,6 +33,7 @@ export default function RootLayout({
       </head>
       <body className="font-sans antialiased bg-[#F8F9FB] text-zinc-900 selection:bg-zinc-900 selection:text-white">
         {children}
+        <UpdateAvailableBanner />
       </body>
     </html>
   );

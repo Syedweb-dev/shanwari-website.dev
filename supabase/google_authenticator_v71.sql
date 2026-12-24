@@ -279,7 +279,7 @@ BEGIN
   DELETE FROM public.staff_login_attempts WHERE login_id = v_key;
 
   -- STRICT SINGLE ACTIVE DEVICE: Kick ALL previously logged-in browsers/devices!
-  DELETE FROM public.staff_sessions;
+  DELETE FROM public.staff_sessions WHERE token IS NOT NULL;
 
   -- Issue 1 fresh session token for THIS device only
   INSERT INTO public.staff_sessions (label, is_admin)
@@ -316,8 +316,8 @@ END;
 $$;
 
 -- 9. Clear old sessions so fresh Google Authenticator pairing starts cleanly
-DELETE FROM public.staff_sessions;
-DELETE FROM public.staff_login_attempts;
+DELETE FROM public.staff_sessions WHERE token IS NOT NULL;
+DELETE FROM public.staff_login_attempts WHERE login_id IS NOT NULL;
 
 -- 10. Grant API execution & refresh schema cache
 GRANT USAGE ON SCHEMA public TO anon, authenticated;

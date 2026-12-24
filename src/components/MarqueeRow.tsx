@@ -15,6 +15,7 @@ export default function MarqueeRow({
   const [paused, setPaused] = useState(false);
   const [offsetX, setOffsetX] = useState(0);
   const trackRef = useRef<HTMLDivElement>(null);
+  const isHoveredRef = useRef(false);
   const dragState = useRef({ active: false, startX: 0, startOffset: 0 });
 
   const shiftBy = (delta: number) => {
@@ -32,10 +33,11 @@ export default function MarqueeRow({
   };
 
   useEffect(() => {
-    const el = trackRef.current?.parentElement?.parentElement;
-    if (!el) return;
-
+    // Listen on window so Left/Right keyboard arrows work immediately on hover (no click needed)
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!isHoveredRef.current) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.key === "ArrowRight") {
         e.preventDefault();
         shiftBy(-320);
@@ -45,8 +47,8 @@ export default function MarqueeRow({
       }
     };
 
-    el.addEventListener("keydown", onKeyDown);
-    return () => el.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
@@ -82,19 +84,25 @@ export default function MarqueeRow({
 
   const onPointerEnd = () => {
     dragState.current.active = false;
-    setPaused(false);
+    if (!isHoveredRef.current) {
+      setPaused(false);
+    }
   };
 
   return (
     <div
       tabIndex={0}
       aria-label="Scrollable showcase row"
-      className={`marquee-pop-stage relative py-8 -my-4 focus:outline-none touch-pan-y cursor-grab active:cursor-grabbing ${
-        paused ? "is-paused" : ""
+      className={`marquee-pop-stage relative py-10 -my-6 focus:outline-none touch-pan-y cursor-grab active:cursor-grabbing ${
+        paused ? "is-paused z-30" : "z-10"
       }`}
       style={{ overflowX: "clip", overflowY: "visible" }}
-      onMouseEnter={() => setPaused(true)}
+      onMouseEnter={() => {
+        isHoveredRef.current = true;
+        setPaused(true);
+      }}
       onMouseLeave={() => {
+        isHoveredRef.current = false;
         dragState.current.active = false;
         setPaused(false);
       }}
@@ -114,7 +122,7 @@ export default function MarqueeRow({
           e.stopPropagation();
           shiftBy(320);
         }}
-        className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 z-50 h-9 w-9 items-center justify-center rounded-full bg-black/70 hover:bg-black text-white shadow-lg transition-transform duration-150 active:scale-95"
+        className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 z-[70] h-9 w-9 items-center justify-center rounded-full bg-black/75 hover:bg-black text-white shadow-lg transition-transform duration-150 active:scale-95"
       >
         <ChevronLeft className="h-4 w-4" />
       </button>
@@ -125,7 +133,7 @@ export default function MarqueeRow({
           e.stopPropagation();
           shiftBy(-320);
         }}
-        className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 z-50 h-9 w-9 items-center justify-center rounded-full bg-black/70 hover:bg-black text-white shadow-lg transition-transform duration-150 active:scale-95"
+        className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 z-[70] h-9 w-9 items-center justify-center rounded-full bg-black/75 hover:bg-black text-white shadow-lg transition-transform duration-150 active:scale-95"
       >
         <ChevronRight className="h-4 w-4" />
       </button>
@@ -133,7 +141,7 @@ export default function MarqueeRow({
       <div
         style={{
           transform: offsetX !== 0 ? `translate3d(${offsetX}px, 0, 0)` : undefined,
-          transition: dragState.current.active ? "none" : "transform 0.25s ease-out",
+          transition: dragState.current.active ? "none" : "transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)",
           willChange: "transform",
         }}
       >
@@ -174,13 +182,19 @@ export default function MarqueeRow({
         .marquee-pop-group > * {
           position: relative;
           z-index: 1;
-          transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+          transform-origin: center center;
+          transition:
+            transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+            box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
           will-change: transform;
         }
         @media (hover: hover) {
           .marquee-pop-stage .marquee-pop-group > *:hover {
-            transform: translateY(-10px) scale(1.06);
-            z-index: 40;
+            transform: translateY(-20px) scale(1.16);
+            z-index: 60;
+            box-shadow:
+              0 28px 60px -12px rgba(0, 0, 0, 0.8),
+              0 0 0 1px rgba(255, 255, 255, 0.16);
           }
         }
       `}</style>
