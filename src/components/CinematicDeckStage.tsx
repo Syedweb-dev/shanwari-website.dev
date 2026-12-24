@@ -10,7 +10,9 @@ import {
   Eye,
   Flame,
   Plus,
+  Search,
   Sparkles,
+  X,
 } from "lucide-react";
 import { Product } from "@/lib/types";
 import { formatRs } from "@/lib/utils";
@@ -62,7 +64,15 @@ function DeckDishLayer({
 }: DishLayerProps) {
   const [idx, setIdx] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
-  const count = products.length;
+  const [query, setQuery] = useState("");
+  const visibleProducts = query.trim()
+    ? products.filter(
+        (p) =>
+          p.name.toLowerCase().includes(query.toLowerCase()) ||
+          (p.description || "").toLowerCase().includes(query.toLowerCase())
+      )
+    : products;
+  const count = visibleProducts.length;
 
   useEffect(() => {
     if (idx >= count && count > 0) setIdx(0);
@@ -95,8 +105,7 @@ function DeckDishLayer({
     return () => window.removeEventListener("keydown", onKey);
   }, [active, count, go]);
 
-  if (count === 0) return null;
-  const current = products[idx];
+  const current = visibleProducts[Math.min(idx, Math.max(0, count - 1))] || null;
   const shapeClass =
     dishShape === "circle"
       ? "rounded-full h-56 w-56 sm:h-72 sm:w-72 lg:h-[340px] lg:w-[340px]"
@@ -118,6 +127,19 @@ function DeckDishLayer({
         style={{ background: tint }}
       />
 
+      {!current ? (
+        <div className="relative z-10 mx-auto max-w-md px-6 text-center space-y-4">
+          <h2 className="font-display text-3xl sm:text-4xl font-black text-white">{heading}</h2>
+          <p className="text-sm text-white/75">No dish matched &ldquo;{query}&rdquo;.</p>
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            className="rounded-full bg-gold px-5 py-2 text-xs font-extrabold text-zinc-950"
+          >
+            Clear Search
+          </button>
+        </div>
+      ) : (
       <div className="relative z-10 mx-auto w-full max-w-6xl px-5 sm:px-8 pt-16 sm:pt-20 pb-8 flex flex-col justify-center">
         {/* Bold Centered Section Heading */}
         <div className="text-center mb-6 sm:mb-8">
@@ -198,9 +220,29 @@ function DeckDishLayer({
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
-                <span className="text-[10px] uppercase tracking-[0.16em] text-white/65">
-                  Arrows / Click next
-                </span>
+                <div className="relative flex-1 min-w-[140px] max-w-[200px]">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/50 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={query}
+                    onChange={(e) => {
+                      setQuery(e.target.value);
+                      setIdx(0);
+                    }}
+                    placeholder="Search..."
+                    className="w-full rounded-full bg-black/50 border border-white/20 pl-8 pr-7 py-2 text-xs text-white placeholder-white/50 focus:outline-none focus:border-amber-400/60"
+                  />
+                  {query && (
+                    <button
+                      type="button"
+                      onClick={() => setQuery("")}
+                      aria-label="Clear search"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/60 hover:text-white"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 
@@ -237,6 +279,7 @@ function DeckDishLayer({
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }
@@ -350,6 +393,7 @@ export default function CinematicDeckStage({
         <div
           className="absolute inset-0 z-0"
           style={{
+            opacity: 1 - Math.min(1, menuLayer * 1.25),
             transform: `scale(${1 + clamp(progress / 0.34) * 0.08})`,
             willChange: "transform",
           }}
@@ -358,7 +402,6 @@ export default function CinematicDeckStage({
             <video
               ref={videoRef}
               src={videoSrc}
-              poster="/images/dastarkhwan-table.jpg"
               muted
               playsInline
               preload="auto"
@@ -379,8 +422,8 @@ export default function CinematicDeckStage({
           <div
             className="absolute inset-0 flex flex-col items-center justify-center px-5 text-center"
             style={{
-              opacity: clamp(1 - progress * 5.2),
-              transform: `translate3d(0, ${-progress * 90}px, 0)`,
+              opacity: clamp(1 - progress * 12),
+              transform: `translate3d(0, ${-progress * 110}px, 0)`,
               pointerEvents: activeStage === 0 ? "auto" : "none",
             }}
           >
@@ -416,13 +459,14 @@ export default function CinematicDeckStage({
           </div>
         </div>
 
-        {/* LAYER 1: Full Kitchen Menu — WATER-FADE sweep UP over Hero Video */}
+        {/* LAYER 1: Full Kitchen Menu — Silky Liquid Blend (Zero Ghosting) */}
         <div
           id="menu"
-          className="absolute inset-0 z-10 will-change-[clip-path,opacity]"
+          className="absolute inset-0 z-10 will-change-[opacity,transform]"
           style={{
-            opacity: menuLayer > 0 ? 1 : 0,
-            clipPath: `inset(${(1 - menuLayer) * 100}% 0% 0% 0%)`,
+            opacity: menuLayer * (1 - Math.min(1, dealsLayer * 1.4)),
+            transform: `scale(${1.04 - menuLayer * 0.04})`,
+            visibility: activeStage === 1 || (menuLayer > 0.02 && dealsLayer < 0.85) ? "visible" : "hidden",
             pointerEvents: activeStage === 1 ? "auto" : "none",
           }}
         >
@@ -443,13 +487,14 @@ export default function CinematicDeckStage({
           />
         </div>
 
-        {/* LAYER 2: Our Deals — WATER-FADE sweep over Full Kitchen Menu */}
+        {/* LAYER 2: Our Deals — Silky Liquid Blend (Zero Ghosting) */}
         <div
           id="deals"
-          className="absolute inset-0 z-20 will-change-[clip-path,opacity]"
+          className="absolute inset-0 z-20 will-change-[opacity,transform]"
           style={{
-            opacity: dealsLayer > 0 ? 1 : 0,
-            clipPath: `inset(${(1 - dealsLayer) * 100}% 0% 0% 0%)`,
+            opacity: dealsLayer * (1 - Math.min(1, specLayer * 1.4)),
+            transform: `scale(${1.04 - dealsLayer * 0.04})`,
+            visibility: activeStage === 2 || (dealsLayer > 0.02 && specLayer < 0.85) ? "visible" : "hidden",
             pointerEvents: activeStage === 2 ? "auto" : "none",
           }}
         >
@@ -470,13 +515,14 @@ export default function CinematicDeckStage({
           />
         </div>
 
-        {/* LAYER 3: Chef's Signature Cuts — CENTER DOOR-OPEN over Our Deals */}
+        {/* LAYER 3: Chef's Signature Cuts — Silky Liquid Blend (Zero Ghosting) */}
         <div
           id="specialties"
-          className="absolute inset-0 z-30 will-change-[clip-path,opacity]"
+          className="absolute inset-0 z-30 will-change-[opacity,transform]"
           style={{
-            opacity: specLayer > 0 ? 1 : 0,
-            clipPath: `inset(0% ${(1 - specLayer) * 50}% 0% ${(1 - specLayer) * 50}%)`,
+            opacity: specLayer,
+            transform: `scale(${1.04 - specLayer * 0.04})`,
+            visibility: specLayer > 0.02 ? "visible" : "hidden",
             pointerEvents: activeStage === 3 ? "auto" : "none",
           }}
         >
