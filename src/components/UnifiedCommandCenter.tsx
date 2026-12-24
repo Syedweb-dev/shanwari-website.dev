@@ -495,7 +495,7 @@ export default function UnifiedCommandCenter({
     };
     window.addEventListener("focus", onFocus);
 
-    const poll = setInterval(loadAll, 4000);
+    const poll = setInterval(loadAll, 60000);
     return () => {
       window.removeEventListener("focus", onFocus);
       supabase.removeChannel(ch);

@@ -50,20 +50,20 @@ const FRAG_SRC = `
     float aspect = clamp(u_res.x / max(u_res.y, 1.0), 2.5, 14.0);
     float xCoord = uv.x * aspect * 1.15;
 
-    float t = u_time * 1.65;
-    float sway = sin(uv.y * 4.5 - t * 1.35 + xCoord * 0.7) * 0.14;
+    float t = u_time * 1.55;
+    float sway = sin(uv.y * 4.5 - t * 1.3 + xCoord * 0.7) * 0.13;
     vec2 q = vec2(xCoord + sway, uv.y * 1.65 - t);
 
     float n1 = fbm(q * 1.9);
-    float n2 = fbm(vec2(xCoord * 3.5 - sway * 0.8, uv.y * 2.8 - t * 1.3));
+    float n2 = fbm(vec2(xCoord * 3.4 - sway * 0.8, uv.y * 2.7 - t * 1.25));
     float flameNoise = n1 * 0.62 + n2 * 0.38;
 
     float baseShape = 1.0 - uv.y;
-    float bottomSoft = smoothstep(0.0, 0.05, uv.y);
+    float bottomSoft = smoothstep(0.0, 0.06, uv.y);
 
-    // Rich organic realistic charcoal flame volume (slightly softer & less blown-out)
+    // Rich organic charcoal flames with smooth soft fade (zero banding/lines)
     float intensity = clamp(baseShape * 1.18 + flameNoise * 0.92 - 0.42, 0.0, 1.0);
-    float flame = pow(intensity, 1.32) * (0.85 + 0.38 * n2) * bottomSoft;
+    float flame = pow(intensity, 1.32) * (0.86 + 0.36 * n2) * bottomSoft;
 
     vec3 colDark = vec3(0.32, 0.03, 0.01);
     vec3 colOrange = vec3(0.86, 0.26, 0.02);
@@ -74,10 +74,11 @@ const FRAG_SRC = `
     color = mix(color, colGold, smoothstep(0.46, 0.80, flame));
     color = mix(color, colCore, smoothstep(0.80, 0.99, flame));
 
-    float bedGlow = pow(1.0 - uv.y, 4.0) * 0.32;
-    color += vec3(0.68, 0.18, 0.02) * bedGlow;
+    float bedGlow = pow(1.0 - uv.y, 4.0) * 0.30;
+    color += vec3(0.66, 0.17, 0.02) * bedGlow;
 
-    float alpha = clamp(flame * 1.18 + bedGlow * 0.52, 0.0, 0.88);
+    float topFade = 1.0 - smoothstep(0.75, 1.0, uv.y);
+    float alpha = clamp((flame * 1.15 + bedGlow * 0.5) * topFade, 0.0, 0.88);
     gl_FragColor = vec4(color * alpha, alpha);
   }
 `;
@@ -109,18 +110,20 @@ export default function HeroFireBase() {
     let isVisible = true;
     let isTabActive = document.visibilityState === "visible";
     const startTime = performance.now();
-    // Native rAF timestamp throttle (silky pacing, zero setTimeout jitter)
-    const minFrameMs = isMobile ? 40 : 32; // ~25fps mobile, ~31fps desktop
+    // Clean integer frame pacing — 20fps mobile (silky, cool GPU) / 30fps desktop
+    const minFrameMs = isMobile ? 48 : 32;
     let lastDraw = 0;
 
     const resize = () => {
-      const mobileNow = window.innerWidth < 768;
-      // Soft organic fire looks razor-natural at 0.72x mobile / 0.9x desktop with ~3x less GPU work
-      const scale = mobileNow ? 0.72 : 0.9;
       const rect = container.getBoundingClientRect();
-      canvas.width = Math.max(1, Math.floor(rect.width * scale));
-      canvas.height = Math.max(1, Math.floor(rect.height * scale));
-      gl.viewport(0, 0, canvas.width, canvas.height);
+      // Exact 1.0 CSS pixel ratio removes horizontal scanline/pixel-tearing on Android GPUs
+      const w = Math.max(1, Math.round(rect.width));
+      const h = Math.max(1, Math.round(rect.height));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+        gl.viewport(0, 0, w, h);
+      }
     };
     resize();
 
@@ -214,13 +217,17 @@ export default function HeroFireBase() {
         className="absolute inset-x-0 bottom-0 h-12"
         style={{
           background:
-            "linear-gradient(to top, rgba(10,5,2,0.8) 0%, rgba(10,5,2,0.25) 60%, transparent 100%)",
+            "linear-gradient(to top, rgba(10,5,2,0.82) 0%, rgba(10,5,2,0.28) 60%, transparent 100%)",
         }}
       />
       <canvas
         ref={canvasRef}
-        className="absolute inset-0 w-full h-full mix-blend-screen"
-        style={{ transform: "translateZ(0)" }}
+        className="absolute inset-0 w-full h-full sm:mix-blend-screen"
+        style={{
+          transform: "translateZ(0)",
+          WebkitMaskImage: "linear-gradient(to top, #000 58%, transparent 100%)",
+          maskImage: "linear-gradient(to top, #000 58%, transparent 100%)",
+        }}
       />
     </div>
   );

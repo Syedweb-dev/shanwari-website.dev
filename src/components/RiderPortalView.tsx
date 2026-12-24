@@ -161,7 +161,7 @@ export default function RiderPortalView({
     };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVis);
-    const poll = setInterval(fetchOrders, 12000);
+    const poll = setInterval(fetchOrders, 60000);
     return () => {
       supabase.removeChannel(ch);
       window.removeEventListener("focus", onFocus);

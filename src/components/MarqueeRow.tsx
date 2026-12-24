@@ -10,7 +10,7 @@ interface MarqueeRowProps {
 
 export default function MarqueeRow({
   children,
-  speedSeconds = 46,
+  speedSeconds = 42,
 }: MarqueeRowProps) {
   const [paused, setPaused] = useState(false);
   const [offsetX, setOffsetX] = useState(0);
@@ -33,7 +33,6 @@ export default function MarqueeRow({
   };
 
   useEffect(() => {
-    // Listen on window so Left/Right keyboard arrows work immediately on hover (no click needed)
     const onKeyDown = (e: KeyboardEvent) => {
       if (!isHoveredRef.current) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -93,8 +92,8 @@ export default function MarqueeRow({
     <div
       tabIndex={0}
       aria-label="Scrollable showcase row"
-      className={`marquee-pop-stage relative py-10 -my-6 focus:outline-none touch-pan-y cursor-grab active:cursor-grabbing ${
-        paused ? "is-paused z-30" : "z-10"
+      className={`marquee-pop-stage relative py-12 -my-8 focus:outline-none touch-pan-y cursor-grab active:cursor-grabbing ${
+        paused ? "is-paused z-40" : "z-10"
       }`}
       style={{ overflowX: "clip", overflowY: "visible" }}
       onMouseEnter={() => {
@@ -114,7 +113,7 @@ export default function MarqueeRow({
       onTouchStart={() => setPaused(true)}
       onTouchEnd={() => setPaused(false)}
     >
-      {/* Subtle Left / Right Arrow Controls */}
+      {/* Clean Left / Right Arrow Controls */}
       <button
         type="button"
         aria-label="Scroll left"
@@ -122,7 +121,7 @@ export default function MarqueeRow({
           e.stopPropagation();
           shiftBy(320);
         }}
-        className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 z-[70] h-9 w-9 items-center justify-center rounded-full bg-black/75 hover:bg-black text-white shadow-lg transition-transform duration-150 active:scale-95"
+        className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 z-[90] h-10 w-10 items-center justify-center rounded-full bg-black/80 hover:bg-black text-white shadow-xl border border-white/15 transition-transform duration-200 hover:scale-105 active:scale-95"
       >
         <ChevronLeft className="h-4 w-4" />
       </button>
@@ -133,7 +132,7 @@ export default function MarqueeRow({
           e.stopPropagation();
           shiftBy(-320);
         }}
-        className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 z-[70] h-9 w-9 items-center justify-center rounded-full bg-black/75 hover:bg-black text-white shadow-lg transition-transform duration-150 active:scale-95"
+        className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 z-[90] h-10 w-10 items-center justify-center rounded-full bg-black/80 hover:bg-black text-white shadow-xl border border-white/15 transition-transform duration-200 hover:scale-105 active:scale-95"
       >
         <ChevronRight className="h-4 w-4" />
       </button>
@@ -141,10 +140,13 @@ export default function MarqueeRow({
       <div
         style={{
           transform: offsetX !== 0 ? `translate3d(${offsetX}px, 0, 0)` : undefined,
-          transition: dragState.current.active ? "none" : "transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)",
+          transition: dragState.current.active
+            ? "none"
+            : "transform 0.36s cubic-bezier(0.22, 1, 0.36, 1)",
           willChange: "transform",
         }}
       >
+        {/* Only 2 clean copies (cuts DOM nodes & GPU load by 75% vs old 8x!) */}
         <div
           ref={trackRef}
           className="marquee-track flex w-max animate-marquee"
@@ -153,24 +155,11 @@ export default function MarqueeRow({
             animationPlayState: paused ? "paused" : "running",
           }}
         >
-          <div className="flex gap-5 pr-5 shrink-0">
-            <div className="flex gap-5 shrink-0 marquee-pop-group">{children}</div>
-            <div className="flex gap-5 shrink-0 marquee-pop-group" aria-hidden="true">
-              {children}
-            </div>
-            <div className="flex gap-5 shrink-0 marquee-pop-group" aria-hidden="true">
-              {children}
-            </div>
-            <div className="flex gap-5 shrink-0 marquee-pop-group" aria-hidden="true">
-              {children}
-            </div>
+          <div className="flex gap-5 pr-5 shrink-0 marquee-pop-group">
+            {children}
           </div>
-
-          <div className="flex gap-5 pr-5 shrink-0" aria-hidden="true">
-            <div className="flex gap-5 shrink-0 marquee-pop-group">{children}</div>
-            <div className="flex gap-5 shrink-0 marquee-pop-group">{children}</div>
-            <div className="flex gap-5 shrink-0 marquee-pop-group">{children}</div>
-            <div className="flex gap-5 shrink-0 marquee-pop-group">{children}</div>
+          <div className="flex gap-5 pr-5 shrink-0 marquee-pop-group" aria-hidden="true">
+            {children}
           </div>
         </div>
       </div>
@@ -184,17 +173,23 @@ export default function MarqueeRow({
           z-index: 1;
           transform-origin: center center;
           transition:
-            transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-            box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-          will-change: transform;
+            transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+            opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+            box-shadow 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+          will-change: transform, opacity;
         }
         @media (hover: hover) {
+          .marquee-pop-stage:has(.marquee-pop-group > *:hover) .marquee-pop-group > * {
+            opacity: 0.58;
+            transform: scale(0.96);
+          }
           .marquee-pop-stage .marquee-pop-group > *:hover {
-            transform: translateY(-20px) scale(1.16);
-            z-index: 60;
+            opacity: 1 !important;
+            transform: translateY(-28px) scale(1.22) !important;
+            z-index: 80 !important;
             box-shadow:
-              0 28px 60px -12px rgba(0, 0, 0, 0.8),
-              0 0 0 1px rgba(255, 255, 255, 0.16);
+              0 32px 70px -12px rgba(0, 0, 0, 0.88),
+              0 0 0 1px rgba(255, 255, 255, 0.18) !important;
           }
         }
       `}</style>
