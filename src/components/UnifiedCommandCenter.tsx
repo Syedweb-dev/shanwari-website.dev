@@ -2225,6 +2225,41 @@ export default function UnifiedCommandCenter({
         .wp-admin-shell main .text-emerald-300 {
           color: #007017 !important;
         }
+        /* Cohesive light WP modal surfaces (prevents dark box + dark text bug) */
+        .wp-admin-shell main .fixed .bg-\[\#12161d\],
+        .wp-admin-shell main .fixed .bg-\[\#0f1218\],
+        .wp-admin-shell main .fixed .bg-\[\#0d1015\],
+        .wp-admin-shell main .fixed .bg-zinc-950,
+        .wp-admin-shell main .fixed .bg-slate-900 {
+          background-color: #ffffff !important;
+          border-color: #dcdcde !important;
+          color: #1d2327 !important;
+        }
+        .wp-admin-shell main .fixed .bg-zinc-900 {
+          background-color: #f6f7f7 !important;
+          border-color: #c3c4c7 !important;
+          color: #1d2327 !important;
+        }
+        /* Preserve crisp white text on solid dark/colored action buttons & badges */
+        .wp-admin-shell main button.bg-gold,
+        .wp-admin-shell main a.bg-gold,
+        .wp-admin-shell main button.bg-sky-600,
+        .wp-admin-shell main button.bg-emerald-600,
+        .wp-admin-shell main button.bg-red-600,
+        .wp-admin-shell main button.bg-slate-800,
+        .wp-admin-shell main button.bg-zinc-800,
+        .wp-admin-shell main button.bg-amber-600,
+        .wp-admin-shell main button.\!bg-sky-600,
+        .wp-admin-shell main button.\!bg-emerald-600,
+        .wp-admin-shell main button.\!bg-slate-800,
+        .wp-admin-shell main button.\!bg-zinc-800,
+        .wp-admin-shell main button.\!bg-red-600 {
+          color: #ffffff !important;
+        }
+        .wp-admin-shell main button.\!bg-amber-400,
+        .wp-admin-shell main button.bg-amber-400 {
+          color: #1d2327 !important;
+        }
       `}</style>
 
       {/* WordPress Top Admin Bar */}

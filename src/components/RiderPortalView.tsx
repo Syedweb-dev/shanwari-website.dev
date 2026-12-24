@@ -282,6 +282,23 @@ export default function RiderPortalView({
         .wp-admin-shell .text-emerald-300 {
           color: #007017 !important;
         }
+        .wp-admin-shell header .text-white {
+          color: #ffffff !important;
+        }
+        .wp-admin-shell .fixed .bg-\[\#12161d\],
+        .wp-admin-shell .fixed .bg-zinc-950,
+        .wp-admin-shell .fixed .bg-slate-900 {
+          background-color: #ffffff !important;
+          border-color: #dcdcde !important;
+          color: #1d2327 !important;
+        }
+        .wp-admin-shell button.bg-gold,
+        .wp-admin-shell button.bg-sky-600,
+        .wp-admin-shell button.bg-emerald-600,
+        .wp-admin-shell button.bg-red-600,
+        .wp-admin-shell button.bg-slate-800 {
+          color: #ffffff !important;
+        }
       `}</style>
 
       {/* Top Bar */}

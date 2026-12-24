@@ -408,7 +408,14 @@ export default function HomePage() {
   }, [settings.sections.live_deals, products]);
 
   const specials = useMemo(
-    () => products.filter((p) => p.is_special && !p.is_deal && p.is_available !== false),
+    () =>
+      products.filter(
+        (p) =>
+          p.is_special &&
+          !p.is_deal &&
+          p.is_available !== false &&
+          !/pepsi|coke|coca|sprite|7up|fanta|dew|sting|water|cold drink|beverage/i.test(p.name)
+      ),
     [products]
   );
   const coldDrinkCatIds = useMemo(
