@@ -8,7 +8,8 @@ export type PulseType =
   | "new_order"
   | "order_updated"
   | "config_updated"
-  | "catalog_updated";
+  | "catalog_updated"
+  | "session_revoked";
 
 export interface PulsePayload {
   type?: PulseType;

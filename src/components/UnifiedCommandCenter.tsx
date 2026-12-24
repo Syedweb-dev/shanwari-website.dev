@@ -45,6 +45,7 @@ import {
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { broadcastOrderPulse, subscribeOrderPulse } from "@/lib/realtimePulse";
+import LocalQrCode from "@/components/LocalQrCode";
 import { DEFAULT_STATS_STRIP } from "@/components/StatsStrip";
 import {
   Category,
@@ -158,6 +159,17 @@ export default function UnifiedCommandCenter({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [pendingTotp, setPendingTotp] = useState<{
+    mode: "setup" | "verify";
+    loginId: string;
+    password: string;
+    secret?: string;
+    otpauthUri?: string;
+    label: string;
+  } | null>(null);
+  const [totpCodeInput, setTotpCodeInput] = useState("");
+  const [totpVerifying, setTotpVerifying] = useState(false);
+  const [totpCopied, setTotpCopied] = useState(false);
   const [authError, setAuthError] = useState("");
   const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(false);
   const [adminUnlockPin, setAdminUnlockPin] = useState("");
@@ -402,14 +414,46 @@ export default function UnifiedCommandCenter({
         }
       )
       .subscribe();
+    const forceSingleDeviceLogout = () => {
+      localStorage.removeItem("shinwari_reception_unlocked");
+      localStorage.removeItem("shinwari_staff_token");
+      localStorage.removeItem("shinwari_staff_label");
+      setIsAdminUnlocked(false);
+      setUserEmail(null);
+      setAuthError("Account kisi doosre device par login ho gaya hai. Yahan se auto-logout kar diya gaya.");
+    };
+
+    const verifyActiveSession = async () => {
+      const token = getStaffToken();
+      if (!token) return;
+      const { data } = await supabase.rpc("check_staff_session", { p_staff_token: token });
+      if (data && data.valid === false) {
+        forceSingleDeviceLogout();
+      }
+    };
+
     const unsubPulse = subscribeOrderPulse((payload) => {
+      if (payload?.type === "session_revoked") {
+        const myToken = getStaffToken();
+        if (myToken && payload.active_token && String(payload.active_token) !== String(myToken)) {
+          forceSingleDeviceLogout();
+          return;
+        }
+      }
       if (payload?.type === "new_order" && soundRef.current) {
         playOrderChime();
       }
       loadAll();
     });
+
+    const onFocus = () => {
+      verifyActiveSession();
+    };
+    window.addEventListener("focus", onFocus);
+
     const poll = setInterval(loadAll, 4000);
     return () => {
+      window.removeEventListener("focus", onFocus);
       supabase.removeChannel(ch);
       unsubPulse();
       clearInterval(poll);
@@ -532,6 +576,49 @@ export default function UnifiedCommandCenter({
     setOtpVerifying(false);
   };
 
+  const handleVerifyTotp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingTotp) return;
+    const code = totpCodeInput.replace(/\D/g, "").slice(0, 6);
+    if (code.length !== 6) {
+      setAuthError("Google Authenticator ka 6-digit code daalein.");
+      return;
+    }
+    setTotpVerifying(true);
+    setAuthError("");
+    try {
+      const { data, error } = await supabase.rpc("confirm_staff_totp_login", {
+        p_login_id: pendingTotp.loginId,
+        p_password: pendingTotp.password,
+        p_code: code,
+      });
+      if (error) {
+        setAuthError(`Authenticator API error: ${error.message}`);
+        return;
+      }
+      if (!data?.ok || !data?.staff_token) {
+        setAuthError(data?.locked ? "Too many attempts. 15 min baad try karein." : (data?.error || "Ghalat 6-digit code."));
+        return;
+      }
+      const label = data.label || pendingTotp.label || "Reception Desk";
+      localStorage.setItem("shinwari_reception_unlocked", "true");
+      localStorage.setItem("shinwari_staff_token", data.staff_token);
+      localStorage.setItem("shinwari_staff_label", label);
+      // Kick any previously logged-in browser/device in <100ms
+      broadcastOrderPulse("session_revoked", { active_token: data.staff_token });
+      setPendingTotp(null);
+      setTotpCodeInput("");
+      setIsAdminUnlocked(false);
+      setTab("live_orders");
+      setUserEmail(label);
+      loadAll();
+    } catch {
+      setAuthError("Code verify karne mein masla aaya.");
+    } finally {
+      setTotpVerifying(false);
+    }
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError("");
@@ -580,6 +667,32 @@ export default function UnifiedCommandCenter({
       }
       if (staffAuth?.locked) {
         setAuthError("Too many failed attempts. 15 minute baad dobara try karein.");
+        setLoginLoading(false);
+        return;
+      }
+      if (staffAuth?.ok && staffAuth?.requires_totp_setup && staffAuth?.otpauth_uri) {
+        setPendingTotp({
+          mode: "setup",
+          loginId: id,
+          password: pw,
+          secret: staffAuth.totp_secret || "",
+          otpauthUri: staffAuth.otpauth_uri,
+          label: staffAuth.label || "Reception Desk",
+        });
+        setTotpCodeInput("");
+        setAuthError("");
+        setLoginLoading(false);
+        return;
+      }
+      if (staffAuth?.ok && staffAuth?.requires_totp) {
+        setPendingTotp({
+          mode: "verify",
+          loginId: id,
+          password: pw,
+          label: staffAuth.label || "Reception Desk",
+        });
+        setTotpCodeInput("");
+        setAuthError("");
         setLoginLoading(false);
         return;
       }
@@ -1498,6 +1611,82 @@ export default function UnifiedCommandCenter({
             {loginLoading ? "Verifying..." : "Sign In"}
           </button>
         </form>
+        {pendingTotp && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
+            <form
+              onSubmit={handleVerifyTotp}
+              className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#12161d] p-6 space-y-4 text-white shadow-2xl"
+            >
+              <div className="space-y-1">
+                <h3 className="text-lg font-bold">
+                  {pendingTotp.mode === "setup"
+                    ? "Setup Google Authenticator"
+                    : "Google Authenticator Code"}
+                </h3>
+                <p className="text-xs text-slate-400">
+                  {pendingTotp.mode === "setup"
+                    ? "Apne phone mein Google Authenticator app khol kar yeh QR code scan karein, phir 6-digit code daalein."
+                    : "Apni Google Authenticator app se 6-digit code daalein. Login karte hi purana device auto-logout ho jayega."}
+                </p>
+              </div>
+              {pendingTotp.mode === "setup" && pendingTotp.otpauthUri && (
+                <div className="flex flex-col items-center gap-2.5 rounded-xl bg-white/5 border border-white/10 p-3">
+                  <div className="rounded-lg bg-white p-2">
+                    <LocalQrCode value={pendingTotp.otpauthUri} size={150} alt="Google Authenticator QR" />
+                  </div>
+                  {pendingTotp.secret && (
+                    <div className="w-full flex items-center justify-between gap-2 rounded-lg bg-[#0d1015] border border-white/10 px-2.5 py-1.5">
+                      <span className="font-mono text-[11px] text-zinc-300 truncate">{pendingTotp.secret}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(pendingTotp.secret || "");
+                          setTotpCopied(true);
+                          setTimeout(() => setTotpCopied(false), 1800);
+                        }}
+                        className="shrink-0 text-[10px] font-semibold text-goldSoft hover:text-white"
+                      >
+                        {totpCopied ? "Copied" : "Copy"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+              <input
+                type="text"
+                inputMode="numeric"
+                required
+                autoFocus
+                maxLength={6}
+                value={totpCodeInput}
+                onChange={(e) => setTotpCodeInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="000000"
+                className="w-full rounded-lg bg-[#0d1015] border border-white/15 px-4 py-3 text-center font-mono text-2xl tracking-[0.35em] text-white focus:outline-none focus:border-white/40"
+              />
+              {authError && <div className="text-xs text-red-400">{authError}</div>}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingTotp(null);
+                    setTotpCodeInput("");
+                    setAuthError("");
+                  }}
+                  className="flex-1 rounded-lg border border-white/15 py-2.5 text-xs font-medium text-slate-300 hover:bg-white/5"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={totpVerifying || totpCodeInput.length !== 6}
+                  className="flex-1 rounded-lg bg-gold text-zinc-950 disabled:opacity-50 py-2.5 text-xs font-bold hover:bg-amber-300"
+                >
+                  {totpVerifying ? "Verifying..." : "Verify & Sign In"}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
         {pendingOtp && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
             <form
