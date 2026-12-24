@@ -2114,6 +2114,15 @@ export default function UnifiedCommandCenter({
   const orderTabs = [
     { key: "pending", label: "Pending", count: orders.filter((o) => o.status === "pending").length },
     {
+      key: "accepted",
+      label: "Accepted (Assign Rider)",
+      count: orders.filter(
+        (o) =>
+          o.order_type !== "takeaway" &&
+          (o.status === "cooking" || o.status === "ready")
+      ).length,
+    },
+    {
       key: "takeaway",
       label: "Takeaway",
       count: orders.filter(
@@ -2131,6 +2140,9 @@ export default function UnifiedCommandCenter({
   ];
 
   const filteredLiveOrders = orders.filter((o) => {
+    if (activeOrderTab === "accepted") {
+      return o.order_type !== "takeaway" && (o.status === "cooking" || o.status === "ready");
+    }
     if (activeOrderTab === "takeaway") {
       return o.order_type === "takeaway" && (o.status === "cooking" || o.status === "ready");
     }
@@ -2527,24 +2539,24 @@ export default function UnifiedCommandCenter({
                           <div className="min-w-0">
                             <div className="font-bold text-sm text-white truncate">
                               {o.customer_name}
-                              <span className="ml-2 text-xs font-normal text-slate-400">
+                              <span className="ml-2 text-xs font-normal text-slate-600">
                                 {o.customer_phone}
                               </span>
                             </div>
-                            <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-2">
-                              <span className="uppercase font-semibold">{o.order_type}</span>
+                            <div className="text-[11px] text-slate-600 flex flex-wrap items-center gap-2">
+                              <span className="uppercase font-semibold text-slate-700">{o.order_type}</span>
                               <span>•</span>
-                              <span className="font-bold text-goldSoft">{formatRs(inv?.grand_total || 0)}</span>
+                              <span className="font-bold text-amber-700">{formatRs(inv?.grand_total || 0)}</span>
                               {assignedRider && (
                                 <>
                                   <span>•</span>
-                                  <span className="text-emerald-300 font-semibold">
+                                  <span className="text-emerald-700 font-semibold">
                                     Rider: {assignedRider.name}
                                   </span>
                                 </>
                               )}
                               {o.cooking_notes && (
-                                <span className="text-amber-300 font-semibold">• Has Note</span>
+                                <span className="text-amber-700 font-semibold">• Has Note</span>
                               )}
                             </div>
                           </div>
@@ -2554,7 +2566,7 @@ export default function UnifiedCommandCenter({
                           <button
                             type="button"
                             onClick={() => setViewOrderModal(o)}
-                            className="inline-flex items-center gap-1 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-1.5 text-xs font-bold text-white"
+                            className="inline-flex items-center gap-1 rounded-xl !bg-slate-800 hover:!bg-slate-900 !border !border-slate-700 px-3 py-1.5 text-xs font-bold !text-white shadow-sm"
                           >
                             <Eye className="h-3.5 w-3.5" />
                             View
@@ -2563,7 +2575,7 @@ export default function UnifiedCommandCenter({
                             <button
                               type="button"
                               onClick={() => setAssignDrawerOrder(o)}
-                              className="inline-flex items-center gap-1 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 px-3 py-1.5 text-xs font-bold text-sky-200"
+                              className="inline-flex items-center gap-1 rounded-xl !bg-sky-600 hover:!bg-sky-700 !border !border-sky-700 px-3 py-1.5 text-xs font-bold !text-white shadow-sm"
                             >
                               <Bike className="h-3.5 w-3.5" />
                               {assignedRider ? "Change Rider" : "Assign Rider"}
@@ -2577,7 +2589,7 @@ export default function UnifiedCommandCenter({
                                   accepted_at: new Date().toISOString(),
                                 })
                               }
-                              className="rounded-xl bg-gold hover:bg-amber-300 px-3.5 py-1.5 text-xs font-extrabold text-zinc-950"
+                              className="rounded-xl !bg-emerald-600 hover:!bg-emerald-700 !border !border-emerald-700 px-3.5 py-1.5 text-xs font-extrabold !text-white shadow-sm"
                             >
                               Accept
                             </button>

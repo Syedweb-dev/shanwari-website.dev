@@ -48,6 +48,7 @@ import KitchenDispatchAnimation, {
 } from "@/components/KitchenDispatchAnimation";
 import LiveDealsButton from "@/components/LiveDealsButton";
 import SectionStageNavigator from "@/components/SectionStageNavigator";
+import DishStageShowcase from "@/components/DishStageShowcase";
 import {
   useShinwariTheme,
   FloatingThemeSwitcher,
@@ -500,202 +501,57 @@ export default function HomePage() {
       {/* Dynamic Real-Time Animated Stats Strip */}
       <StatsStrip settings={settings} sla={sla} isDark={isDark} />
 
-      {/* Section 1: Our Deals (Dedicated Smoked-Copper Restaurant Band) */}
-      <div className="shinwari-band-deals w-full">
-      <motion.section
+      {/* v82 Stage 1: Full Kitchen Menu (FIRST right below Hero & Stats) */}
+      <DishStageShowcase
+        id="menu"
+        heading="Full Kitchen Menu"
+        subtitle="Fresh mutton karahi, charcoal tikka, and hand-beaten naan — served straight from the iron wok."
+        products={filteredMenu.length > 0 ? filteredMenu : products}
+        paletteOffset={2}
+        actionHref="/menu"
+        actionLabel="Browse Full Menu Grid"
+        onViewDetails={(item) =>
+          item.is_deal ? setSelectedDeal(item) : setSelectedProduct(item)
+        }
+        onOrder={(item) => {
+          if (item.is_deal) {
+            handleAddToCart(item, "Combo Deal", item.base_price, [], 1);
+          } else {
+            setSelectedProduct(item);
+          }
+        }}
+      />
+
+      {/* v82 Stage 2: Our Deals (SECOND) */}
+      <DishStageShowcase
         id="deals"
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        viewport={{ once: true, amount: 0.06 }}
-        className="relative z-10 py-20 px-4 sm:px-6 mx-auto max-w-7xl"
-      >
-        <div className="flex flex-col items-center text-center gap-3 mb-10">
-          <h2
-            className={`font-display text-3xl sm:text-5xl font-bold tracking-tight ${
-              isDark ? "text-white" : "text-zinc-950"
-            }`}
-          >
-            Our Deals
-          </h2>
-          <p
-            className={`max-w-xl text-sm sm:text-base ${
-              isDark ? "text-amber-100/80" : "text-zinc-700"
-            }`}
-          >
-            Complete Shinwari combo platters, karahi packages &amp; cold drink bundles.
-          </p>
-          <Link
-            href="/deals"
-            className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-amber-300 px-6 py-2.5 text-xs font-extrabold text-zinc-950 shadow-lg transition-transform hover:scale-105"
-          >
-            <span>All Deals</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
+        heading="Our Deals"
+        subtitle="Complete Shinwari combo platters, karahi packages & cold drink bundles."
+        products={allDeals}
+        paletteOffset={0}
+        actionHref="/deals"
+        actionLabel="View All Deals"
+        onViewDetails={(item) => setSelectedDeal(item)}
+        onOrder={(item) =>
+          handleAddToCart(item, "Combo Deal", item.base_price, [], 1)
+        }
+      />
 
-        {allDeals.length === 0 ? (
-          <div className="glass-adaptive rounded-3xl p-10 text-center text-sm text-slate-400">
-            Seasonal combo deals and family platters will appear here soon.
-          </div>
-        ) : (
-          <MarqueeRow speedSeconds={34}>
-            {allDeals.map((d) => renderProductCard(d, true))}
-          </MarqueeRow>
-        )}
-      </motion.section>
-      </div>
-
-      {specials.length > 0 && (
-        <>
-          <SectionAmbientGlow align="right" />
-          <div className="shinwari-band-specials w-full">
-          <motion.section
-            id="specialties"
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        viewport={{ once: true, amount: 0.08 }}
-            className="relative z-10 py-16 px-4 sm:px-6 mx-auto max-w-7xl"
-          >
-            <div className="flex flex-col items-center text-center gap-2.5 mb-10">
-              <h2
-                className={`font-display text-3xl sm:text-5xl font-bold tracking-tight ${
-                  isDark ? "text-white" : "text-zinc-950"
-                }`}
-              >
-                {settings.sections.specialties.title}
-              </h2>
-              <p
-                className={`max-w-xl text-sm sm:text-base ${
-                  isDark ? "text-orange-100/75" : "text-zinc-600"
-                }`}
-              >
-                {settings.sections.specialties.subtitle}
-              </p>
-            </div>
-            <MarqueeRow speedSeconds={Math.max(42, specials.length * 12)}>
-              {specials.map((s) => renderProductCard(s, true))}
-            </MarqueeRow>
-          </motion.section>
-          </div>
-        </>
-      )}
-
-      <SectionAmbientGlow align="left" />
+      {/* v82 Stage 3: Chef's Signature Cuts (THIRD) */}
+      <DishStageShowcase
+        id="specialties"
+        heading={settings.sections.specialties.title || "Chef's Signature Cuts"}
+        subtitle={
+          settings.sections.specialties.subtitle ||
+          "Traditional namkeen dumba karahi & smoky seekh kebab."
+        }
+        products={specials}
+        paletteOffset={1}
+        onViewDetails={(item) => setSelectedProduct(item)}
+        onOrder={(item) => setSelectedProduct(item)}
+      />
 
       <DeliveryGuaranteeShowcase sla={sla} theme={theme} />
-
-      <SectionAmbientGlow align="right" />
-
-      {/* Section 3: Full Menu (Rich Dark Herb & Spice Band) */}
-      <div className="shinwari-band-menu w-full">
-      <motion.section
-        id="menu"
-        initial={{ opacity: 0, y: 24 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        viewport={{ once: true, amount: 0.08 }}
-        className="relative z-10 py-16 px-4 sm:px-6 mx-auto max-w-7xl"
-      >
-        <div className="flex flex-col items-center text-center gap-5 mb-10">
-          <h2
-            className={`font-display text-3xl sm:text-5xl font-bold tracking-tight ${
-              isDark ? "text-white" : "text-zinc-950"
-            }`}
-          >
-            Full Kitchen Menu
-          </h2>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative w-full sm:w-60">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
-              <input
-                type="text"
-                placeholder="Search dishes..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className={`w-full rounded-full pl-10 pr-4 py-2 text-xs sm:text-sm focus:outline-none ${
-                  isDark
-                    ? "bg-white/[0.1] text-white placeholder-slate-400"
-                    : "bg-white text-zinc-900 placeholder-zinc-400 shadow-sm"
-                }`}
-              />
-            </div>
-            <button
-              type="button"
-              onClick={() => setViewAllMenu((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
-                isDark
-                  ? "bg-white/[0.1] hover:bg-white/[0.18] text-white"
-                  : "bg-white hover:bg-zinc-950 hover:text-white text-zinc-900 shadow-sm"
-              }`}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              {viewAllMenu ? "Marquee View" : "View All"}
-            </button>
-            <Link
-              href="/menu"
-              className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-extrabold text-zinc-950 shadow-md"
-            >
-              Open Full Menu
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        </div>
-
-        {dishCategories.length > 0 && (
-          <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-6">
-            <button
-              onClick={() => setActiveCategory("all")}
-              className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold ${
-                activeCategory === "all"
-                  ? "bg-gold text-zinc-950 shadow-md"
-                  : isDark
-                  ? "bg-white/[0.1] text-zinc-100"
-                  : "bg-white text-zinc-800 shadow-sm"
-              }`}
-            >
-              All Dishes
-            </button>
-            {dishCategories.map((cat) => (
-              <button
-                key={cat.id}
-                onClick={() => setActiveCategory(cat.id)}
-                className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold ${
-                  activeCategory === cat.id
-                    ? "bg-gold text-zinc-950 shadow-md"
-                    : isDark
-                    ? "bg-white/[0.1] text-zinc-100"
-                    : "bg-white text-zinc-800 shadow-sm"
-                }`}
-              >
-                {cat.name}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {filteredMenu.length === 0 ? (
-          <div className="glass-adaptive rounded-3xl p-12 text-center">
-            <UtensilsCrossed className="h-10 w-10 text-goldSoft mx-auto mb-3 opacity-80" />
-            <p className="text-sm text-slate-400">
-              No dishes match your search. Try clearing the filter or browsing another category.
-            </p>
-          </div>
-        ) : viewAllMenu ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredMenu.map((item) => renderProductCard(item, false))}
-          </div>
-        ) : (
-          <MarqueeRow speedSeconds={Math.max(48, filteredMenu.length * 12)}>
-            {filteredMenu.map((item) => renderProductCard(item, true))}
-          </MarqueeRow>
-        )}
-      </motion.section>
-      </div>
-
-      <SectionAmbientGlow align="left" />
 
       {/* Section 4: The Shinwari Fire — Open Full-Bleed Editorial Band (Zero Boxes) */}
       <div className="shinwari-band-about w-full">

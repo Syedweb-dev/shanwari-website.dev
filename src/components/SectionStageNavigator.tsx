@@ -9,9 +9,9 @@ interface StageItem {
 
 const STAGES: StageItem[] = [
   { id: "hero-stage", label: "Home" },
+  { id: "menu", label: "Menu" },
   { id: "deals", label: "Our Deals" },
   { id: "specialties", label: "Specials" },
-  { id: "menu", label: "Menu" },
   { id: "about", label: "Story" },
 ];
 
