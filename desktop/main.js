@@ -1,3 +1,4 @@
+const path = require("path");
 const { app, BrowserWindow, session, shell } = require("electron");
 
 const CONTROL_URL = "https://shanwari-website-dev.pages.dev/control/";
@@ -7,7 +8,6 @@ const ALLOWED_HOSTS = new Set([
 ]);
 
 function createWindow() {
-  // Persistent single-device session: receptionist logs in ONCE on this desk PC/Mac
   const deskSession = session.fromPartition("persist:shinwari-desk");
 
   const win = new BrowserWindow({
@@ -15,7 +15,8 @@ function createWindow() {
     height: 820,
     minWidth: 960,
     minHeight: 640,
-    title: "Shinwari Hotel — Reception & Command Desk",
+    title: "Shinwari Hotel Desk",
+    icon: path.join(__dirname, "icon.png"),
     backgroundColor: "#0e1116",
     autoHideMenuBar: true,
     webPreferences: {
@@ -26,7 +27,6 @@ function createWindow() {
     },
   });
 
-  // Security lock: block navigation to untrusted origins inside the desktop window
   win.webContents.on("will-navigate", (event, url) => {
     try {
       const host = new URL(url).hostname;

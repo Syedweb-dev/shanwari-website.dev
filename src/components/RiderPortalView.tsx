@@ -538,14 +538,27 @@ export default function RiderPortalView({
                 </p>
               )}
             </div>
-            <input
-              required
-              maxLength={5}
-              value={otpInput}
-              onChange={(e) => setOtpInput(e.target.value)}
-              placeholder="Enter 5-digit OTP"
-              className="w-full rounded px-4 py-3 text-center font-mono text-xl tracking-[0.3em]"
-            />
+            <div className="space-y-2">
+              <label className="block text-[11px] font-semibold text-slate-600">
+                Enter 5-digit OTP or scan/paste QR text
+              </label>
+              <input
+                required
+                value={otpInput}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  // Auto-extract 5-digit OTP from QR formats like SHINWARI-1001-12345 or CODE:12345
+                  const qrMatch = raw.match(/CODE:(\d{5})|-(\d{5})$/);
+                  if (qrMatch) {
+                    setOtpInput(qrMatch[1] || qrMatch[2]);
+                  } else {
+                    setOtpInput(raw.replace(/\D/g, "").slice(0, 5));
+                  }
+                }}
+                placeholder="00000"
+                className="w-full rounded border border-[#c3c4c7] px-4 py-3 text-center font-mono text-xl tracking-[0.3em]"
+              />
+            </div>
             {actionMsg && <div className="text-xs text-red-600">{actionMsg}</div>}
             <div className="flex gap-2">
               <button

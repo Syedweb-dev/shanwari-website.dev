@@ -1,6 +1,6 @@
 {
   "name": "shinwari-hotel-desk",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Shinwari Hotel Reception & Command Desk App",
   "main": "main.js",
   "scripts": {
@@ -16,13 +16,16 @@
     },
     "files": [
       "main.js",
-      "package.json"
+      "package.json",
+      "icon.png"
     ],
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "icon.png"
     },
     "mac": {
       "target": "dmg",
+      "icon": "icon.png",
       "category": "public.app-category.business"
     }
   },

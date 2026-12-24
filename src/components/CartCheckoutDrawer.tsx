@@ -468,19 +468,27 @@ export default function CartCheckoutDrawer({
 
                   {/* Checkout Form */}
                   <form id="checkout-form" onSubmit={handleCheckout} className="space-y-3.5">
-                    <input
-                      type="text"
-                      required
-                      placeholder="Full Name"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
-                    />
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium text-zinc-300">
+                        Full Name
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Enter name"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        className="w-full rounded-lg bg-[#14171d] border border-white/10 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-white/30"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium text-zinc-300">
+                        Phone Number
+                      </label>
                       <input
                         type="tel"
                         required
-                        placeholder="03XXXXXXXXX, +923XXXXXXXXX, ya PTCL (051XXXXXXX)"
+                        placeholder="Enter phone number (e.g. 03001234567)"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         onBlur={() => {
@@ -489,23 +497,25 @@ export default function CartCheckoutDrawer({
                             setPhone(res.normalized);
                           }
                         }}
-                        className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
+                        className="w-full rounded-lg bg-[#14171d] border border-white/10 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-white/30"
                       />
-                      <p className="text-[10px] text-zinc-400 px-1">
-                        11-digit Mobile (03... / +92...) ya valid PTCL number lazmi hai.
-                      </p>
                     </div>
 
                     {orderType === "delivery" && (
                       <div className="space-y-2.5">
-                        <textarea
-                          required
-                          rows={2}
-                          placeholder="Full Delivery Address (House, Street, Sector/Area)"
-                          value={address}
-                          onChange={(e) => setAddress(e.target.value)}
-                          className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
-                        />
+                        <div className="space-y-1.5">
+                          <label className="block text-xs font-medium text-zinc-300">
+                            Delivery Address
+                          </label>
+                          <textarea
+                            required
+                            rows={2}
+                            placeholder="House, street, sector/area"
+                            value={address}
+                            onChange={(e) => setAddress(e.target.value)}
+                            className="w-full rounded-lg bg-[#14171d] border border-white/10 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-white/30"
+                          />
+                        </div>
 
                         {lat !== null && lng !== null && (
                           <p className="text-[11px] text-emerald-400/90 px-1">
@@ -515,13 +525,18 @@ export default function CartCheckoutDrawer({
                       </div>
                     )}
 
-                    <input
-                      type="text"
-                      placeholder="Cooking notes (e.g. Kam mirch, extra ginger)"
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                      className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-ember"
-                    />
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-medium text-zinc-300">
+                        Cooking Notes
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Optional instructions"
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        className="w-full rounded-lg bg-[#14171d] border border-white/10 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-white/30"
+                      />
+                    </div>
 
                     <label className="flex items-start gap-2.5 text-[11px] text-zinc-300 cursor-pointer select-none pt-1">
                       <input
@@ -529,11 +544,11 @@ export default function CartCheckoutDrawer({
                         required
                         checked={consentAccepted}
                         onChange={(e) => setConsentAccepted(e.target.checked)}
-                        className="mt-0.5 h-4 w-4 rounded accent-amber-400 shrink-0"
+                        className="mt-0.5 h-4 w-4 rounded accent-white shrink-0"
                       />
                       <span>
                         I consent to the processing of my order &amp; contact details per the{" "}
-                        <a href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="underline font-bold text-goldSoft hover:text-amber-200">
+                        <a href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="underline font-medium text-white hover:text-zinc-300">
                           Privacy Policy &amp; Terms
                         </a>
                         .
@@ -548,7 +563,7 @@ export default function CartCheckoutDrawer({
                   </form>
 
                   {/* Summary */}
-                  <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-2 text-sm">
+                  <div className="rounded-lg bg-[#14171d] border border-white/10 p-4 space-y-2 text-sm">
                     <div className="flex justify-between text-zinc-400">
                       <span>Subtotal</span>
                       <span>{formatRs(subtotal)}</span>
@@ -569,7 +584,7 @@ export default function CartCheckoutDrawer({
                     )}
                     <div className="pt-2 border-t border-white/10 flex justify-between font-bold text-white text-base">
                       <span>Grand Total</span>
-                      <span className="text-goldSoft">{formatRs(grandTotal)}</span>
+                      <span className="text-white">{formatRs(grandTotal)}</span>
                     </div>
                   </div>
                 </>
@@ -612,8 +627,8 @@ export default function CartCheckoutDrawer({
               className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/80"
             >
               <div className="glass-panel max-w-sm w-full rounded-3xl p-6 text-center space-y-4">
-                <div className="mx-auto h-12 w-12 rounded-2xl bg-ember/20 border border-ember/40 flex items-center justify-center">
-                  <Navigation className="h-6 w-6 text-ember" />
+                <div className="mx-auto h-12 w-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center">
+                  <Navigation className="h-6 w-6 text-white" />
                 </div>
                 <h4 className="font-display text-xl font-bold text-white">
                   Allow Location for Rider
