@@ -7,7 +7,6 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
-  Eye,
   Flame,
   Plus,
   Search,
@@ -61,6 +60,7 @@ function DeckDishLayer({
   actionLabel,
   onViewDetails,
   onOrder,
+  localProgress,
 }: DishLayerProps) {
   const [idx, setIdx] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
@@ -78,9 +78,21 @@ function DeckDishLayer({
     if (idx >= count && count > 0) setIdx(0);
   }, [count, idx]);
 
+  // Advance displayed dish gently as user scrolls through this layer
+  const manualRef = useRef(false);
+  useEffect(() => {
+    if (!active || count <= 1 || query.trim() || manualRef.current) return;
+    const mapped = Math.min(count - 1, Math.floor(Math.max(0, Math.min(0.999, localProgress)) * count));
+    if (mapped !== idx) {
+      setDir(mapped > idx ? 1 : -1);
+      setIdx(mapped);
+    }
+  }, [active, localProgress, count, query, idx]);
+
   const go = useCallback(
     (d: 1 | -1) => {
       if (count <= 1) return;
+      manualRef.current = true;
       setDir(d);
       setIdx((p) => (p + d + count) % count);
     },
@@ -190,14 +202,7 @@ function DeckDishLayer({
                     <Plus className="h-4 w-4" />
                     Order Now
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => onViewDetails(current)}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-4 py-2.5 text-xs sm:text-sm font-bold text-white transition hover:scale-105 active:scale-95"
-                  >
-                    <Eye className="h-4 w-4" />
-                    View Details
-                  </button>
+
                 </div>
               </motion.div>
             </AnimatePresence>
@@ -329,7 +334,7 @@ export default function CinematicDeckStage({
     const tick = () => {
       // Smooth spring lerp eliminates harsh scroll stepiness
       const diff = targetP - smoothP;
-      smoothP = Math.abs(diff) < 0.001 ? targetP : smoothP + diff * 0.16;
+      smoothP = Math.abs(diff) < 0.004 ? targetP : smoothP + diff * 0.18;
       setProgress(smoothP);
 
       // Throttled seek (!vid.seeking) keeps decoder butter-smooth with zero lag
@@ -346,7 +351,7 @@ export default function CinematicDeckStage({
         }
       }
 
-      if (Math.abs(targetP - smoothP) >= 0.001) {
+      if (Math.abs(targetP - smoothP) >= 0.004) {
         rafId = requestAnimationFrame(tick);
       } else {
         rafId = null;
@@ -483,7 +488,7 @@ export default function CinematicDeckStage({
             actionLabel="Browse Full Menu Grid"
             onViewDetails={onViewDetails}
             onOrder={onOrder}
-            localProgress={menuLayer}
+            localProgress={clamp((progress - 0.14) / 0.28)}
           />
         </div>
 
@@ -511,7 +516,7 @@ export default function CinematicDeckStage({
             actionLabel="View All Deals"
             onViewDetails={onViewDetails}
             onOrder={onOrder}
-            localProgress={dealsLayer}
+            localProgress={clamp((progress - 0.42) / 0.28)}
           />
         </div>
 
@@ -537,7 +542,7 @@ export default function CinematicDeckStage({
             dishShape="rounded"
             onViewDetails={onViewDetails}
             onOrder={onOrder}
-            localProgress={specLayer}
+            localProgress={clamp((progress - 0.70) / 0.28)}
           />
         </div>
 

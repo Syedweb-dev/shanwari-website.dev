@@ -19,9 +19,9 @@ export default function LiveDealsButton({
       whileHover={{ scale: 1.05, y: -2 }}
       whileTap={{ scale: 0.96 }}
       aria-label="Open Today's Live Deals"
-      className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 group flex items-center gap-2.5 rounded-full bg-[#0f1218]/95 backdrop-blur-xl border border-amber-400/35 px-3 py-2 pr-4 shadow-[0_14px_38px_rgba(0,0,0,0.6),0_0_24px_rgba(245,158,11,0.22)] hover:border-amber-300/70 transition-all"
+      className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 group flex items-center gap-2.5 rounded-full bg-[#120d09]/95 backdrop-blur-xl border border-amber-400/35 px-3 py-2 pr-4 shadow-[0_14px_38px_rgba(0,0,0,0.6),0_0_24px_rgba(245,158,11,0.22)] hover:border-amber-300/70 transition-all"
     >
-      <div className="relative h-10 w-10 sm:h-11 sm:w-11 rounded-full overflow-hidden shrink-0 bg-[#0f1218] shadow-[0_0_16px_rgba(245,158,11,0.35)]">
+      <div className="relative h-10 w-10 sm:h-11 sm:w-11 rounded-full overflow-hidden shrink-0 bg-[#120d09] shadow-[0_0_16px_rgba(245,158,11,0.35)]">
         <img
           src="/images/live-deals-badge.png"
           alt="Live Deals"

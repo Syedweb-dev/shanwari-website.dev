@@ -267,7 +267,7 @@ export default function FullMenuPage() {
   return (
     <div
       className={`min-h-screen transition-colors duration-300 ${
-        isDark ? "bg-[#0F1218] text-white" : "bg-[#F5F7FB] text-zinc-900"
+        isDark ? "bg-[#120d09] text-white" : "bg-[#F5F7FB] text-zinc-900"
       }`}
     >
       <SeoStructuredData settings={settings} sla={sla} products={products} categories={categories} pageType="menu" />

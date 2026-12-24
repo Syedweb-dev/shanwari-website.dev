@@ -578,7 +578,7 @@ export default function HomePage() {
   return (
     <div
       className={`min-h-screen relative overflow-x-clip transition-colors duration-300 ${
-        isDark ? "bg-[#0F1218] text-white" : "bg-[#F5F7FB] text-zinc-900"
+        isDark ? "bg-[#120d09] text-white" : "bg-[#F5F7FB] text-zinc-900"
       }`}
     >
       {isDark && (
@@ -645,7 +645,7 @@ export default function HomePage() {
         }
         onOrder={(item) => {
           if (item.is_deal) {
-            handleAddToCart(item, "Combo Deal", item.base_price, [], 1);
+            setSelectedDeal(item);
           } else {
             setSelectedProduct(item);
           }

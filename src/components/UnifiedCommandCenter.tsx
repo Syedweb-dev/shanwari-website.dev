@@ -2106,7 +2106,7 @@ export default function UnifiedCommandCenter({
       icon: AlertCircle,
       badge: complaints.filter((c) => c.status !== "resolved").length || undefined,
     },
-    { id: "media", label: "Hero, Story & Owner", icon: Video },
+    { id: "media", label: "Story, Owner & Brand", icon: Video },
     { id: "footer", label: "Location & Footer", icon: MapPin },
     { id: "riders", label: "Staff, Passwords & Riders", icon: KeyRound, badge: riders.length },
   ];
