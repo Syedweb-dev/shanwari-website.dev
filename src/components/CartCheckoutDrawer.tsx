@@ -61,6 +61,7 @@ export default function CartCheckoutDrawer({
   const [lat, setLat] = useState<number | null>(null);
   const [lng, setLng] = useState<number | null>(null);
   const [showGpsPrompt, setShowGpsPrompt] = useState(false);
+  const [locatingGps, setLocatingGps] = useState(false);
   const [gpsStatus, setGpsStatus] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -93,10 +94,12 @@ export default function CartCheckoutDrawer({
       setShowGpsPrompt(false);
       return;
     }
+    setLocatingGps(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setLat(pos.coords.latitude);
         setLng(pos.coords.longitude);
+        setLocatingGps(false);
         setGpsStatus("Exact GPS Location Locked!");
         setShowGpsPrompt(false);
         setTimeout(() => {
@@ -105,6 +108,7 @@ export default function CartCheckoutDrawer({
         }, 120);
       },
       () => {
+        setLocatingGps(false);
         setGpsStatus("Location permission skipped — please write full address.");
         setShowGpsPrompt(false);
       },
@@ -646,10 +650,18 @@ export default function CartCheckoutDrawer({
                   </button>
                   <button
                     type="button"
+                    disabled={locatingGps}
                     onClick={requestNativeGps}
-                    className="flex-1 rounded-xl bg-ember hover:bg-emberHover py-3 text-sm font-semibold text-white"
+                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-ember hover:bg-emberHover disabled:opacity-70 py-3 text-sm font-semibold text-white transition-transform duration-150 active:scale-95"
                   >
-                    Allow Location
+                    {locatingGps ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Finding Location...</span>
+                      </>
+                    ) : (
+                      <span>Allow Location</span>
+                    )}
                   </button>
                 </div>
               </div>
