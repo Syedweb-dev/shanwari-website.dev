@@ -513,35 +513,38 @@ export default function HomePage() {
       {/* Dynamic Real-Time Animated Stats Strip */}
       <StatsStrip settings={settings} sla={sla} isDark={isDark} />
 
-      {/* Section 1: All Deals (Overall Combo & Package Deals) */}
+      {/* Section 1: Our Deals (Dedicated Smoked-Copper Restaurant Band) */}
+      <div className="shinwari-band-deals w-full">
       <motion.section
         id="deals"
-        initial={{ opacity: 0, y: 24 }}
+        initial={{ opacity: 0, y: 20 }}
         whileInView={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        viewport={{ once: true, amount: 0.08 }}
-        className="relative z-10 py-16 px-4 sm:px-6 mx-auto max-w-7xl"
+        viewport={{ once: true, amount: 0.06 }}
+        className="relative z-10 py-20 px-4 sm:px-6 mx-auto max-w-7xl"
       >
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-          <div>
-            <h2
-              className={`mt-1 font-display text-3xl sm:text-4xl font-bold ${
-                isDark ? "text-white" : "text-zinc-950"
-              }`}
-            >
-              All Deals
-            </h2>
-            <p
-              className={`mt-1.5 text-sm ${
-                isDark ? "text-slate-300" : "text-zinc-600"
-              }`}
-            >
-              Complete Shinwari combo platters, karahi packages &amp; cold drink bundles.
-            </p>
-          </div>
+        <div className="flex flex-col items-center text-center gap-3 mb-10">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 border border-amber-400/25 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-300">
+            <Flame className="h-3.5 w-3.5" />
+            Charcoal Combo Offers
+          </span>
+          <h2
+            className={`font-display text-3xl sm:text-5xl font-bold tracking-tight ${
+              isDark ? "text-white" : "text-zinc-950"
+            }`}
+          >
+            Our Deals
+          </h2>
+          <p
+            className={`max-w-xl text-sm sm:text-base ${
+              isDark ? "text-amber-100/80" : "text-zinc-700"
+            }`}
+          >
+            Complete Shinwari combo platters, karahi packages &amp; cold drink bundles.
+          </p>
           <Link
             href="/menu"
-            className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-amber-300 px-5 py-2.5 text-xs font-extrabold text-zinc-950 shadow-md self-start sm:self-auto"
+            className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-amber-300 px-6 py-2.5 text-xs font-extrabold text-zinc-950 shadow-lg transition-transform hover:scale-105"
           >
             <span>Explore Full Menu</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -558,10 +561,12 @@ export default function HomePage() {
           </MarqueeRow>
         )}
       </motion.section>
+      </div>
 
       {specials.length > 0 && (
         <>
           <SectionAmbientGlow align="right" />
+          <div className="shinwari-band-specials w-full">
           <motion.section
             id="specialties"
             initial={{ opacity: 0, y: 24 }}
@@ -590,6 +595,7 @@ export default function HomePage() {
               {specials.map((s) => renderProductCard(s, true))}
             </MarqueeRow>
           </motion.section>
+          </div>
         </>
       )}
 
@@ -599,7 +605,8 @@ export default function HomePage() {
 
       <SectionAmbientGlow align="right" />
 
-      {/* Section 3: Full Menu */}
+      {/* Section 3: Full Menu (Rich Dark Herb & Spice Band) */}
+      <div className="shinwari-band-menu w-full">
       <motion.section
         id="menu"
         initial={{ opacity: 0, y: 24 }}
@@ -705,6 +712,7 @@ export default function HomePage() {
           </MarqueeRow>
         )}
       </motion.section>
+      </div>
 
       <SectionAmbientGlow align="left" />
 

@@ -9,15 +9,24 @@ interface StageItem {
 
 const STAGES: StageItem[] = [
   { id: "hero-stage", label: "Home" },
-  { id: "deals", label: "Deals" },
+  { id: "deals", label: "Our Deals" },
+  { id: "specialties", label: "Specials" },
   { id: "menu", label: "Menu" },
   { id: "about", label: "Story" },
 ];
 
+const SECTION_EFFECTS: Record<string, string> = {
+  "hero-stage": "hero-zoom",
+  deals: "curtain",
+  specialties: "slide-left",
+  menu: "slide-right",
+  about: "aperture",
+};
+
 /**
- * Lightweight GPU-friendly cinematic section observer & desktop side rail.
- * Adds `data-stage-active="true" | "false"` to top-level `<section>` blocks
- * so sections calmly step forward/recede in depth as the user moves between them.
+ * Lightweight GPU-only cinematic section navigator.
+ * Assigns a distinct entrance transition (curtain, slide-left, slide-right, aperture, depth)
+ * to each major section — zero heavy scroll listeners, zero awkward scroll-jacking.
  */
 export default function SectionStageNavigator() {
   const [activeId, setActiveId] = useState<string>("hero-stage");
@@ -32,10 +41,9 @@ export default function SectionStageNavigator() {
     const found = STAGES.filter((s) => Boolean(document.getElementById(s.id)));
     setAvailableStages(found);
 
-    // Observe all major homepage sections + hero shell for calm depth transitions
     const targets = Array.from(
       document.querySelectorAll<HTMLElement>(
-        ".shinwari-hero-shell, main section, section[id], section"
+        ".shinwari-hero-shell, section[id], main section, section"
       )
     );
 
@@ -43,8 +51,13 @@ export default function SectionStageNavigator() {
       (el) => el.offsetHeight > 120
     );
 
-    uniqueTargets.forEach((el) => {
+    const fallbackPool = ["depth", "slide-left", "curtain", "slide-right"];
+    uniqueTargets.forEach((el, idx) => {
       el.classList.add("shinwari-stage-frame");
+      const effect =
+        (el.id && SECTION_EFFECTS[el.id]) ||
+        fallbackPool[idx % fallbackPool.length];
+      el.setAttribute("data-stage-effect", effect);
       el.setAttribute("data-stage-active", "true");
     });
 
@@ -63,16 +76,12 @@ export default function SectionStageNavigator() {
         });
       },
       {
-        threshold: [0.15, 0.45],
-        rootMargin: "-6% 0px -8% 0px",
+        threshold: [0.08, 0.35],
+        rootMargin: "-4% 0px -6% 0px",
       }
     );
 
     uniqueTargets.forEach((el) => io.observe(el));
-
-    // Smooth wheel-to-next-frame glide ONLY for subtle horizontal feel?
-    // Keep native scrolling crisp & zero-awkwardness on all trackpads/mice,
-    // while using CSS depth crossfade & side dot navigation for instant jumps.
     return () => io.disconnect();
   }, []);
 
@@ -101,7 +110,7 @@ export default function SectionStageNavigator() {
             className="group flex items-center gap-2 py-0.5 focus:outline-none"
           >
             <span
-              className={`text-[10px] font-medium tracking-wider uppercase transition-all duration-300 px-2 py-0.5 rounded-full bg-black/70 border border-white/10 ${
+              className={`text-[10px] font-medium tracking-wider uppercase transition-all duration-200 px-2.5 py-0.5 rounded-full bg-black/75 border border-white/15 ${
                 isActive
                   ? "opacity-100 text-amber-300 translate-x-0"
                   : "opacity-0 group-hover:opacity-100 text-slate-200 translate-x-1 group-hover:translate-x-0"
@@ -110,10 +119,10 @@ export default function SectionStageNavigator() {
               {stage.label}
             </span>
             <span
-              className={`block rounded-full transition-all duration-300 ${
+              className={`block rounded-full transition-all duration-200 ${
                 isActive
-                  ? "w-2 h-6 bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.65)]"
-                  : "w-1.5 h-1.5 bg-white/30 group-hover:bg-white/70"
+                  ? "w-2 h-6 bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.7)]"
+                  : "w-1.5 h-1.5 bg-white/35 group-hover:bg-white/80"
               }`}
             />
           </button>

@@ -99,12 +99,12 @@ export default function MarqueeRow({
       if (hw > 0) {
         if (animModeRef.current === "easing" && targetXRef.current !== null) {
           const diff = targetXRef.current - translateXRef.current;
-          if (Math.abs(diff) < 0.5) {
+          if (Math.abs(diff) < 1.2) {
             translateXRef.current = wrapX(targetXRef.current);
             targetXRef.current = null;
           } else {
-            // Silky exponential ease-out (~60fps spring feel)
-            translateXRef.current += diff * Math.min(1, dt * 8.5);
+            // Instant snappy ease-out (~200ms response, zero sluggish tail)
+            translateXRef.current += diff * Math.min(1, dt * 20);
           }
           applyTransform(translateXRef.current);
         } else if (
@@ -401,19 +401,16 @@ export default function MarqueeRow({
           z-index: 1;
           transform-origin: center center;
           transition:
-            transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-            opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
-            filter 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+            transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+            opacity 0.2s ease-out;
           will-change: transform, opacity;
         }
         .marquee-v79-stage.is-spotlight .marquee-v79-item {
-          opacity: 0.42;
-          filter: brightness(0.72);
-          transform: translate3d(0, 6px, 0) scale(0.95);
+          opacity: 0.44;
+          transform: translate3d(0, 4px, 0) scale(0.96);
         }
         .marquee-v79-stage.is-spotlight .marquee-v79-item[data-active="true"] {
           opacity: 1 !important;
-          filter: brightness(1.04) !important;
           transform: translate3d(0, -10px, 0) scale(1.035) !important;
           z-index: 60 !important;
         }

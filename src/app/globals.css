@@ -307,23 +307,123 @@ button, a, [role="button"] {
   }
 }
 
-/* v79 Calm Cinematic Section Depth Transitions (GPU-only, zero scroll-jack lag) */
+/* v80 Distinct Restaurant Atmospheric Section Bands */
+.shinwari-band-deals {
+  position: relative;
+  background:
+    radial-gradient(ellipse 72% 55% at 50% 0%, rgba(217, 119, 6, 0.22), transparent 72%),
+    radial-gradient(ellipse 60% 50% at 88% 85%, rgba(180, 83, 9, 0.16), transparent 65%),
+    linear-gradient(180deg, #1b120b 0%, #24160e 52%, #140f0c 100%);
+  border-top: 1px solid rgba(251, 191, 36, 0.14);
+  border-bottom: 1px solid rgba(251, 191, 36, 0.1);
+}
+
+.shinwari-band-specials {
+  position: relative;
+  background:
+    radial-gradient(ellipse 65% 55% at 15% 25%, rgba(194, 65, 12, 0.16), transparent 68%),
+    linear-gradient(180deg, #141010 0%, #1e1513 55%, #110f12 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.shinwari-band-menu {
+  position: relative;
+  background:
+    radial-gradient(ellipse 70% 55% at 82% 15%, rgba(16, 185, 129, 0.12), transparent 68%),
+    radial-gradient(ellipse 55% 45% at 12% 85%, rgba(217, 119, 6, 0.1), transparent 62%),
+    linear-gradient(180deg, #0d1412 0%, #131e1a 52%, #0e1316 100%);
+  border-top: 1px solid rgba(52, 211, 153, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+#about {
+  position: relative;
+  border-radius: 28px;
+  background:
+    radial-gradient(ellipse 65% 55% at 50% 0%, rgba(185, 28, 28, 0.14), transparent 70%),
+    linear-gradient(180deg, rgba(28, 16, 16, 0.92) 0%, rgba(18, 12, 13, 0.96) 100%);
+  border: 1px solid rgba(248, 113, 113, 0.12);
+}
+
+html[data-theme="light"] .shinwari-band-deals {
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 0%, rgba(251, 191, 36, 0.18), transparent 70%),
+    linear-gradient(180deg, #fdf6ec 0%, #f8ebd9 55%, #f5efe6 100%);
+}
+html[data-theme="light"] .shinwari-band-specials {
+  background: linear-gradient(180deg, #f8f2ee 0%, #efe6df 100%);
+}
+html[data-theme="light"] .shinwari-band-menu {
+  background:
+    radial-gradient(ellipse 65% 55% at 85% 15%, rgba(16, 185, 129, 0.09), transparent 68%),
+    linear-gradient(180deg, #eff6f3 0%, #e4efe9 100%);
+}
+html[data-theme="light"] #about {
+  background: linear-gradient(180deg, #fbf3f2 0%, #f4e8e6 100%);
+  border-color: rgba(15, 23, 42, 0.08);
+}
+
+/* v80 Six Distinct Named GPU-Only Entrance Transitions */
 section[id],
 .shinwari-hero-shell {
   scroll-margin-top: 88px;
 }
 
 .shinwari-stage-frame {
-  transform-origin: center top;
+  transform-origin: center center;
   transition:
-    opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.68s cubic-bezier(0.22, 1, 0.36, 1),
+    clip-path 0.72s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform, opacity;
 }
 
-.shinwari-stage-frame[data-stage-active="false"] {
-  opacity: 0.74;
-  transform: translate3d(0, 10px, 0) scale(0.978);
+/* 1. Hero: subtle center zoom-out settle */
+.shinwari-stage-frame[data-stage-effect="hero-zoom"][data-stage-active="false"] {
+  opacity: 0.72;
+  transform: scale(0.955);
+}
+
+/* 2. Our Deals: Center Curtain Reveal */
+.shinwari-stage-frame[data-stage-effect="curtain"][data-stage-active="false"] {
+  opacity: 0.68;
+  clip-path: inset(0% 7% 0% 7% round 22px);
+  transform: translate3d(0, 14px, 0) scale(0.975);
+}
+.shinwari-stage-frame[data-stage-effect="curtain"][data-stage-active="true"] {
+  opacity: 1;
+  clip-path: inset(0% 0% 0% 0% round 0px);
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+/* 3. Specialties: Left-to-Right Editorial Slide */
+.shinwari-stage-frame[data-stage-effect="slide-left"][data-stage-active="false"] {
+  opacity: 0.62;
+  transform: translate3d(-34px, 0, 0) scale(0.985);
+}
+
+/* 4. Menu: Right-to-Left Wipe Slide */
+.shinwari-stage-frame[data-stage-effect="slide-right"][data-stage-active="false"] {
+  opacity: 0.62;
+  transform: translate3d(34px, 0, 0) scale(0.985);
+}
+
+/* 5. About / Story: Cinema Aperture Reveal */
+.shinwari-stage-frame[data-stage-effect="aperture"][data-stage-active="false"] {
+  opacity: 0.65;
+  clip-path: inset(8% 0% 0% 0% round 28px);
+  transform: translate3d(0, 18px, 0) scale(0.965);
+}
+.shinwari-stage-frame[data-stage-effect="aperture"][data-stage-active="true"] {
+  opacity: 1;
+  clip-path: inset(0% 0% 0% 0% round 28px);
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+/* 6. Default Depth Settle */
+.shinwari-stage-frame[data-stage-effect="depth"][data-stage-active="false"] {
+  opacity: 0.68;
+  transform: translate3d(0, 20px, 0) scale(0.965);
 }
 
 .shinwari-stage-frame[data-stage-active="true"] {
@@ -336,6 +436,7 @@ section[id],
   .shinwari-stage-frame[data-stage-active="false"] {
     opacity: 1 !important;
     transform: none !important;
+    clip-path: none !important;
     transition: none !important;
   }
 }
