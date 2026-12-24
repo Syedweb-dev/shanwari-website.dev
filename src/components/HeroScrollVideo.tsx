@@ -95,14 +95,14 @@ export default function HeroScrollVideo({
         ? (progress - 0.56) / 0.18
         : Math.max(0, 1 - Math.max(0, progress - 0.9) / 0.12);
 
-  const mediaScale = 1 + progress * 0.1;
+  const mediaScale = 1 + progress * 0.16;
   const veilOpacity = Math.min(0.76, 0.34 + progress * 0.38);
 
   return (
     <div
       id="hero-stage"
       ref={outerRef}
-      className="shinwari-hero-shell relative w-full h-[210vh] sm:h-[230vh]"
+      className="shinwari-hero-shell relative w-full h-[155vh] sm:h-[170vh]"
     >
       <div className="sticky top-0 h-screen w-full overflow-hidden bg-[#0e0a07]">
         {/* Background Scroll-Scrubbed Video */}

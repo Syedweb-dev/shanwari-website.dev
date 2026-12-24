@@ -627,12 +627,6 @@ export default function HomePage() {
         onOpenDeals={() => setDealsDrawerOpen(true)}
       />
 
-      {/* Continuous Fiery Charcoal Animation at Hero Base */}
-      <HeroFireBase />
-
-      {/* Dynamic Real-Time Animated Stats Strip */}
-      <StatsStrip settings={settings} sla={sla} isDark={isDark} />
-
       {/* v82 Stage 1: Full Kitchen Menu (FIRST right below Hero & Stats) */}
       <DishStageShowcase
         id="menu"
@@ -684,7 +678,7 @@ export default function HomePage() {
         products={specials.length > 0 ? specials : SHOWCASE_FALLBACK_PRODUCTS.filter((x) => x.is_special)}
         paletteOffset={1}
         bgImageSrc="/images/bg-charcoal-stage.jpg"
-        dishShape="arch"
+        dishShape="rounded"
         onViewDetails={(item) => setSelectedProduct(item)}
         onOrder={(item) => setSelectedProduct(item)}
       />

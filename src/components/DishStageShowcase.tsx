@@ -22,25 +22,25 @@ interface DishStageShowcaseProps {
 
 const STAGE_THEMES = [
   {
-    bg: "radial-gradient(ellipse 68% 62% at 62% 52%, rgba(217, 119, 6, 0.28), transparent 70%), linear-gradient(135deg, rgba(24,13,6,0.72) 0%, rgba(42,22,8,0.68) 52%, rgba(16,9,5,0.82) 100%)",
+    bg: "radial-gradient(ellipse 68% 62% at 62% 52%, rgba(217, 119, 6, 0.14), transparent 72%), linear-gradient(135deg, rgba(16,10,6,0.52) 0%, rgba(22,14,8,0.34) 55%, rgba(12,8,5,0.58) 100%)",
     accent: "#fbbf24",
     pillBg: "rgba(251, 191, 36, 0.16)",
     pillText: "#fde68a",
   },
   {
-    bg: "radial-gradient(ellipse 68% 62% at 62% 52%, rgba(185, 28, 28, 0.30), transparent 70%), linear-gradient(135deg, rgba(28,8,8,0.74) 0%, rgba(56,14,14,0.68) 52%, rgba(18,6,6,0.84) 100%)",
+    bg: "radial-gradient(ellipse 68% 62% at 62% 52%, rgba(185, 28, 28, 0.14), transparent 72%), linear-gradient(135deg, rgba(18,8,8,0.52) 0%, rgba(28,12,12,0.34) 55%, rgba(14,6,6,0.58) 100%)",
     accent: "#f87171",
     pillBg: "rgba(248, 113, 113, 0.16)",
     pillText: "#fecaca",
   },
   {
-    bg: "radial-gradient(ellipse 68% 62% at 62% 52%, rgba(16, 185, 129, 0.22), transparent 70%), linear-gradient(135deg, rgba(6,20,15,0.74) 0%, rgba(12,38,28,0.68) 52%, rgba(5,14,11,0.84) 100%)",
+    bg: "radial-gradient(ellipse 68% 62% at 62% 52%, rgba(16, 185, 129, 0.12), transparent 72%), linear-gradient(135deg, rgba(8,14,12,0.50) 0%, rgba(12,22,18,0.32) 55%, rgba(6,12,10,0.56) 100%)",
     accent: "#34d399",
     pillBg: "rgba(52, 211, 153, 0.16)",
     pillText: "#a7f3d0",
   },
   {
-    bg: "radial-gradient(ellipse 68% 62% at 62% 52%, rgba(194, 65, 12, 0.28), transparent 70%), linear-gradient(135deg, rgba(24,12,8,0.74) 0%, rgba(48,22,12,0.68) 52%, rgba(16,9,6,0.84) 100%)",
+    bg: "radial-gradient(ellipse 68% 62% at 62% 52%, rgba(194, 65, 12, 0.14), transparent 72%), linear-gradient(135deg, rgba(18,10,7,0.52) 0%, rgba(26,15,10,0.34) 55%, rgba(12,8,6,0.58) 100%)",
     accent: "#fb923c",
     pillBg: "rgba(251, 146, 60, 0.16)",
     pillText: "#fed7aa",
@@ -122,16 +122,16 @@ export default function DishStageShowcase({
 
   const shapeClass =
     dishShape === "rounded"
-      ? "rounded-[2.25rem] aspect-[4/3] w-72 sm:w-[390px] lg:w-[440px]"
+      ? "rounded-3xl aspect-[4/3] w-72 sm:w-[340px] lg:w-[380px]"
       : dishShape === "arch"
         ? "rounded-t-[10rem] rounded-b-[2rem] h-72 w-64 sm:h-96 sm:w-80 lg:h-[420px] lg:w-[360px]"
-        : "rounded-full h-64 w-64 sm:h-80 sm:w-80 lg:h-[390px] lg:w-[390px]";
+        : "rounded-full h-60 w-60 sm:h-72 sm:w-72 lg:h-[330px] lg:w-[330px]";
 
   return (
     <section
       ref={sectionRef}
       id={id}
-      className="relative w-full overflow-hidden py-20 sm:py-28"
+      className="relative w-full overflow-hidden py-12 sm:py-16"
     >
       {/* Unique Per-Section Real Background Image */}
       <img
@@ -139,7 +139,7 @@ export default function DishStageShowcase({
         alt=""
         aria-hidden="true"
         loading="lazy"
-        className="pointer-events-none select-none absolute inset-0 h-full w-full object-cover opacity-70"
+        className="pointer-events-none select-none absolute inset-0 h-full w-full object-cover opacity-90"
       />
       {/* Mood Color Tint Overlay */}
       <div
@@ -169,8 +169,8 @@ export default function DishStageShowcase({
 
       <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
         {/* Centered Section Heading */}
-        <div className="text-center mb-10 sm:mb-14">
-          <h2 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-white drop-shadow-md">
+        <div className="text-center mb-6 sm:mb-8">
+          <h2 className="font-display text-4xl sm:text-6xl font-black tracking-tight text-white drop-shadow-lg">
             {heading}
           </h2>
           {subtitle && (
@@ -181,7 +181,7 @@ export default function DishStageShowcase({
         </div>
 
         {/* Two-Column Showcase */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center min-h-[380px] sm:min-h-[430px]">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center min-h-[300px] sm:min-h-[340px]">
           <div className="lg:col-span-5 order-2 lg:order-1 text-center lg:text-left space-y-5">
             <AnimatePresence mode="wait">
               <motion.div
