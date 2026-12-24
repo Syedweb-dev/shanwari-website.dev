@@ -190,6 +190,7 @@ export default function UnifiedCommandCenter({
   const [adminUnlockError, setAdminUnlockError] = useState("");
 
   const [tab, setTab] = useState<SidebarTab>("live_orders");
+  const [brandSubTab, setBrandSubTab] = useState<"story" | "exterior" | "videos" | "reviews" | "faq" | "mission">("story");
 
   // Reception Live Orders / POS / Paid Bills State
   const [activeOrderTab, setActiveOrderTab] = useState<string>("pending");
@@ -5429,12 +5430,12 @@ export default function UnifiedCommandCenter({
             </div>
           )}
 
-          {/* 5. HERO, VIDEO & BRAND */}
+          {/* 5. STORY, OWNER & BRAND */}
           {tab === "media" && (
             <div className="glass-panel rounded-3xl p-6 space-y-5 max-w-3xl">
               <div className="flex items-center justify-between">
                 <h1 className="font-display text-2xl font-extrabold">
-                  Hero, Video &amp; Brand CMS
+                  Story, Owner &amp; Brand CMS
                 </h1>
                 <button
                   type="button"
@@ -5494,171 +5495,36 @@ export default function UnifiedCommandCenter({
                 />
               </div>
 
-              <input
-                value={settings.sections.hero.headline}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    sections: {
-                      ...settings.sections,
-                      hero: { ...settings.sections.hero, headline: e.target.value },
-                    },
-                  })
-                }
-                placeholder="Hero Headline"
-                className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
-              />
+              <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-xs text-amber-100 leading-relaxed">
+                <strong className="text-amber-300">Hero Video Locked:</strong> Homepage ka cinematic waiter-walkin hero video aur scroll deck ab fixed hai (Admin se Hero Slides/Video editing hata di gayi hai). Neeche se apne hotel ki Story, Owner, Exterior, Top Videos, Reviews, FAQs aur Mission edit karein.
+              </div>
 
-              <textarea
-                rows={2}
-                value={settings.sections.hero.subheadline}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    sections: {
-                      ...settings.sections,
-                      hero: { ...settings.sections.hero, subheadline: e.target.value },
-                    },
-                  })
-                }
-                placeholder="Hero Subtitle"
-                className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
-              />
-
-              <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-goldSoft">
-                    Hero Background Mode
-                  </span>
-                  <select
-                    value={settings.sections.hero.media_mode || "slideshow"}
-                    onChange={(e) =>
-                      setSettings({
-                        ...settings,
-                        sections: {
-                          ...settings.sections,
-                          hero: {
-                            ...settings.sections.hero,
-                            media_mode: e.target.value as "slideshow" | "video",
-                          },
-                        },
-                      })
-                    }
-                    className="rounded-lg bg-zinc-900 border border-white/15 px-3 py-1.5 text-xs"
-                  >
-                    <option value="slideshow">Image Slideshow</option>
-                    <option value="video">Background Video</option>
-                  </select>
-                </div>
-
-                <label className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2.5 text-xs font-bold cursor-pointer">
-                  <Video className="h-4 w-4 text-goldSoft" />
-                  {uploadingVideo ? "Uploading Video..." : "Upload Hero Video (MP4)"}
-                  <input
-                    type="file"
-                    accept="video/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) handleHeroVideoUpload(f);
-                    }}
-                  />
-                </label>
-
-                <div className="flex flex-wrap gap-2 items-center">
-                  <label className="inline-flex items-center gap-2 rounded-xl bg-gold/20 border border-gold/40 hover:bg-gold/30 px-4 py-2 text-xs font-bold text-amber-200 cursor-pointer">
-                    <ImageIcon className="h-4 w-4" />
-                    {uploadingHeroImg ? "Uploading Image..." : "Upload Hero Image"}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const f = e.target.files?.[0];
-                        if (!f) return;
-                        try {
-                          setUploadingHeroImg(true);
-                          const url = await uploadToCloudinary(f);
-                          const updated: SiteSettings = {
-                            ...settings,
-                            sections: {
-                              ...settings.sections,
-                              hero: {
-                                ...settings.sections.hero,
-                                images: [...settings.sections.hero.images, url],
-                              },
-                            },
-                          };
-                          setSettings(updated);
-                          await saveCmsSettings(updated);
-                        } catch (err: unknown) {
-                          showToast(err instanceof Error ? err.message : "Image upload failed");
-                        } finally {
-                          setUploadingHeroImg(false);
-                        }
-                      }}
-                    />
-                  </label>
-                  <input
-                    value={newHeroImgUrl}
-                    onChange={(e) => setNewHeroImgUrl(e.target.value)}
-                    placeholder="Or paste Hero Image URL"
-                    className="flex-1 min-w-[180px] rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
-                  />
+              <div className="flex flex-wrap gap-2">
+                {([
+                  { id: "story", label: "Story & Owner" },
+                  { id: "exterior", label: "Exterior & Location" },
+                  { id: "videos", label: "Top Videos" },
+                  { id: "reviews", label: "Reviews" },
+                  { id: "faq", label: "FAQs" },
+                  { id: "mission", label: "Mission & Vision" },
+                ] as const).map((st) => (
                   <button
+                    key={st.id}
                     type="button"
-                    onClick={() => {
-                      if (!newHeroImgUrl.trim()) return;
-                      setSettings({
-                        ...settings,
-                        sections: {
-                          ...settings.sections,
-                          hero: {
-                            ...settings.sections.hero,
-                            images: [
-                              ...settings.sections.hero.images,
-                              newHeroImgUrl.trim(),
-                            ],
-                          },
-                        },
-                      });
-                      setNewHeroImgUrl("");
-                    }}
-                    className="rounded-xl bg-gold px-4 py-2 text-xs font-extrabold text-zinc-950"
+                    onClick={() => setBrandSubTab(st.id)}
+                    className={`rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
+                      brandSubTab === st.id
+                        ? "!bg-amber-400 !text-zinc-950 shadow-sm"
+                        : "!bg-zinc-800 !text-slate-100 hover:!bg-zinc-700 border border-white/10"
+                    }`}
                   >
-                    Add URL
+                    {st.label}
                   </button>
-                </div>
-
-                {settings.sections.hero.images.length > 0 && (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
-                    {settings.sections.hero.images.map((imgUrl, idx) => (
-                      <div key={`${imgUrl}-${idx}`} className="relative rounded-xl overflow-hidden border border-white/10 h-20 bg-zinc-900">
-                        <img src={imgUrl} alt={`Hero ${idx + 1}`} className="h-full w-full object-cover" />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const nextImgs = settings.sections.hero.images.filter((_, i) => i !== idx);
-                            setSettings({
-                              ...settings,
-                              sections: {
-                                ...settings.sections,
-                                hero: { ...settings.sections.hero, images: nextImgs },
-                              },
-                            });
-                          }}
-                          className="absolute top-1.5 right-1.5 rounded-lg bg-red-600/90 p-1 text-white hover:bg-red-500"
-                          title="Remove Hero Image"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                ))}
               </div>
 
               {/* Story ("The Shinwari Fire") & Owner Profile */}
+              {brandSubTab === "story" && (
               <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
                 <div className="text-xs font-bold text-goldSoft uppercase tracking-wider">
                   The Shinwari Fire Story &amp; Owner Profile
@@ -5801,7 +5667,10 @@ export default function UnifiedCommandCenter({
                 </div>
               </div>
 
+              )}
+
               {/* Hotel Exterior & Location Note */}
+              {brandSubTab === "exterior" && (
               <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
                 <div className="text-xs font-bold text-goldSoft uppercase tracking-wider flex items-center gap-1.5">
                   <MapPin className="h-3.5 w-3.5" />
@@ -5899,7 +5768,10 @@ export default function UnifiedCommandCenter({
                 </div>
               </div>
 
+              )}
+
               {/* Top Content Videos (9:16 Reels or 16:9 Widescreen) */}
+              {brandSubTab === "videos" && (
               <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs font-bold text-goldSoft uppercase tracking-wider flex items-center gap-1.5">
@@ -6159,7 +6031,10 @@ export default function UnifiedCommandCenter({
                 )}
               </div>
 
+              )}
+
               {/* Trusted By & Google Reviews */}
+              {brandSubTab === "reviews" && (
               <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="text-xs font-bold text-goldSoft uppercase tracking-wider flex items-center gap-1.5">
@@ -6318,7 +6193,10 @@ export default function UnifiedCommandCenter({
                 )}
               </div>
 
+              )}
+
               {/* FAQs Editor */}
+              {brandSubTab === "faq" && (
               <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
                 <div className="text-xs font-bold text-goldSoft uppercase tracking-wider">
                   Frequently Asked Questions (FAQs)
@@ -6388,7 +6266,10 @@ export default function UnifiedCommandCenter({
                 )}
               </div>
 
+              )}
+
               {/* Mission & Vision */}
+              {brandSubTab === "mission" && (
               <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
                 <div className="text-xs font-bold text-goldSoft uppercase tracking-wider">
                   Mission &amp; Vision (/about#mission-vision)
@@ -6418,6 +6299,7 @@ export default function UnifiedCommandCenter({
                   className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
                 />
               </div>
+              )}
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 <input
