@@ -85,9 +85,22 @@ export default function DishStageShowcase({
   return (
     <section
       id={id}
-      className="relative w-full overflow-hidden py-20 sm:py-28 transition-colors duration-700"
-      style={{ background: theme.bg }}
+      className="relative w-full overflow-hidden py-20 sm:py-28"
     >
+      {/* Real Top-Down Drone-View Aged Walnut Dastarkhwan Table Background */}
+      <img
+        src="/images/dastarkhwan-table.jpg"
+        alt=""
+        aria-hidden="true"
+        loading="lazy"
+        className="pointer-events-none select-none absolute inset-0 h-full w-full object-cover opacity-55"
+      />
+      {/* Rotating Mood Color Tint Over Table */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 transition-all duration-700"
+        style={{ background: theme.bg, opacity: 0.84 }}
+      />
       {/* Giant Atmospheric Watermark Word Behind Dish */}
       <div
         aria-hidden="true"

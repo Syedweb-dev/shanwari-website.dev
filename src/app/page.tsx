@@ -31,6 +31,7 @@ import {
 import Navbar from "@/components/Navbar";
 import HeroKenBurns from "@/components/HeroKenBurns";
 import HeroFireBase from "@/components/HeroFireBase";
+import HeroScrollVideo from "@/components/HeroScrollVideo";
 import StatsStrip from "@/components/StatsStrip";
 import MarqueeRow from "@/components/MarqueeRow";
 import DeliveryGuaranteeShowcase from "@/components/DeliveryGuaranteeShowcase";
@@ -57,6 +58,84 @@ import {
 function SectionAmbientGlow(_props: { align?: "left" | "right" }) {
   return null;
 }
+
+
+const SHOWCASE_FALLBACK_PRODUCTS: Product[] = [
+  {
+    id: "sample-mutton-karahi",
+    category_id: null,
+    name: "Peshawari Mutton Karahi",
+    description:
+      "Fresh hand-cut mutton seared over blazing natural charcoal in a heavy iron wok with vine-ripened tomatoes, ginger, and crushed black pepper.",
+    image_url: "/images/dish-mutton-karahi.jpg",
+    base_price: 2600,
+    variations: [
+      { label: "Half KG", price: 2600 },
+      { label: "Full KG", price: 4950 },
+    ],
+    addons: [],
+    is_available: true,
+    is_special: true,
+    is_deal: false,
+    deal_badge: "",
+    prep_minutes: 25,
+    sort_order: 1,
+  },
+  {
+    id: "sample-dumba-karahi",
+    category_id: null,
+    name: "Namkeen Dumba Karahi",
+    description:
+      "Authentic Khyber-style tender lamb cooked in natural fat with Himalayan rock salt, roasted halved tomatoes, and whole green chilies.",
+    image_url: "/images/dish-dumba-karahi.jpg",
+    base_price: 3200,
+    variations: [
+      { label: "Half KG", price: 3200 },
+      { label: "Full KG", price: 6100 },
+    ],
+    addons: [],
+    is_available: true,
+    is_special: true,
+    is_deal: false,
+    deal_badge: "",
+    prep_minutes: 28,
+    sort_order: 2,
+  },
+  {
+    id: "sample-bbq-platter",
+    category_id: null,
+    name: "Charcoal BBQ & Seekh Platter",
+    description:
+      "Smoky malai chicken tikka, hand-minced beef seekh kebabs, fresh mint chutney, sliced red onions, and warm lemon wedges on hammered copper.",
+    image_url: "/images/dish-bbq-platter.jpg",
+    base_price: 1850,
+    variations: [{ label: "Platter", price: 1850 }],
+    addons: [],
+    is_available: true,
+    is_special: true,
+    is_deal: true,
+    deal_badge: "Live Deal",
+    prep_minutes: 20,
+    sort_order: 3,
+  },
+  {
+    id: "sample-family-deal",
+    category_id: null,
+    name: "Royal Shinwari Family Deal",
+    description:
+      "Complete family feast featuring Full Mutton Karahi, 4 golden sesame Roghni Naan, smoky BBQ skewers, fresh raita, and salad on a brass tray.",
+    image_url: "/images/dish-family-deal.jpg",
+    base_price: 5400,
+    variations: [{ label: "Family Combo", price: 5400 }],
+    addons: [],
+    is_available: true,
+    is_special: false,
+    is_deal: true,
+    deal_badge: "Family Feast",
+    prep_minutes: 30,
+    sort_order: 4,
+  },
+];
 
 export default function HomePage() {
   const { theme, toggleTheme } = useShinwariTheme();
@@ -487,13 +566,16 @@ export default function HomePage() {
         onClick={() => setDealsDrawerOpen(true)}
       />
 
-      <div className="shinwari-hero-shell relative">
-        <HeroKenBurns
-        settings={settings}
-        sla={sla}
-        onOpenDealsDrawer={() => setDealsDrawerOpen(true)}
+      <HeroScrollVideo
+        hotelName={settings.hotel_name}
+        promisedMinutes={sla.promised_minutes}
+        videoSrc="/videos/hero-walkin.mp4"
+        posterSrc="/images/dastarkhwan-table.jpg"
+        onScrollToMenu={() => {
+          document.getElementById("menu")?.scrollIntoView({ behavior: "smooth" });
+        }}
+        onOpenDeals={() => setDealsDrawerOpen(true)}
       />
-      </div>
 
       {/* Continuous Fiery Charcoal Animation at Hero Base */}
       <HeroFireBase />
@@ -506,7 +588,7 @@ export default function HomePage() {
         id="menu"
         heading="Full Kitchen Menu"
         subtitle="Fresh mutton karahi, charcoal tikka, and hand-beaten naan — served straight from the iron wok."
-        products={filteredMenu.length > 0 ? filteredMenu : products}
+        products={filteredMenu.length > 0 ? filteredMenu : products.length > 0 ? products : SHOWCASE_FALLBACK_PRODUCTS}
         paletteOffset={2}
         actionHref="/menu"
         actionLabel="Browse Full Menu Grid"
@@ -527,7 +609,7 @@ export default function HomePage() {
         id="deals"
         heading="Our Deals"
         subtitle="Complete Shinwari combo platters, karahi packages & cold drink bundles."
-        products={allDeals}
+        products={allDeals.length > 0 ? allDeals : SHOWCASE_FALLBACK_PRODUCTS.filter((x) => x.is_deal)}
         paletteOffset={0}
         actionHref="/deals"
         actionLabel="View All Deals"
@@ -545,7 +627,7 @@ export default function HomePage() {
           settings.sections.specialties.subtitle ||
           "Traditional namkeen dumba karahi & smoky seekh kebab."
         }
-        products={specials}
+        products={specials.length > 0 ? specials : SHOWCASE_FALLBACK_PRODUCTS.filter((x) => x.is_special)}
         paletteOffset={1}
         onViewDetails={(item) => setSelectedProduct(item)}
         onOrder={(item) => setSelectedProduct(item)}
