@@ -287,19 +287,17 @@ export default function LiveTrackModal({
       ? "Delivered"
       : status === "arrived"
       ? "At the Gate"
-      : status === "out_for_delivery"
-      ? "On the Way"
-      : "Getting Ready";
+      : "Cooking";
 
   const simpleSteps = [
-    { key: "ready", label: "Getting Ready" },
-    { key: "way", label: status === "arrived" ? "At the Gate" : "On the Way" },
+    { key: "cooking", label: "Cooking" },
+    { key: "gate", label: "At the Gate" },
     { key: "done", label: "Delivered" },
   ];
   const activeStepIdx =
     status === "delivered"
       ? 2
-      : status === "out_for_delivery" || status === "arrived"
+      : status === "arrived"
       ? 1
       : 0;
 

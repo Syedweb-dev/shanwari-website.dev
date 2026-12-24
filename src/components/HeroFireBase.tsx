@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const VERT_SRC = `
   attribute vec2 a_pos;
@@ -85,12 +85,20 @@ const FRAG_SRC = `
 
 export default function HeroFireBase() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [isMobileView, setIsMobileView] = useState(false);
+
+  useEffect(() => {
+    const check = () => setIsMobileView(window.innerWidth < 768);
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || isMobileView) return;
 
-    const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
+    const isMobile = false;
 
     const gl = canvas.getContext("webgl", {
       alpha: true,
@@ -256,7 +264,32 @@ export default function HeroFireBase() {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("resize", resize);
     };
-  }, []);
+  }, [isMobileView]);
+
+  if (isMobileView) {
+    return (
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[120px] overflow-hidden"
+      >
+        <div
+          className="absolute inset-x-[-10%] bottom-[-20px] h-[140px] opacity-85"
+          style={{
+            background:
+              "radial-gradient(ellipse 65% 80% at 22% 100%, rgba(255,140,26,0.68), transparent 70%), radial-gradient(ellipse 70% 85% at 52% 100%, rgba(234,88,12,0.72), transparent 72%), radial-gradient(ellipse 60% 75% at 82% 100%, rgba(251,191,36,0.55), transparent 70%)",
+            animation: "mobile-ember-breathe 3.8s ease-in-out infinite alternate",
+            willChange: "transform, opacity",
+          }}
+        />
+        <style jsx>{`
+          @keyframes mobile-ember-breathe {
+            0% { transform: translate3d(0, 4px, 0) scaleY(0.94); opacity: 0.72; }
+            100% { transform: translate3d(0, -4px, 0) scaleY(1.06); opacity: 0.94; }
+          }
+        `}</style>
+      </div>
+    );
+  }
 
   return (
     <div

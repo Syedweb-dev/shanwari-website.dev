@@ -140,6 +140,14 @@ export default function RiderPortalView({
 
   useEffect(() => {
     fetchOrders();
+    const ch = supabase
+      .channel(`rider-orders-${session.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "orders" },
+        () => fetchOrders()
+      )
+      .subscribe();
     const unsub = subscribeOrderPulse((payload) => {
       const slaObj = payload?.sla as { guarantee_enabled?: boolean } | undefined;
       if (typeof slaObj?.guarantee_enabled === "boolean") {
@@ -147,12 +155,21 @@ export default function RiderPortalView({
       }
       fetchOrders();
     });
-    const poll = setInterval(fetchOrders, 20000);
+    const onFocus = () => fetchOrders();
+    const onVis = () => {
+      if (document.visibilityState === "visible") fetchOrders();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVis);
+    const poll = setInterval(fetchOrders, 12000);
     return () => {
+      supabase.removeChannel(ch);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVis);
       unsub();
       clearInterval(poll);
     };
-  }, [fetchOrders]);
+  }, [fetchOrders, session.id]);
 
   const handleReachedGate = async (o: RiderOrderRecord) => {
     if (!session || riderLat == null || riderLng == null) return;
@@ -209,23 +226,27 @@ export default function RiderPortalView({
   };
 
   return (
-    <div className="wp-admin-shell min-h-screen bg-[#f0f0f1] text-[#1d2327] font-sans">
+    <div className="rider-clean-shell min-h-screen bg-[#0c0f14] text-slate-100 font-sans">
       <style jsx global>{`
-        .wp-admin-shell .glass-panel {
-          background: #ffffff !important;
-          border: 1px solid #c3c4c7 !important;
-          border-radius: 4px !important;
-          box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04) !important;
+        .rider-clean-shell .glass-panel {
+          background: #141922 !important;
+          border: 1px solid rgba(255, 255, 255, 0.12) !important;
+          border-radius: 16px !important;
+          box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.65) !important;
           backdrop-filter: none !important;
-          color: #1d2327 !important;
+          color: #f1f5f9 !important;
         }
-        .wp-admin-shell input:not([type="checkbox"]):not([type="radio"]),
-        .wp-admin-shell select,
-        .wp-admin-shell textarea {
-          background-color: #ffffff !important;
-          color: #1d2327 !important;
-          border: 1px solid #8c8f94 !important;
-          border-radius: 4px !important;
+        .rider-clean-shell .text-slate-600,
+        .rider-clean-shell .text-slate-500 {
+          color: #94a3b8 !important;
+        }
+        .rider-clean-shell input:not([type="checkbox"]):not([type="radio"]),
+        .rider-clean-shell select,
+        .rider-clean-shell textarea {
+          background-color: #0d1117 !important;
+          color: #ffffff !important;
+          border: 1px solid rgba(255, 255, 255, 0.16) !important;
+          border-radius: 10px !important;
         }
         .wp-admin-shell .bg-gold {
           background-color: #2271b1 !important;

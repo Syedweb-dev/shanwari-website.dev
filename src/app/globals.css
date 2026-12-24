@@ -260,3 +260,8 @@ button:active:not(:disabled),
 .border-goldSoft\/30 {
   border-color: rgba(255, 255, 255, 0.14) !important;
 }
+
+button, a, [role="button"] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}

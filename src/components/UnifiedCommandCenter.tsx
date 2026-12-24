@@ -339,6 +339,8 @@ export default function UnifiedCommandCenter({
     email: "",
     pin_code: "",
   });
+  const [viewOrderModal, setViewOrderModal] = useState<OrderRecord | null>(null);
+  const [assignDrawerOrder, setAssignDrawerOrder] = useState<OrderRecord | null>(null);
   const [editingRiderModal, setEditingRiderModal] = useState<{
     id: string;
     name: string;
@@ -2503,19 +2505,87 @@ export default function UnifiedCommandCenter({
                 ))}
               </div>
 
-              {/* Order Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {/* Compact Horizontal Order Rows */}
+              <div className="space-y-2.5">
                 {filteredLiveOrders.map((o) => {
                   const inv = Array.isArray(o.invoices) ? o.invoices[0] : o.invoices;
                   const pickupCode = getOrderIdentityCode(o);
                   const isVerified = verifiedOrder?.id === o.id;
+                  const assignedRider = riders.find((r) => r.id === o.rider_id);
                   return (
                     <div
                       key={o.id}
-                      className={`glass-panel rounded-3xl p-5 flex flex-col justify-between gap-4 ${
+                      className={`glass-panel rounded-2xl px-4 py-3 flex flex-col gap-3 ${
                         isVerified ? "ring-2 ring-emerald-400" : ""
                       }`}
                     >
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <span className="font-display text-base font-extrabold text-goldSoft shrink-0">
+                            #{o.order_number}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-bold text-sm text-white truncate">
+                              {o.customer_name}
+                              <span className="ml-2 text-xs font-normal text-slate-400">
+                                {o.customer_phone}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-2">
+                              <span className="uppercase font-semibold">{o.order_type}</span>
+                              <span>•</span>
+                              <span className="font-bold text-goldSoft">{formatRs(inv?.grand_total || 0)}</span>
+                              {assignedRider && (
+                                <>
+                                  <span>•</span>
+                                  <span className="text-emerald-300 font-semibold">
+                                    Rider: {assignedRider.name}
+                                  </span>
+                                </>
+                              )}
+                              {o.cooking_notes && (
+                                <span className="text-amber-300 font-semibold">• Has Note</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setViewOrderModal(o)}
+                            className="inline-flex items-center gap-1 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-1.5 text-xs font-bold text-white"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            View
+                          </button>
+                          {o.order_type === "delivery" && o.status !== "delivered" && o.status !== "cancelled" && (
+                            <button
+                              type="button"
+                              onClick={() => setAssignDrawerOrder(o)}
+                              className="inline-flex items-center gap-1 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 px-3 py-1.5 text-xs font-bold text-sky-200"
+                            >
+                              <Bike className="h-3.5 w-3.5" />
+                              {assignedRider ? "Change Rider" : "Assign Rider"}
+                            </button>
+                          )}
+                          {o.status === "pending" && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateOrderStatus(o.id, "cooking", {
+                                  accepted_at: new Date().toISOString(),
+                                })
+                              }
+                              className="rounded-xl bg-gold hover:bg-amber-300 px-3.5 py-1.5 text-xs font-extrabold text-zinc-950"
+                            >
+                              Accept
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <details className="hidden">
+                        <summary>Legacy details</summary>
                       <div className="space-y-3">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-display text-lg font-extrabold text-goldSoft">
@@ -2732,10 +2802,160 @@ export default function UnifiedCommandCenter({
                             </button>
                           )}
                       </div>
+                      </details>
                     </div>
                   );
                 })}
               </div>
+              {viewOrderModal && (() => {
+                const vo = viewOrderModal;
+                const vInv = Array.isArray(vo.invoices) ? vo.invoices[0] : vo.invoices;
+                const vRider = riders.find((r) => r.id === vo.rider_id);
+                return (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+                    <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#12161d] p-6 space-y-4 text-white shadow-2xl max-h-[90vh] overflow-y-auto">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-xs font-bold uppercase tracking-wider text-goldSoft">
+                            Order Details
+                          </div>
+                          <h3 className="font-display text-2xl font-extrabold">
+                            #{vo.order_number}
+                          </h3>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setViewOrderModal(null)}
+                          className="rounded-lg bg-white/10 hover:bg-white/20 px-2.5 py-1 text-xs font-bold"
+                        >
+                          Close
+                        </button>
+                      </div>
+                      <div className="rounded-xl bg-white/5 border border-white/10 p-3.5 text-xs space-y-1">
+                        <div className="font-bold text-sm text-white">{vo.customer_name}</div>
+                        <div className="text-slate-300">{vo.customer_phone}</div>
+                        {vo.delivery_address && (
+                          <div className="text-slate-400">{vo.delivery_address}</div>
+                        )}
+                        <div className="pt-1 flex flex-wrap gap-2 text-[11px]">
+                          <span className="rounded-full bg-white/10 px-2 py-0.5 uppercase font-bold">
+                            {vo.order_type}
+                          </span>
+                          <span className="rounded-full bg-white/10 px-2 py-0.5 uppercase font-bold">
+                            {vo.status}
+                          </span>
+                          {vRider && (
+                            <span className="rounded-full bg-emerald-500/20 text-emerald-300 px-2 py-0.5 font-bold">
+                              Rider: {vRider.name}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="space-y-1.5 text-xs border-t border-white/10 pt-3">
+                        {vInv?.items_snapshot?.map((it, i) => (
+                          <div key={i} className="flex justify-between">
+                            <span>{it.quantity}x {it.name}</span>
+                            <span className="font-bold">{formatRs(it.line_total)}</span>
+                          </div>
+                        ))}
+                        <div className="flex justify-between pt-2 border-t border-white/10 font-extrabold text-goldSoft text-sm">
+                          <span>Grand Total</span>
+                          <span>{formatRs(vInv?.grand_total || 0)}</span>
+                        </div>
+                      </div>
+                      {vo.cooking_notes && (
+                        <div className="rounded-xl bg-amber-500/15 border border-amber-400/30 p-2.5 text-xs text-amber-200">
+                          Note: {vo.cooking_notes}
+                        </div>
+                      )}
+                      <div className="flex gap-2 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPrintData({ mode: "kot", order: vo });
+                            setTimeout(() => window.print(), 150);
+                          }}
+                          className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-white/10 hover:bg-white/20 py-2.5 text-xs font-bold"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                          Print KOT
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPrintData({ mode: "bill", order: vo });
+                            setTimeout(() => window.print(), 150);
+                          }}
+                          className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-gold py-2.5 text-xs font-extrabold text-zinc-950"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                          Print Bill
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+              {assignDrawerOrder && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+                  <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#12161d] p-6 space-y-4 text-white shadow-2xl">
+                    <div>
+                      <h3 className="text-base font-bold">
+                        Assign Rider — #{assignDrawerOrder.order_number}
+                      </h3>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Select karte hi order seedha rider ke panel par live chala jayega.
+                      </p>
+                    </div>
+                    <select
+                      value={selectedRiders[assignDrawerOrder.id] || assignDrawerOrder.rider_id || ""}
+                      onChange={(e) =>
+                        setSelectedRiders({
+                          ...selectedRiders,
+                          [assignDrawerOrder.id]: e.target.value,
+                        })
+                      }
+                      className="w-full rounded-xl bg-zinc-900 border border-white/15 px-3 py-2.5 text-xs text-white"
+                    >
+                      <option value="">Select Rider...</option>
+                      {riders
+                        .filter((r) => r.is_active)
+                        .map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.name} ({r.phone})
+                          </option>
+                        ))}
+                    </select>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setAssignDrawerOrder(null)}
+                        className="flex-1 rounded-xl border border-white/15 py-2.5 text-xs text-slate-300"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!(selectedRiders[assignDrawerOrder.id] || assignDrawerOrder.rider_id)}
+                        onClick={async () => {
+                          const rid =
+                            selectedRiders[assignDrawerOrder.id] || assignDrawerOrder.rider_id;
+                          if (!rid) return;
+                          await updateOrderStatus(assignDrawerOrder.id, "out_for_delivery", {
+                            rider_id: rid,
+                            accepted_at: assignDrawerOrder.accepted_at || new Date().toISOString(),
+                          });
+                          setAssignDrawerOrder(null);
+                          showToast("Rider assigned & synced live!");
+                        }}
+                        className="flex-1 rounded-xl bg-gold disabled:opacity-40 py-2.5 text-xs font-extrabold text-zinc-950"
+                      >
+                        Assign &amp; Send
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
