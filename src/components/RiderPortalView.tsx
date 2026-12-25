@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { broadcastOrderPulse, subscribeOrderPulse } from "@/lib/realtimePulse";
 import {
   Banknote,
+  QrCode,
   Bike,
   CheckCircle2,
   ChevronDown,
@@ -73,6 +74,105 @@ export default function RiderPortalView({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [otpModalOrder, setOtpModalOrder] = useState<RiderOrderRecord | null>(null);
   const [otpInput, setOtpInput] = useState("");
+  const [verifyMode, setVerifyMode] = useState<"otp" | "qr">("otp");
+  const [qrStatus, setQrStatus] = useState("");
+  const videoRef = React.useRef<HTMLVideoElement | null>(null);
+  const streamRef = React.useRef<MediaStream | null>(null);
+  const scanLoopRef = React.useRef<number | null>(null);
+
+  const stopQrCamera = React.useCallback(() => {
+    if (scanLoopRef.current !== null) {
+      cancelAnimationFrame(scanLoopRef.current);
+      scanLoopRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  }, []);
+
+  const extractOtpFromRaw = (raw: string) => {
+    const qrMatch = raw.match(/CODE:(\d{5})|-(\d{5})$/);
+    if (qrMatch) return qrMatch[1] || qrMatch[2];
+    const five = raw.match(/\b(\d{5})\b/);
+    if (five) return five[1];
+    return raw.replace(/\D/g, "").slice(0, 5);
+  };
+
+  React.useEffect(() => {
+    if (!otpModalOrder || verifyMode !== "qr") {
+      stopQrCamera();
+      return;
+    }
+    let cancelled = false;
+    const startCamera = async () => {
+      setQrStatus("Opening camera...");
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          setQrStatus("Camera unavailable on this browser. Please use Enter OTP.");
+          return;
+        }
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false,
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => {});
+        }
+
+        type BarcodeDetectorCtor = new (opts?: { formats?: string[] }) => {
+          detect: (src: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
+        };
+        const BD = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector;
+        if (!BD) {
+          setQrStatus("Auto QR scan not supported in this browser. Switch to Enter OTP.");
+          return;
+        }
+        const detector = new BD({ formats: ["qr_code"] });
+        setQrStatus("Point camera at customer's QR code");
+
+        const loop = async () => {
+          if (cancelled || !videoRef.current) return;
+          try {
+            if (videoRef.current.readyState >= 2) {
+              const codes = await detector.detect(videoRef.current);
+              if (codes.length > 0 && codes[0].rawValue) {
+                const code = extractOtpFromRaw(codes[0].rawValue);
+                if (code.length === 5) {
+                  setOtpInput(code);
+                  setActionMsg("");
+                  setQrStatus(`QR Verified! OTP ${code} loaded.`);
+                  stopQrCamera();
+                  setVerifyMode("otp");
+                  return;
+                }
+              }
+            }
+          } catch {
+            // keep scanning
+          }
+          scanLoopRef.current = requestAnimationFrame(loop);
+        };
+        scanLoopRef.current = requestAnimationFrame(loop);
+      } catch {
+        setQrStatus("Camera permission denied. Please allow camera or use Enter OTP.");
+      }
+    };
+    startCamera();
+    return () => {
+      cancelled = true;
+      stopQrCamera();
+    };
+  }, [otpModalOrder, verifyMode, stopQrCamera]);
   const [markPaidDespiteLate, setMarkPaidDespiteLate] = useState(false);
   const [actionMsg, setActionMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
@@ -576,32 +676,87 @@ export default function RiderPortalView({
                 </p>
               )}
             </div>
-            <div className="space-y-2">
-              <label className="block text-[11px] font-semibold text-slate-600">
-                Enter 5-digit OTP or scan/paste QR text
-              </label>
-              <input
-                required
-                value={otpInput}
-                onChange={(e) => {
-                  const raw = e.target.value;
-                  // Auto-extract 5-digit OTP from QR formats like SHINWARI-1001-12345 or CODE:12345
-                  const qrMatch = raw.match(/CODE:(\d{5})|-(\d{5})$/);
-                  if (qrMatch) {
-                    setOtpInput(qrMatch[1] || qrMatch[2]);
-                  } else {
-                    setOtpInput(raw.replace(/\D/g, "").slice(0, 5));
-                  }
+            {/* Dual Verification Tabs: Enter OTP | Scan QR Code */}
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setVerifyMode("otp");
+                  stopQrCamera();
                 }}
-                placeholder="00000"
-                className="w-full rounded border border-[#c3c4c7] px-4 py-3 text-center font-mono text-xl tracking-[0.3em]"
-              />
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
+                  verifyMode === "otp"
+                    ? "bg-[#1d2327] text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                Enter OTP
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActionMsg("");
+                  setVerifyMode("qr");
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
+                  verifyMode === "qr"
+                    ? "bg-[#2271b1] text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <QrCode className="h-3.5 w-3.5" />
+                Scan QR Code
+              </button>
             </div>
+
+            {verifyMode === "qr" ? (
+              <div className="space-y-2">
+                <div className="relative overflow-hidden rounded-xl bg-black aspect-square max-h-56 mx-auto w-full border-2 border-[#2271b1]/60">
+                  <video
+                    ref={videoRef}
+                    playsInline
+                    muted
+                    autoPlay
+                    className="h-full w-full object-cover"
+                  />
+                  {/* Framing corners */}
+                  <div className="pointer-events-none absolute inset-6 rounded-lg border-2 border-amber-400/90 shadow-[0_0_0_999px_rgba(0,0,0,0.35)]" />
+                  <div className="pointer-events-none absolute left-6 right-6 top-1/2 h-0.5 bg-amber-400 animate-pulse" />
+                </div>
+                <p className="text-[11px] font-semibold text-center text-slate-600">
+                  {qrStatus || "Opening camera..."}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <label className="block text-[11px] font-semibold text-slate-600">
+                  Enter 5-digit OTP or paste scanned QR text
+                </label>
+                <input
+                  required
+                  value={otpInput}
+                  onChange={(e) => {
+                    setOtpInput(extractOtpFromRaw(e.target.value));
+                  }}
+                  placeholder="00000"
+                  className="w-full rounded border border-[#c3c4c7] px-4 py-3 text-center font-mono text-xl tracking-[0.3em]"
+                />
+                {qrStatus && qrStatus.includes("Verified") && (
+                  <div className="text-[11px] font-bold text-emerald-700 text-center">
+                    ✓ {qrStatus}
+                  </div>
+                )}
+              </div>
+            )}
             {actionMsg && <div className="text-xs text-red-600">{actionMsg}</div>}
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => {
+                  stopQrCamera();
+                  setVerifyMode("otp");
+                  setQrStatus("");
                   setMarkPaidDespiteLate(false);
                   setOtpModalOrder(null);
                 }}

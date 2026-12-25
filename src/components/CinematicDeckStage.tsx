@@ -82,6 +82,13 @@ function StickyDishSection({
   const [idx, setIdx] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
   const [query, setQuery] = useState("");
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    const check = () => setIsMobile(window.innerWidth < 768);
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
   const manualRef = useRef(false);
 
   const visibleProducts = query.trim()
@@ -97,9 +104,12 @@ function StickyDishSection({
   const headVh = 48;
   const perItemVh = 66;
   const holdVh = 22;
-  const totalVh = headVh + count * perItemVh + holdVh;
-  const headFrac = headVh / totalVh;
-  const holdFrac = holdVh / totalVh;
+  const effHeadVh = isMobile ? Math.round(headVh * 0.58) : headVh;
+  const effPerItemVh = isMobile ? Math.round(perItemVh * 0.56) : perItemVh;
+  const effHoldVh = isMobile ? Math.round(holdVh * 0.45) : holdVh;
+  const totalVh = effHeadVh + count * effPerItemVh + effHoldVh;
+  const headFrac = effHeadVh / totalVh;
+  const holdFrac = effHoldVh / totalVh;
 
   useEffect(() => {
     const outer = outerRef.current;
@@ -494,7 +504,7 @@ export default function CinematicDeckStage({
     <>
       {/* 1. Hero Section + Full Glowing Fire Base (flush at bottom edge, visible on mobile & desktop!) */}
       <section className="relative w-full bg-[#191514]">
-        <div className="relative min-h-[78vh] sm:min-h-[84vh] w-full flex flex-col justify-between overflow-hidden">
+        <div className="relative min-h-[80vh] sm:min-h-[86vh] w-full flex flex-col justify-between overflow-hidden">
           <AnimatePresence mode="sync">
             <motion.img
               key={`${slides[slideIdx]}-${slideIdx}`}
@@ -510,19 +520,19 @@ export default function CinematicDeckStage({
 
           <div className="absolute inset-0 bg-gradient-to-b from-[#1f1610]/70 via-[#1f1610]/30 to-[#1f1610]/80" />
 
-          {/* Hero Text Content */}
-          <div className="relative z-20 flex-1 flex flex-col items-center justify-center mx-auto max-w-4xl px-5 pt-28 pb-10 text-center">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1a110b]/70 border border-amber-400/35 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300 backdrop-blur-sm">
-              <Flame className="h-3.5 w-3.5" />
-              {promisedMinutes}m On-Time Guarantee · Live Charcoal
+          {/* Hero Text Content (cleanly anchored higher on mobile with single-line badge) */}
+          <div className="relative z-20 flex-1 flex flex-col items-center justify-start sm:justify-center mx-auto max-w-4xl px-4 sm:px-6 pt-24 sm:pt-28 pb-24 sm:pb-16 text-center">
+            <span className="inline-flex w-fit max-w-[92vw] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#1a110b]/80 border border-amber-400/40 px-3.5 py-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.13em] sm:tracking-[0.2em] text-amber-300 backdrop-blur-md shadow-lg">
+              <Flame className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
+              <span>{promisedMinutes}m Guarantee · Live Charcoal</span>
             </span>
-            <h1 className="mt-5 font-display text-3xl sm:text-6xl lg:text-7xl font-black tracking-tight text-white drop-shadow-2xl leading-[1.06]">
+            <h1 className="mt-4 sm:mt-5 font-display text-[30px] sm:text-6xl lg:text-7xl font-black tracking-tight text-white drop-shadow-2xl leading-[1.08]">
               {heroHeadline}
             </h1>
-            <p className="mt-4 max-w-xl mx-auto text-sm sm:text-base text-amber-50/90 leading-relaxed">
+            <p className="mt-3 sm:mt-4 max-w-md sm:max-w-xl mx-auto text-xs sm:text-base text-amber-50/90 leading-relaxed">
               {heroSubheadline}
             </p>
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-6 sm:mt-7 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick={() => scrollToId("menu")}
