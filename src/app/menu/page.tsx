@@ -209,7 +209,9 @@ export default function FullMenuPage() {
         },
       ];
     });
-    triggerKitchenDispatch(product);
+    if (!/pepsi|coke|coca|sprite|7up|fanta|dew|sting|water|cold drink|beverage|bottle|mirinda|marinda/i.test(product.name)) {
+      triggerKitchenDispatch(product);
+    }
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToastMsg(`${quantity}× ${product.name} added to order`);
     toastTimerRef.current = setTimeout(() => setToastMsg(null), 3200);
@@ -267,7 +269,7 @@ export default function FullMenuPage() {
   return (
     <div
       className={`min-h-screen transition-colors duration-300 ${
-        isDark ? "bg-[#120d09] text-white" : "bg-[#F5F7FB] text-zinc-900"
+        isDark ? "bg-[radial-gradient(ellipse_at_top_left,rgba(16,185,129,0.20),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(245,158,11,0.20),transparent_55%),linear-gradient(145deg,#132620_0%,#1c1716_50%,#2c141a_100%)] text-white" : "bg-[#F5F7FB] text-zinc-900"
       }`}
     >
       <SeoStructuredData settings={settings} sla={sla} products={products} categories={categories} pageType="menu" />

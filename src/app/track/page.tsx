@@ -153,7 +153,7 @@ function TrackOrderContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#120d09] text-white flex items-center justify-center p-6">
+      <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,rgba(245,158,11,0.22),transparent_50%),radial-gradient(ellipse_at_bottom_right,rgba(190,24,60,0.20),transparent_55%),linear-gradient(145deg,#1b1615_0%,#2b141a_55%,#122b23_100%)] text-white flex items-center justify-center p-6">
         <div className="glass-panel rounded-3xl p-8 text-center">
           <Flame className="h-8 w-8 text-goldSoft mx-auto mb-3 animate-pulse" />
           <p className="text-sm text-slate-300">Loading your live order...</p>
@@ -164,7 +164,7 @@ function TrackOrderContent() {
 
   if (!order) {
     return (
-      <div className="min-h-screen bg-[#120d09] text-white flex items-center justify-center p-6">
+      <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,rgba(245,158,11,0.22),transparent_50%),radial-gradient(ellipse_at_bottom_right,rgba(190,24,60,0.20),transparent_55%),linear-gradient(145deg,#1b1615_0%,#2b141a_55%,#122b23_100%)] text-white flex items-center justify-center p-6">
         <div className="glass-panel rounded-3xl p-8 max-w-md w-full text-center space-y-4">
           <Truck className="h-10 w-10 text-goldSoft mx-auto" />
           <h1 className="font-display text-2xl font-bold">No Active Order Found</h1>
@@ -229,7 +229,7 @@ function TrackOrderContent() {
   void tick;
 
   return (
-    <div className="min-h-screen bg-[#120d09] text-white py-10 px-4 sm:px-6 relative overflow-hidden">
+    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,rgba(245,158,11,0.22),transparent_50%),radial-gradient(ellipse_at_bottom_right,rgba(190,24,60,0.20),transparent_55%),linear-gradient(145deg,#1b1615_0%,#2b141a_55%,#122b23_100%)] text-white py-10 px-4 sm:px-6 relative overflow-hidden">
       <div
         className="fixed inset-0 bg-cover bg-center opacity-20 pointer-events-none"
         style={{ backgroundImage: "url('/images/dashboard-bg.jpg')" }}
@@ -476,7 +476,7 @@ export default function TrackOrderPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#120d09] text-white flex items-center justify-center">
+        <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,rgba(245,158,11,0.22),transparent_50%),radial-gradient(ellipse_at_bottom_right,rgba(190,24,60,0.20),transparent_55%),linear-gradient(145deg,#1b1615_0%,#2b141a_55%,#122b23_100%)] text-white flex items-center justify-center">
           Loading...
         </div>
       }

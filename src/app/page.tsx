@@ -368,7 +368,9 @@ export default function HomePage() {
         },
       ];
     });
-    triggerKitchenDispatch(product);
+    if (!isColdDrinkItem(product) && !/pepsi|coke|coca|sprite|7up|fanta|dew|sting|water|cold drink|beverage|bottle|mirinda|marinda/i.test(product.name)) {
+      triggerKitchenDispatch(product);
+    }
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToastMsg(`${quantity}× ${product.name} added to order`);
     toastTimerRef.current = setTimeout(() => setToastMsg(null), 3200);

@@ -558,7 +558,7 @@ export default function CinematicDeckStage({
           </div>
 
           {/* Full Glowing WebGL Fire Base sitting cleanly right at the BOTTOM EDGE of the Hero */}
-          <div className="relative z-10 w-full mt-auto">
+          <div className="relative z-10 w-full -mt-20 sm:-mt-24">
             <HeroFireBase />
           </div>
         </div>

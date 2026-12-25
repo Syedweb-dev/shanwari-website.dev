@@ -1,13 +1,18 @@
 "use client";
 
 import React, { useState } from "react";
-import { Check, ChevronDown, ChevronUp, CupSoda, Plus } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, CupSoda, Minus, Plus } from "lucide-react";
 import { Product } from "@/lib/types";
 import { formatRs } from "@/lib/utils";
 
 interface ColdDrinkPickerProps {
   coldDrinks: Product[];
-  onAddColdDrink: (drink: Product, variationLabel: string, unitPrice: number) => void;
+  onAddColdDrink: (
+    drink: Product,
+    variationLabel: string,
+    unitPrice: number,
+    quantity?: number
+  ) => void;
   theme?: "dark" | "light";
 }
 
@@ -18,12 +23,20 @@ export default function ColdDrinkPicker({
 }: ColdDrinkPickerProps) {
   const [open, setOpen] = useState(false);
   const [selectedSizes, setSelectedSizes] = useState<Record<string, number>>({});
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   if (!coldDrinks || coldDrinks.length === 0) return null;
 
   const isDark = theme === "dark";
+
+  const changeQty = (id: string, delta: number) => {
+    setQuantities((prev) => {
+      const next = Math.max(1, Math.min(20, (prev[id] ?? 1) + delta));
+      return { ...prev, [id]: next };
+    });
+  };
 
   return (
     <div className="space-y-2 w-full min-w-0">
@@ -32,13 +45,13 @@ export default function ColdDrinkPicker({
         onClick={() => setOpen((v) => !v)}
         className={`w-full flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold border transition ${
           isDark
-            ? "bg-sky-500/15 border-sky-400/35 text-sky-200 hover:bg-sky-500/25"
-            : "bg-sky-50 border-sky-200 text-sky-900 hover:bg-sky-100"
+            ? "bg-amber-500/15 border-amber-400/35 text-amber-200 hover:bg-amber-500/25"
+            : "bg-amber-50 border-amber-300 text-amber-950 hover:bg-amber-100"
         }`}
       >
         <span className="inline-flex items-center gap-2 min-w-0">
-          <CupSoda className="h-4 w-4 text-sky-400 shrink-0" />
-          <span className="truncate">+ Add Extra Cold Drink</span>
+          <CupSoda className="h-4 w-4 text-amber-400 shrink-0" />
+          <span className="truncate">+ Add Cold Drinks / Bottles (Multiple)</span>
         </span>
         <span className="inline-flex items-center gap-1.5 text-[11px] opacity-85 shrink-0">
           <span>{coldDrinks.length} options</span>
@@ -50,27 +63,27 @@ export default function ColdDrinkPicker({
         <div
           className={`rounded-xl border overflow-hidden w-full ${
             isDark
-              ? "bg-[#111622] border-white/15 text-white"
-              : "bg-white border-zinc-200 text-zinc-900 shadow-sm"
+              ? "bg-[#1c1614] border-amber-400/20 text-white"
+              : "bg-white border-amber-200 text-zinc-900 shadow-sm"
           }`}
         >
-          <div className="max-h-56 overflow-y-auto overflow-x-auto">
+          <div className="max-h-60 overflow-y-auto overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead
                 className={`text-[10px] uppercase tracking-wider ${
-                  isDark ? "bg-white/5 text-slate-400" : "bg-zinc-100 text-zinc-500"
+                  isDark ? "bg-white/5 text-amber-200/70" : "bg-amber-50 text-zinc-600"
                 }`}
               >
                 <tr>
-                  <th className="py-2 px-2.5">Cold Drink</th>
-                  <th className="py-2 px-2">Size</th>
-                  <th className="py-2 px-2 text-right">Price</th>
+                  <th className="py-2 px-2.5">Bottle</th>
+                  <th className="py-2 px-1.5">Size</th>
+                  <th className="py-2 px-1.5 text-center">Qty</th>
                   <th className="py-2 px-2.5 text-right">Add</th>
                 </tr>
               </thead>
               <tbody
                 className={`divide-y ${
-                  isDark ? "divide-white/10" : "divide-zinc-100"
+                  isDark ? "divide-white/10" : "divide-amber-100"
                 }`}
               >
                 {coldDrinks.map((drink) => {
@@ -79,13 +92,14 @@ export default function ColdDrinkPicker({
                   const activeVar = vars ? vars[idx] || vars[0] : null;
                   const varLabel = activeVar ? activeVar.label : "Standard";
                   const unitPrice = activeVar ? activeVar.price : drink.base_price;
+                  const qty = quantities[drink.id] ?? 1;
                   const isAdded = justAddedId === `${drink.id}-${idx}`;
                   const showImg = Boolean(drink.image_url?.trim()) && !failedImages[drink.id];
 
                   return (
                     <tr
                       key={drink.id}
-                      className={isDark ? "hover:bg-white/[0.03]" : "hover:bg-zinc-50"}
+                      className={isDark ? "hover:bg-white/[0.04]" : "hover:bg-amber-50/50"}
                     >
                       <td className="py-2 px-2.5">
                         <div className="flex items-center gap-2 min-w-0">
@@ -102,19 +116,25 @@ export default function ColdDrinkPicker({
                             <div
                               className={`h-7 w-7 rounded-md shrink-0 flex items-center justify-center border ${
                                 isDark
-                                  ? "bg-sky-500/15 border-sky-400/30 text-sky-300"
-                                  : "bg-sky-50 border-sky-200 text-sky-600"
+                                  ? "bg-amber-500/15 border-amber-400/30 text-amber-300"
+                                  : "bg-amber-50 border-amber-200 text-amber-700"
                               }`}
                             >
                               <CupSoda className="h-3.5 w-3.5" />
                             </div>
                           )}
-                          <span className="font-semibold truncate max-w-[95px] sm:max-w-[130px]">
-                            {drink.name}
-                          </span>
+                          <div className="min-w-0">
+                            <div className="font-semibold truncate max-w-[90px] sm:max-w-[125px]">
+                              {drink.name}
+                            </div>
+                            <div className="text-[10px] text-amber-300 font-bold">
+                              {formatRs(unitPrice * qty)}
+                            </div>
+                          </div>
                         </div>
                       </td>
-                      <td className="py-2 px-2">
+
+                      <td className="py-2 px-1.5">
                         {vars ? (
                           <select
                             value={idx}
@@ -124,9 +144,9 @@ export default function ColdDrinkPicker({
                                 [drink.id]: Number(e.target.value),
                               }))
                             }
-                            className={`rounded-lg px-1.5 py-1 text-[11px] font-medium border max-w-[90px] ${
+                            className={`rounded-lg px-1.5 py-1 text-[11px] font-medium border max-w-[82px] ${
                               isDark
-                                ? "bg-zinc-900 border-white/15 text-white"
+                                ? "bg-[#291e1a] border-amber-400/20 text-white"
                                 : "bg-white border-zinc-300 text-zinc-900"
                             }`}
                           >
@@ -137,17 +157,41 @@ export default function ColdDrinkPicker({
                             ))}
                           </select>
                         ) : (
-                          <span className="text-[11px] opacity-70">Standard</span>
+                          <span className="text-[10px] opacity-70">Std</span>
                         )}
                       </td>
-                      <td className="py-2 px-2 text-right font-bold whitespace-nowrap">
-                        {formatRs(unitPrice)}
+
+                      <td className="py-2 px-1.5">
+                        <div className="inline-flex items-center rounded-lg border border-amber-400/25 bg-black/25 overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() => changeQty(drink.id, -1)}
+                            aria-label="Decrease bottle quantity"
+                            className="px-1.5 py-1 hover:bg-white/10"
+                          >
+                            <Minus className="h-3 w-3" />
+                          </button>
+                          <span className="min-w-[20px] text-center font-mono text-[11px] font-bold">
+                            {qty}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => changeQty(drink.id, 1)}
+                            aria-label="Increase bottle quantity"
+                            className="px-1.5 py-1 hover:bg-white/10"
+                          >
+                            <Plus className="h-3 w-3" />
+                          </button>
+                        </div>
                       </td>
+
                       <td className="py-2 px-2.5 text-right">
                         <button
                           type="button"
                           onClick={() => {
-                            onAddColdDrink(drink, varLabel, unitPrice);
+                            for (let i = 0; i < qty; i++) {
+                              onAddColdDrink(drink, varLabel, unitPrice, 1);
+                            }
                             const key = `${drink.id}-${idx}`;
                             setJustAddedId(key);
                             setTimeout(() => {
