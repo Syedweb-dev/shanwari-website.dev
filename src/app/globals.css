@@ -517,3 +517,8 @@ a[role="button"]:active {
   background-size: 200% 100%;
   animation: shinwariShimmer 1.6s ease-in-out infinite;
 }
+
+@keyframes shinwariPopupRise {
+  0% { opacity: 0; transform: translateY(-20px) scale(0.95); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}

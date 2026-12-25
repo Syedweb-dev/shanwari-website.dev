@@ -19,6 +19,8 @@ import {
   Sliders,
   ExternalLink,
   CheckCircle2,
+  AlertTriangle,
+  X,
   Flame,
   Clock,
   Tag,
@@ -234,6 +236,12 @@ export default function UnifiedCommandCenter({
   const [dealsSubTab, setDealsSubTab] = useState<DealsSubTab>("builder");
 
   const [statusMsg, setStatusMsg] = useState("");
+  const [toastModal, setToastModal] = useState<{
+    kind: "success" | "error" | "info";
+    title: string;
+    message: string;
+    details?: string[];
+  } | null>(null);
   const [uploadingVideo, setUploadingVideo] = useState(false);
 
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
@@ -380,9 +388,31 @@ export default function UnifiedCommandCenter({
     admin_passcode: "",
   });
 
-  const showToast = (msg: string) => {
+  const showToast = (msg: string, opts?: { kind?: "success" | "error" | "info"; title?: string; details?: string[] }) => {
+    const lower = (msg || "").toLowerCase();
+    const isErr =
+      opts?.kind === "error" ||
+      /duplicate|unique|constraint|violat|error|fail|ghalat|integrity|already|invalid|cannot|nahi|forbidden|missing|required/.test(
+        lower
+      );
+    const kind = opts?.kind || (isErr ? "error" : "success");
+    const title =
+      opts?.title ||
+      (kind === "error"
+        ? "Action Blocked — Check Details"
+        : kind === "info"
+        ? "Notice"
+        : "Saved Successfully");
+
     setStatusMsg(msg);
-    setTimeout(() => setStatusMsg(""), 4000);
+    setToastModal({ kind, title, message: msg, details: opts?.details });
+
+    // Errors stay up longer so staff can read matched details clearly
+    const ttl = kind === "error" ? 9000 : 4000;
+    setTimeout(() => {
+      setStatusMsg("");
+      setToastModal((curr) => (curr && curr.message === msg ? null : curr));
+    }, ttl);
   };
 
   const loadAll = useCallback(async () => {
@@ -1582,8 +1612,36 @@ export default function UnifiedCommandCenter({
 
   const handleAddRider = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanPhone = (riderForm.phone || "").trim();
+    const dupPhone = riders.find(
+      (r) => (r.phone || "").replace(/\s+/g, "") === cleanPhone.replace(/\s+/g, "") && cleanPhone.length > 0
+    );
+    const dupName = riders.find(
+      (r) => (r.name || "").trim().toLowerCase() === (riderForm.name || "").trim().toLowerCase() && (riderForm.name || "").trim().length > 0
+    );
+    if (dupPhone) {
+      showToast("This phone number is already registered with another rider.", {
+        kind: "error",
+        title: "Duplicate Phone Number",
+        details: [
+          `Matched Rider: ${dupPhone.name}`,
+          `Matched Phone: ${dupPhone.phone}`,
+          "Please use a unique phone number for this rider.",
+        ],
+      });
+      return;
+    }
     const { error } = await supabase.rpc("staff_manage_rider", { p_staff_token: getStaffToken(), p_action: "insert", p_id: null, p_payload: { ...riderForm, is_active: true } });
-    if (error) showToast(error.message);
+    if (error) {
+      const matched: string[] = [];
+      if (dupName) matched.push(`Matching Name: ${dupName.name}`);
+      if (cleanPhone) matched.push(`Entered Phone: ${cleanPhone}`);
+      showToast(error.message, {
+        kind: "error",
+        title: "Could Not Add Rider",
+        details: matched.length > 0 ? matched : undefined,
+      });
+    }
     else {
       broadcastOrderPulse("order_updated");
       showToast("Rider added!");
@@ -2411,11 +2469,72 @@ export default function UnifiedCommandCenter({
 
         {/* Main WordPress Content Canvas */}
         <main className="flex-1 p-4 sm:p-6 max-w-6xl w-full space-y-5">
-          {/* Top Status Toast Bar */}
-          {statusMsg && (
-            <div className="rounded-2xl bg-emerald-500/20 border border-emerald-400/40 px-4 py-3 text-xs font-bold text-emerald-300 flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>{statusMsg}</span>
+          {/* Elevated Floating Popup Card Notification (Success / Error / Conflict Details) */}
+          {toastModal && (
+            <div className="fixed inset-x-0 top-5 z-[140] flex justify-center px-4 pointer-events-none">
+              <div
+                role="alert"
+                className={`pointer-events-auto w-full max-w-md rounded-2xl border shadow-[0_26px_70px_rgba(0,0,0,0.45)] overflow-hidden bg-white text-[#1d2327] transition-all animate-[shinwariPopupRise_240ms_cubic-bezier(0.22,1,0.36,1)] ${
+                  toastModal.kind === "error"
+                    ? "border-red-300"
+                    : toastModal.kind === "info"
+                    ? "border-blue-300"
+                    : "border-emerald-300"
+                }`}
+              >
+                <div
+                  className={`h-1.5 w-full ${
+                    toastModal.kind === "error"
+                      ? "bg-red-500"
+                      : toastModal.kind === "info"
+                      ? "bg-blue-500"
+                      : "bg-emerald-500"
+                  }`}
+                />
+                <div className="p-4 flex items-start gap-3">
+                  <span
+                    className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                      toastModal.kind === "error"
+                        ? "bg-red-50 text-red-600"
+                        : toastModal.kind === "info"
+                        ? "bg-blue-50 text-blue-600"
+                        : "bg-emerald-50 text-emerald-600"
+                    }`}
+                  >
+                    {toastModal.kind === "error" ? (
+                      <AlertTriangle className="h-5 w-5" />
+                    ) : (
+                      <CheckCircle2 className="h-5 w-5" />
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="text-sm font-extrabold text-[#1d2327]">
+                      {toastModal.title}
+                    </div>
+                    <p className="text-xs text-[#50575e] leading-relaxed break-words">
+                      {toastModal.message}
+                    </p>
+                    {toastModal.details && toastModal.details.length > 0 && (
+                      <ul className="mt-2 rounded-lg bg-[#f6f7f7] border border-[#dcdcde] px-3 py-2 space-y-1 text-[11px] font-semibold text-[#1d2327]">
+                        {toastModal.details.map((d, i) => (
+                          <li key={i}>• {d}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setToastModal(null);
+                      setStatusMsg("");
+                    }}
+                    aria-label="Dismiss notification"
+                    className="shrink-0 rounded-lg p-1 text-[#646970] hover:bg-[#f0f0f1] hover:text-[#1d2327]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 

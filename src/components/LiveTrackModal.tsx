@@ -117,6 +117,7 @@ export default function LiveTrackModal({
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [otpProtectedMask, setOtpProtectedMask] = useState(false);
   const [showInvoicePopup, setShowInvoicePopup] = useState(false);
+  const [riderInfoMap, setRiderInfoMap] = useState<Record<string, { name: string; phone: string }>>({});
 
   const syncOrders = useCallback(async () => {
     const list = readStoredActiveOrders();
@@ -177,6 +178,34 @@ export default function LiveTrackModal({
     }
 
     setLiveRecords((prev) => ({ ...prev, ...updatedMap }));
+
+    // Resolve assigned rider name & phone (graceful fallback if RLS blocks direct read)
+    const riderIds = Array.from(
+      new Set(
+        Object.values(updatedMap)
+          .map((r) => (r as unknown as { assigned_rider_id?: string; rider_id?: string }).assigned_rider_id || (r as unknown as { rider_id?: string }).rider_id)
+          .filter(Boolean) as string[]
+      )
+    );
+    if (riderIds.length > 0) {
+      supabase
+        .from("riders")
+        .select("id, name, phone")
+        .in("id", riderIds)
+        .then(({ data: rRows }) => {
+          if (Array.isArray(rRows) && rRows.length > 0) {
+            setRiderInfoMap((prev) => {
+              const next = { ...prev };
+              for (const row of rRows as Array<{ id: string; name?: string; phone?: string }>) {
+                if (row?.id && row?.phone) {
+                  next[row.id] = { name: row.name || "Delivery Rider", phone: row.phone };
+                }
+              }
+              return next;
+            });
+          }
+        });
+    }
 
     if (stillActive.length !== list.length) {
       setStoredOrders(stillActive);
@@ -339,130 +368,187 @@ export default function LiveTrackModal({
     : Math.max(0.04, Math.min(1, remainingSec / totalSec));
   const ringDashOffset = ringCircumference * (1 - ringRatio);
   const ringColor = isLate
-    ? "#f87171"
+    ? "#ef4444"
     : status === "delivered" || status === "arrived"
-    ? "#34d399"
-    : "#fbbf24";
+    ? "#10b981"
+    : "#f59e0b";
+
+  const liveAny = live as unknown as {
+    assigned_rider_id?: string;
+    rider_id?: string;
+    rider_name?: string;
+    rider_phone?: string;
+  } | null;
+  const riderLookupKey = liveAny?.assigned_rider_id || liveAny?.rider_id || "";
+  const assignedRider =
+    (liveAny?.rider_phone
+      ? { name: liveAny.rider_name || "Delivery Rider", phone: liveAny.rider_phone }
+      : null) || (riderLookupKey ? riderInfoMap[riderLookupKey] || null : null);
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/82 backdrop-blur-md"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-[380px] rounded-[28px] border border-white/10 bg-[#161311] text-[#faf7f2] shadow-[0_36px_100px_rgba(0,0,0,0.88)] overflow-hidden"
+        className="relative w-full max-w-[390px] rounded-[28px] shadow-[0_40px_110px_rgba(0,0,0,0.92)] overflow-hidden"
       >
-        {/* Seamless Header */}
-        <div className="flex items-center justify-between px-6 pt-5 pb-4">
-          <div className="flex items-center gap-2">
-            <span
-              className={`h-2 w-2 rounded-full ${
-                status === "delivered" || status === "arrived"
-                  ? "bg-emerald-400"
-                  : isLate
-                  ? "bg-red-400 animate-pulse"
-                  : "bg-amber-400 animate-pulse"
-              }`}
-            />
-            <span className="font-mono text-sm font-bold tracking-tight text-amber-50">
-              {activeItem ? `Order #${orderNumber}` : "Live Track"}
-            </span>
-          </div>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={syncOrders}
-              disabled={loading}
-              aria-label="Refresh"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-amber-100/65 hover:text-white hover:bg-white/10 transition"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-amber-100/65 hover:text-white hover:bg-white/10 transition"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Multi-Order Pill Switcher */}
-        {storedOrders.length > 1 && (
-          <div className="flex items-center gap-2 overflow-x-auto px-6 pb-3">
-            {storedOrders.map((ord) => {
-              const isSelected = ord.orderId === activeItem?.orderId;
-              return (
-                <button
-                  key={ord.orderId}
-                  type="button"
-                  onClick={() => setSelectedId(ord.orderId)}
-                  className={`rounded-full px-3.5 py-1 text-xs font-mono font-bold whitespace-nowrap shrink-0 transition ${
-                    isSelected
-                      ? "bg-amber-400 text-zinc-950"
-                      : "bg-white/[0.07] text-amber-100/75 hover:bg-white/15"
+        {/* ═══ TOP STUB: Crisp Warm Ivory Boarding-Pass Card ═══ */}
+        <div className="bg-[#faf7f2] text-[#181512] px-6 pt-5 pb-6 relative">
+          {/* Header Row */}
+          <div className="flex items-center justify-between gap-2 pb-4 border-b border-dashed border-stone-300">
+            <div className="min-w-0">
+              <div className="text-[9px] font-black uppercase tracking-[0.28em] text-amber-700">
+                Shinwari Hotel • Pass
+              </div>
+              <div className="flex items-center gap-2 mt-0.5">
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    status === "delivered" || status === "arrived"
+                      ? "bg-emerald-500"
+                      : isLate
+                      ? "bg-red-500 animate-pulse"
+                      : "bg-amber-500 animate-pulse"
                   }`}
-                >
-                  #{ord.orderNumber || "Order"}
-                </button>
-              );
-            })}
+                />
+                <span className="font-mono text-base font-black tracking-tight text-[#181512]">
+                  {activeItem ? `ORDER #${orderNumber}` : "LIVE TRACK"}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={syncOrders}
+                disabled={loading}
+                aria-label="Refresh"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-stone-600 hover:text-stone-950 hover:bg-stone-200/70 transition"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-stone-600 hover:text-stone-950 hover:bg-stone-200/70 transition"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
-        )}
 
-        {!activeItem ? (
-          <div className="px-6 py-16 text-center text-sm text-amber-100/60">
-            No active orders right now.
-          </div>
-        ) : (
-          <>
-            {/* Section 1: Clean OTP + QR (NO inner box) */}
-            <div className="otp-protected select-none flex items-center justify-between gap-4 px-6 pb-5 border-b border-white/[0.08]">
-              <div className="space-y-1 min-w-0">
-                <div className="text-[10px] font-bold uppercase tracking-[0.24em] text-amber-300/80">
-                  Verification OTP
-                </div>
-                {otpProtectedMask ? (
-                  <div className="font-mono text-3xl font-extrabold tracking-[0.22em] text-white/30 blur-[3px]">
-                    •••••
+          {/* Multi-Order Pill Switcher */}
+          {storedOrders.length > 1 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pt-3 pb-1">
+              {storedOrders.map((ord) => {
+                const isSelected = ord.orderId === activeItem?.orderId;
+                return (
+                  <button
+                    key={ord.orderId}
+                    type="button"
+                    onClick={() => setSelectedId(ord.orderId)}
+                    className={`rounded-full px-3 py-1 text-[11px] font-mono font-bold whitespace-nowrap shrink-0 transition ${
+                      isSelected
+                        ? "bg-[#181512] text-amber-300"
+                        : "bg-stone-200/80 text-stone-700 hover:bg-stone-300"
+                    }`}
+                  >
+                    #{ord.orderNumber || "Order"}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {activeItem ? (
+            <>
+              {/* OTP + Framed QR */}
+              <div className="otp-protected select-none flex items-center justify-between gap-4 pt-5">
+                <div className="space-y-1 min-w-0">
+                  <div className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-stone-500">
+                    Verification OTP
                   </div>
-                ) : (
-                  <div className="font-mono text-[34px] leading-none font-black tracking-[0.14em] text-amber-300">
-                    {otpCode || "—"}
+                  {otpProtectedMask ? (
+                    <div className="font-mono text-3xl font-black tracking-[0.22em] text-stone-300 blur-[3px]">
+                      •••••
+                    </div>
+                  ) : (
+                    <div className="font-mono text-[38px] leading-none font-black tracking-[0.1em] text-[#181512]">
+                      {otpCode || "—"}
+                    </div>
+                  )}
+                  <div className="text-[11px] font-medium text-stone-500 pt-1">
+                    {isTakeaway ? "Show at counter pickup" : "Share with rider at gate"}
                   </div>
-                )}
-                <div className="text-[11px] text-white/50 pt-0.5">
-                  {isTakeaway ? "Show at counter" : "Give to rider at gate"}
                 </div>
+
+                {!otpProtectedMask && otpCode ? (
+                  <div className="rounded-xl bg-white p-1.5 shrink-0 border-2 border-[#181512] shadow-md">
+                    <LocalQrCode
+                      value={`SHINWARI-${orderNumber}-${otpCode}`}
+                      size={72}
+                      alt={`QR #${orderNumber}`}
+                      className="block rounded-sm"
+                    />
+                  </div>
+                ) : null}
               </div>
 
-              {!otpProtectedMask && otpCode ? (
-                <div className="rounded-xl bg-white p-1.5 shrink-0 shadow-lg">
-                  <LocalQrCode
-                    value={`SHINWARI-${orderNumber}-${otpCode}`}
-                    size={72}
-                    alt={`QR #${orderNumber}`}
-                    className="block rounded-sm"
-                  />
+              {/* Assigned Rider Contact Strip (appears once rider is assigned!) */}
+              {!isTakeaway && assignedRider && (
+                <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-stone-900 text-[#faf7f2] px-3.5 py-2.5 shadow-sm">
+                  <div className="min-w-0">
+                    <div className="text-[9px] font-bold uppercase tracking-[0.2em] text-amber-300">
+                      Assigned Rider
+                    </div>
+                    <div className="text-xs font-bold truncate">
+                      {assignedRider.name} ·{" "}
+                      <span className="font-mono text-amber-200">{assignedRider.phone}</span>
+                    </div>
+                  </div>
+                  <a
+                    href={`tel:${assignedRider.phone}`}
+                    className="shrink-0 rounded-lg bg-amber-400 hover:bg-amber-300 text-zinc-950 px-3 py-1.5 text-[11px] font-black transition"
+                  >
+                    Call
+                  </a>
                 </div>
-              ) : null}
+              )}
+            </>
+          ) : (
+            <div className="py-12 text-center text-sm text-stone-500">
+              No active orders right now.
             </div>
+          )}
+        </div>
 
-            {/* Section 2: Hero Live Countdown Circle Ring */}
-            <div className="px-6 py-7 flex flex-col items-center text-center space-y-4">
+        {/* ═══ PERFORATED TICKET TEAR LINE (Semis + Dashed Seam) ═══ */}
+        <div className="relative flex items-center bg-[#141210] h-5">
+          <span className="absolute -left-2.5 h-5 w-5 rounded-full bg-black/90" />
+          <div className="w-full border-t-2 border-dashed border-white/15 mx-4" />
+          <span className="absolute -right-2.5 h-5 w-5 rounded-full bg-black/90" />
+        </div>
+
+        {/* ═══ LOWER STAGE: Deep Smoky Obsidian Live Timer ═══ */}
+        {activeItem && (
+          <div className="bg-[#141210] text-[#faf7f2]">
+            <div className="px-6 py-6 flex flex-col items-center text-center space-y-3.5">
               {showSlaTimer ? (
                 <div className="relative h-44 w-44 flex items-center justify-center">
-                  <svg className="h-44 w-44 -rotate-90" viewBox="0 0 156 156">
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-4 rounded-full blur-2xl opacity-35"
+                    style={{ backgroundColor: ringColor }}
+                  />
+                  <svg className="relative h-44 w-44 -rotate-90" viewBox="0 0 156 156">
                     <circle
                       cx="78"
                       cy="78"
                       r={ringRadius}
                       fill="none"
                       stroke="rgba(255,255,255,0.08)"
-                      strokeWidth="9"
+                      strokeWidth="10"
                     />
                     <circle
                       cx="78"
@@ -470,7 +556,7 @@ export default function LiveTrackModal({
                       r={ringRadius}
                       fill="none"
                       stroke={ringColor}
-                      strokeWidth="9"
+                      strokeWidth="10"
                       strokeLinecap="round"
                       strokeDasharray={ringCircumference}
                       strokeDashoffset={ringDashOffset}
@@ -484,7 +570,7 @@ export default function LiveTrackModal({
                           ? "text-red-400"
                           : status === "delivered" || status === "arrived"
                           ? "text-emerald-300"
-                          : "text-white"
+                          : "text-[#faf7f2]"
                       }`}
                     >
                       {status === "delivered" || status === "arrived"
@@ -493,7 +579,7 @@ export default function LiveTrackModal({
                         ? `+${fmtMMSS(diffSec)}`
                         : fmtMMSS(remainingSec)}
                     </span>
-                    <span className="mt-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-white/55">
+                    <span className="mt-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-white/55">
                       {status === "delivered"
                         ? "Done"
                         : status === "arrived"
@@ -505,7 +591,7 @@ export default function LiveTrackModal({
                   </div>
                 </div>
               ) : (
-                <div className="py-2 flex items-center gap-3">
+                <div className="py-3 flex items-center gap-3">
                   {simpleSteps.map((s, idx) => {
                     const isActive = idx === activeStepIdx;
                     const isDone = idx < activeStepIdx || status === "delivered";
@@ -533,18 +619,18 @@ export default function LiveTrackModal({
 
               <div className="space-y-1">
                 <span
-                  className={`inline-flex items-center rounded-full px-3.5 py-1 text-xs font-bold ${
+                  className={`inline-flex items-center rounded-full px-4 py-1 text-xs font-extrabold tracking-wide ${
                     isLate
-                      ? "bg-red-500/15 text-red-300"
+                      ? "bg-red-500/20 text-red-300 border border-red-400/30"
                       : status === "delivered" || status === "arrived"
-                      ? "bg-emerald-500/15 text-emerald-300"
-                      : "bg-amber-400/15 text-amber-200"
+                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
+                      : "bg-amber-400/20 text-amber-200 border border-amber-400/30"
                   }`}
                 >
                   {stageLabel}
                 </span>
                 {showSlaTimer && (
-                  <div className="font-mono text-[11px] text-white/45 pt-0.5">
+                  <div className="font-mono text-[11px] text-white/50 pt-0.5">
                     {fmtMMSS(elapsedSec)} elapsed · {effectivePromisedMins}m promise
                   </div>
                 )}
@@ -557,103 +643,118 @@ export default function LiveTrackModal({
               )}
             </div>
 
-            {/* Section 3: Minimal Hairline Order Summary Trigger */}
+            {/* Bottom Summary Trigger */}
             <button
               type="button"
               onClick={() => setShowInvoicePopup(true)}
-              className="w-full flex items-center justify-between border-t border-white/[0.08] hover:bg-white/[0.04] px-6 py-4 text-sm transition"
+              className="w-full flex items-center justify-between border-t border-white/10 bg-white/[0.03] hover:bg-white/[0.08] px-6 py-4 text-sm transition"
             >
-              <span className="text-amber-100/80 font-semibold">
-                Order Summary <span className="text-amber-300/70 text-xs ml-1">→</span>
+              <span className="text-[#faf7f2] font-bold flex items-center gap-2">
+                View Receipt
+                <span className="text-amber-300 text-xs">→</span>
               </span>
-              <span className="font-mono font-extrabold text-amber-300">
+              <span className="font-mono text-base font-black text-amber-300">
                 Rs. {totalAmount.toLocaleString("en-PK")}
               </span>
             </button>
-          </>
+          </div>
         )}
 
-        {/* Clean Invoice Overlay */}
+        {/* ═══ EDITORIAL THERMAL RECEIPT OVERLAY ═══ */}
         {showInvoicePopup && activeItem && (
           <div
             onClick={() => setShowInvoicePopup(false)}
-            className="absolute inset-0 z-20 flex items-center justify-center bg-black/85 p-4"
+            className="absolute inset-0 z-30 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full rounded-2xl border border-amber-400/20 bg-[#1a1411] overflow-hidden shadow-2xl"
+              className="w-full rounded-2xl bg-[#faf7f2] text-[#181512] overflow-hidden shadow-[0_30px_70px_rgba(0,0,0,0.75)]"
             >
-              <div className="flex items-center justify-between px-4 py-3.5 border-b border-white/[0.08]">
-                <span className="font-mono text-sm font-bold text-white">
-                  Bill #{orderNumber}
-                </span>
+              {/* Receipt Header */}
+              <div className="px-5 pt-5 pb-3.5 text-center relative border-b-2 border-dashed border-stone-300">
                 <button
                   type="button"
                   onClick={() => setShowInvoicePopup(false)}
                   aria-label="Close"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-amber-100/70 hover:text-white hover:bg-white/10"
+                  className="absolute right-3.5 top-3.5 inline-flex h-7 w-7 items-center justify-center rounded-full text-stone-500 hover:text-stone-950 hover:bg-stone-200"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X className="h-4 w-4" />
                 </button>
+                <div className="text-[10px] font-black uppercase tracking-[0.26em] text-amber-700">
+                  Shinwari Hotel
+                </div>
+                <div className="font-mono text-lg font-black text-[#181512] mt-0.5">
+                  RECEIPT #{orderNumber}
+                </div>
+                <div className="text-[10px] font-semibold text-stone-500 uppercase tracking-wider mt-0.5">
+                  {isTakeaway ? "Counter Takeaway" : "Home Delivery"}
+                </div>
               </div>
 
-              <div className="px-4 py-3.5 max-h-56 overflow-y-auto space-y-2.5 text-xs">
+              {/* Line Items */}
+              <div className="px-5 py-4 max-h-52 overflow-y-auto space-y-3 text-xs">
                 {items.length > 0 ? (
                   items.map((it, idx) => (
                     <div
                       key={idx}
                       className="flex items-start justify-between gap-3"
                     >
-                      <div className="text-amber-50/90">
-                        <span className="font-mono text-amber-300 mr-1.5">
+                      <div className="min-w-0">
+                        <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded bg-[#181512] px-1 font-mono text-[10px] font-bold text-amber-300 mr-2">
                           {it.quantity}×
                         </span>
-                        {it.name}
+                        <span className="font-bold text-[#181512]">{it.name}</span>
                         {it.variation ? (
-                          <span className="text-white/50"> ({it.variation})</span>
+                          <span className="block text-[10px] text-stone-500 pl-7">
+                            {it.variation}
+                          </span>
                         ) : null}
                       </div>
-                      <span className="font-mono text-white shrink-0">
+                      <span className="font-mono font-bold text-[#181512] shrink-0">
                         Rs. {Number(it.line_total || 0).toLocaleString("en-PK")}
                       </span>
                     </div>
                   ))
                 ) : (
-                  <div className="text-white/50 text-center py-4">—</div>
+                  <div className="text-stone-400 text-center py-4">No items</div>
                 )}
               </div>
 
-              <div className="border-t border-white/[0.08] px-4 py-3.5 space-y-2 text-xs">
+              {/* Totals Band */}
+              <div className="px-5 pb-4 pt-3 border-t-2 border-dashed border-stone-300 space-y-1.5 text-xs">
                 {invoice?.delivery_fee ? (
-                  <div className="flex justify-between text-white/60">
-                    <span>Delivery</span>
-                    <span className="font-mono">
+                  <div className="flex justify-between text-stone-600">
+                    <span>Delivery Fee</span>
+                    <span className="font-mono font-semibold">
                       Rs. {Number(invoice.delivery_fee).toLocaleString("en-PK")}
                     </span>
                   </div>
                 ) : null}
                 {invoice?.discount_amount ? (
-                  <div className="flex justify-between text-emerald-400">
+                  <div className="flex justify-between text-emerald-700 font-semibold">
                     <span>Discount</span>
                     <span className="font-mono">
                       -Rs. {Number(invoice.discount_amount).toLocaleString("en-PK")}
                     </span>
                   </div>
                 ) : null}
-                <div className="flex justify-between text-sm font-extrabold text-amber-300 pt-2 border-t border-white/[0.08]">
-                  <span>Total</span>
-                  <span className="font-mono">
+
+                <div className="mt-2 rounded-xl bg-[#181512] text-[#faf7f2] px-4 py-3 flex items-center justify-between">
+                  <span className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-amber-200">
+                    Total Payable
+                  </span>
+                  <span className="font-mono text-base font-black text-amber-300">
                     {invoice?.billing_status === "free_late_guarantee"
                       ? "Rs. 0"
                       : `Rs. ${totalAmount.toLocaleString("en-PK")}`}
                   </span>
                 </div>
 
-                <div className="flex gap-2 pt-2">
+                <div className="flex gap-2 pt-2.5">
                   <button
                     type="button"
                     onClick={() => window.print()}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/15 hover:bg-white/10 py-2.5 text-xs font-bold text-white"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-100 py-2.5 text-xs font-bold text-[#181512]"
                   >
                     <Printer className="h-3.5 w-3.5" />
                     Print
@@ -661,7 +762,7 @@ export default function LiveTrackModal({
                   <button
                     type="button"
                     onClick={() => setShowInvoicePopup(false)}
-                    className="flex-1 rounded-xl bg-amber-400 text-zinc-950 hover:bg-amber-300 py-2.5 text-xs font-extrabold"
+                    className="flex-1 rounded-xl bg-amber-400 text-zinc-950 hover:bg-amber-300 py-2.5 text-xs font-black"
                   >
                     Done
                   </button>
