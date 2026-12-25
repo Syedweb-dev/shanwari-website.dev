@@ -117,6 +117,7 @@ export default function LiveTrackModal({
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [otpProtectedMask, setOtpProtectedMask] = useState(false);
   const [showInvoicePopup, setShowInvoicePopup] = useState(false);
+  const [passView, setPassView] = useState<"otp" | "qr">("otp");
   const [riderInfoMap, setRiderInfoMap] = useState<Record<string, { name: string; phone: string }>>({});
 
   const syncOrders = useCallback(async () => {
@@ -463,36 +464,97 @@ export default function LiveTrackModal({
 
           {activeItem ? (
             <>
-              {/* OTP + Framed QR */}
-              <div className="otp-protected select-none flex items-center justify-between gap-4 pt-5">
-                <div className="space-y-1 min-w-0">
-                  <div className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-stone-500">
-                    Verification OTP
-                  </div>
-                  {otpProtectedMask ? (
-                    <div className="font-mono text-3xl font-black tracking-[0.22em] text-stone-300 blur-[3px]">
-                      •••••
-                    </div>
-                  ) : (
-                    <div className="font-mono text-[38px] leading-none font-black tracking-[0.1em] text-[#181512]">
-                      {otpCode || "—"}
-                    </div>
-                  )}
-                  <div className="text-[11px] font-medium text-stone-500 pt-1">
-                    {isTakeaway ? "Show at counter pickup" : "Share with rider at gate"}
-                  </div>
+              {/* Clean OTP / Big QR Toggle */}
+              <div className="pt-4 space-y-3">
+                <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-stone-200/80 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setPassView("otp")}
+                    className={`rounded-lg py-1.5 text-[11px] font-extrabold transition ${
+                      passView === "otp"
+                        ? "bg-[#181512] text-amber-300 shadow-sm"
+                        : "text-stone-600 hover:text-stone-900"
+                    }`}
+                  >
+                    View OTP
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPassView("qr")}
+                    className={`rounded-lg py-1.5 text-[11px] font-extrabold transition ${
+                      passView === "qr"
+                        ? "bg-[#181512] text-amber-300 shadow-sm"
+                        : "text-stone-600 hover:text-stone-900"
+                    }`}
+                  >
+                    View QR Code
+                  </button>
                 </div>
 
-                {!otpProtectedMask && otpCode ? (
-                  <div className="rounded-xl bg-white p-1.5 shrink-0 border-2 border-[#181512] shadow-md">
-                    <LocalQrCode
-                      value={`SHINWARI-${orderNumber}-${otpCode}`}
-                      size={72}
-                      alt={`QR #${orderNumber}`}
-                      className="block rounded-sm"
-                    />
+                {passView === "qr" ? (
+                  <div className="flex flex-col items-center justify-center py-2 space-y-2">
+                    {!otpProtectedMask && otpCode ? (
+                      <button
+                        type="button"
+                        onClick={() => setPassView("otp")}
+                        className="rounded-2xl bg-white p-3 border-2 border-[#181512] shadow-lg"
+                      >
+                        <LocalQrCode
+                          value={`SHINWARI-${orderNumber}-${otpCode}`}
+                          size={184}
+                          alt={`QR #${orderNumber}`}
+                          className="block rounded-md"
+                        />
+                      </button>
+                    ) : (
+                      <div className="h-44 w-44 rounded-2xl bg-stone-200 flex items-center justify-center text-xs text-stone-500">
+                        QR Hidden
+                      </div>
+                    )}
+                    <div className="text-[11px] font-bold text-stone-600">
+                      Let rider scan this code • OTP:{" "}
+                      <span className="font-mono font-black text-[#181512]">
+                        {otpProtectedMask ? "•••••" : otpCode}
+                      </span>
+                    </div>
                   </div>
-                ) : null}
+                ) : (
+                  <div className="otp-protected select-none flex items-center justify-between gap-4 pt-1">
+                    <div className="space-y-1 min-w-0">
+                      <div className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-stone-500">
+                        Verification OTP
+                      </div>
+                      {otpProtectedMask ? (
+                        <div className="font-mono text-3xl font-black tracking-[0.22em] text-stone-300 blur-[3px]">
+                          •••••
+                        </div>
+                      ) : (
+                        <div className="font-mono text-[38px] leading-none font-black tracking-[0.1em] text-[#181512]">
+                          {otpCode || "—"}
+                        </div>
+                      )}
+                      <div className="text-[11px] font-medium text-stone-500 pt-1">
+                        {isTakeaway ? "Show at counter pickup" : "Share with rider at gate"}
+                      </div>
+                    </div>
+
+                    {!otpProtectedMask && otpCode ? (
+                      <button
+                        type="button"
+                        onClick={() => setPassView("qr")}
+                        title="Tap to enlarge QR"
+                        className="rounded-xl bg-white p-1.5 shrink-0 border-2 border-[#181512] shadow-md hover:scale-105 transition"
+                      >
+                        <LocalQrCode
+                          value={`SHINWARI-${orderNumber}-${otpCode}`}
+                          size={88}
+                          alt={`QR #${orderNumber}`}
+                          className="block rounded-sm"
+                        />
+                      </button>
+                    ) : null}
+                  </div>
+                )}
               </div>
 
               {/* Assigned Rider Contact Strip (appears once rider is assigned!) */}

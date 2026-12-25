@@ -102,77 +102,90 @@ export default function RiderPortalView({
     return raw.replace(/\D/g, "").slice(0, 5);
   };
 
-  React.useEffect(() => {
-    if (!otpModalOrder || verifyMode !== "qr") {
-      stopQrCamera();
-      return;
-    }
-    let cancelled = false;
-    const startCamera = async () => {
-      setQrStatus("Opening camera...");
+  const [cameraActive, setCameraActive] = useState(false);
+
+  const startQrCameraNow = React.useCallback(async () => {
+    stopQrCamera();
+    setVerifyMode("qr");
+    setActionMsg("");
+    setQrStatus("Requesting camera permission...");
+    setCameraActive(false);
+
+    try {
+      if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+        setQrStatus("Camera API unavailable (HTTPS required). Please use Enter OTP.");
+        return;
+      }
+      // Must be called directly inside click gesture so Android/iOS shows the permission prompt!
+      let stream: MediaStream;
       try {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          setQrStatus("Camera unavailable on this browser. Please use Enter OTP.");
-          return;
-        }
-        const stream = await navigator.mediaDevices.getUserMedia({
+        stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: "environment" } },
           audio: false,
         });
-        if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        streamRef.current = stream;
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
+
+      streamRef.current = stream;
+      setCameraActive(true);
+
+      // Attach stream once <video> mounts
+      const attachVideo = async () => {
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
         }
+      };
+      setTimeout(attachVideo, 60);
 
-        type BarcodeDetectorCtor = new (opts?: { formats?: string[] }) => {
-          detect: (src: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
-        };
-        const BD = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector;
-        if (!BD) {
-          setQrStatus("Auto QR scan not supported in this browser. Switch to Enter OTP.");
-          return;
-        }
-        const detector = new BD({ formats: ["qr_code"] });
-        setQrStatus("Point camera at customer's QR code");
+      type BarcodeDetectorCtor = new (opts?: { formats?: string[] }) => {
+        detect: (src: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
+      };
+      const BD = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector;
+      if (!BD) {
+        setQrStatus("Camera live — auto QR scan unsupported in this browser. Use Enter OTP.");
+        return;
+      }
+      const detector = new BD({ formats: ["qr_code"] });
+      setQrStatus("Point camera at customer's QR code");
 
-        const loop = async () => {
-          if (cancelled || !videoRef.current) return;
-          try {
-            if (videoRef.current.readyState >= 2) {
-              const codes = await detector.detect(videoRef.current);
-              if (codes.length > 0 && codes[0].rawValue) {
-                const code = extractOtpFromRaw(codes[0].rawValue);
-                if (code.length === 5) {
-                  setOtpInput(code);
-                  setActionMsg("");
-                  setQrStatus(`QR Verified! OTP ${code} loaded.`);
-                  stopQrCamera();
-                  setVerifyMode("otp");
-                  return;
-                }
+      const loop = async () => {
+        if (!streamRef.current) return;
+        try {
+          if (videoRef.current && videoRef.current.readyState >= 2) {
+            const codes = await detector.detect(videoRef.current);
+            if (codes.length > 0 && codes[0].rawValue) {
+              const code = extractOtpFromRaw(codes[0].rawValue);
+              if (code.length === 5) {
+                setOtpInput(code);
+                setActionMsg("");
+                setQrStatus(`QR Verified! OTP ${code} loaded.`);
+                stopQrCamera();
+                setCameraActive(false);
+                setVerifyMode("otp");
+                return;
               }
             }
-          } catch {
-            // keep scanning
           }
-          scanLoopRef.current = requestAnimationFrame(loop);
-        };
+        } catch {
+          // keep scanning
+        }
         scanLoopRef.current = requestAnimationFrame(loop);
-      } catch {
-        setQrStatus("Camera permission denied. Please allow camera or use Enter OTP.");
-      }
-    };
-    startCamera();
-    return () => {
-      cancelled = true;
+      };
+      scanLoopRef.current = requestAnimationFrame(loop);
+    } catch {
+      setCameraActive(false);
+      setQrStatus("Camera permission denied. Tap Allow Camera below or switch to Enter OTP.");
+    }
+  }, [stopQrCamera]);
+
+  React.useEffect(() => {
+    if (!otpModalOrder) {
       stopQrCamera();
-    };
-  }, [otpModalOrder, verifyMode, stopQrCamera]);
+      setCameraActive(false);
+    }
+  }, [otpModalOrder, stopQrCamera]);
   const [markPaidDespiteLate, setMarkPaidDespiteLate] = useState(false);
   const [actionMsg, setActionMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
@@ -695,10 +708,7 @@ export default function RiderPortalView({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setActionMsg("");
-                  setVerifyMode("qr");
-                }}
+                onClick={startQrCameraNow}
                 className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
                   verifyMode === "qr"
                     ? "bg-[#2271b1] text-white shadow-sm"
@@ -725,8 +735,17 @@ export default function RiderPortalView({
                   <div className="pointer-events-none absolute left-6 right-6 top-1/2 h-0.5 bg-amber-400 animate-pulse" />
                 </div>
                 <p className="text-[11px] font-semibold text-center text-slate-600">
-                  {qrStatus || "Opening camera..."}
+                  {qrStatus || "Tap Allow Camera to start scanning"}
                 </p>
+                {!cameraActive && (
+                  <button
+                    type="button"
+                    onClick={startQrCameraNow}
+                    className="w-full rounded-lg bg-[#2271b1] hover:bg-[#135e96] py-2 text-xs font-bold text-white"
+                  >
+                    Allow Camera &amp; Scan
+                  </button>
+                )}
               </div>
             ) : (
               <div className="space-y-2">

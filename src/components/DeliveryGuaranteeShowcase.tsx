@@ -85,7 +85,7 @@ export default function DeliveryGuaranteeShowcase({
   return (
     <section
       ref={outerRef}
-      className={`relative w-full h-[260vh] ${
+      className={`relative w-full h-[185vh] sm:h-[210vh] ${
         isDark ? "bg-[#161311]" : "bg-[#f5f2ec]"
       }`}
       aria-label="From our charcoal to your table"

@@ -191,8 +191,8 @@ function StickyDishSection({
   const current = visibleProducts[safeIdx] || null;
   const shapeClass =
     dishShape === "circle"
-      ? "rounded-full h-52 w-52 sm:h-72 sm:w-72 lg:h-[340px] lg:w-[340px]"
-      : "rounded-3xl aspect-[4/3] w-64 sm:w-[350px] lg:w-[420px]";
+      ? "rounded-full h-44 w-44 sm:h-72 sm:w-72 lg:h-[340px] lg:w-[340px]"
+      : "rounded-3xl aspect-[4/3] w-56 sm:w-[350px] lg:w-[420px]";
 
   const variations = Array.isArray(current?.variations) ? current.variations : [];
   const addons = Array.isArray(current?.addons) ? current.addons : [];
@@ -248,7 +248,7 @@ function StickyDishSection({
 
         {/* Beat 2: Sticky Dish Showcase */}
         <div
-          className="relative z-10 mx-auto w-full max-w-6xl px-5 sm:px-8 pt-16 sm:pt-20 pb-8 flex flex-col justify-center will-change-[opacity,transform]"
+          className="relative z-10 mx-auto w-full max-w-6xl px-5 sm:px-8 pt-14 sm:pt-20 pb-20 sm:pb-12 flex flex-col justify-center will-change-[opacity,transform]"
           style={{
             opacity: itemsReveal,
             transform: `translate3d(0, ${(1 - itemsReveal) * 72}px, 0) scale(${0.94 + itemsReveal * 0.06})`,
@@ -323,10 +323,10 @@ function StickyDishSection({
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={`${current.id}-meta`}
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                    initial={{ opacity: 0, x: dir * 68 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: dir * -68 }}
+                    transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
                     className="space-y-2"
                   >
                     <h3 className="font-display text-2xl sm:text-4xl font-extrabold text-white leading-tight drop-shadow">
@@ -439,10 +439,10 @@ function StickyDishSection({
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={`${current.id}-dish`}
-                    initial={{ opacity: 0, x: dir * 44, scale: 0.94 }}
-                    animate={{ opacity: 1, x: 0, scale: 1 }}
-                    exit={{ opacity: 0, x: dir * -44, scale: 0.94 }}
-                    transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+                    initial={{ opacity: 0, x: dir * 110, rotate: dir * 6, scale: 0.90 }}
+                    animate={{ opacity: 1, x: 0, rotate: 0, scale: 1 }}
+                    exit={{ opacity: 0, x: dir * -110, rotate: dir * -6, scale: 0.90 }}
+                    transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
                     onClick={() => onOrder(current)}
                     className={`relative cursor-pointer overflow-hidden shadow-[0_32px_70px_-14px_rgba(0,0,0,0.75)] ring-4 ring-amber-200/20 transition-transform duration-300 hover:scale-[1.03] ${shapeClass}`}
                   >
@@ -526,13 +526,13 @@ export default function CinematicDeckStage({
               <Flame className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
               <span>{promisedMinutes}m Guarantee · Live Charcoal</span>
             </span>
-            <h1 className="mt-4 sm:mt-5 font-display text-[30px] sm:text-6xl lg:text-7xl font-black tracking-tight text-white drop-shadow-2xl leading-[1.08]">
+            <h1 className="mt-4 sm:mt-5 font-display text-[33px] sm:text-6xl lg:text-7xl font-black tracking-tight text-white drop-shadow-2xl leading-[1.08]">
               {heroHeadline}
             </h1>
             <p className="mt-3 sm:mt-4 max-w-md sm:max-w-xl mx-auto text-xs sm:text-base text-amber-50/90 leading-relaxed">
               {heroSubheadline}
             </p>
-            <div className="mt-6 sm:mt-7 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+            <div className="mt-8 sm:mt-9 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => scrollToId("menu")}
