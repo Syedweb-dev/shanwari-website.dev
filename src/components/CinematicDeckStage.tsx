@@ -245,118 +245,103 @@ function StickyDishSection({
             {subtitle}
           </p>
 
-          {id === "deals" && (
-            <>
-              {/* Desktop: Balanced 2D floating food frames & combo tags around edges (auto-exit with Beat 1) */}
-              <div className="hidden lg:block pointer-events-none absolute inset-0 overflow-hidden">
-                {/* Left Top: Dumba Karahi */}
-                <div className="absolute left-[5%] top-[18%] flex items-center gap-3 rounded-2xl border border-white/20 bg-[#0d0d0f]/80 p-2 pr-4 backdrop-blur-md shadow-2xl -rotate-6">
-                  <img
-                    src="/images/dish-dumba-karahi.jpg"
-                    alt=""
-                    className="h-16 w-16 rounded-xl object-cover ring-1 ring-white/20"
-                  />
-                  <div className="text-left">
-                    <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">
-                      Iron Wok
+          {(() => {
+            const fallbackMap: Record<string, Array<{ name: string; img: string }>> = {
+              menu: [
+                { name: "Mutton Karahi", img: "/images/dish-mutton-karahi.jpg" },
+                { name: "Dumba Karahi", img: "/images/dish-dumba-karahi.jpg" },
+                { name: "BBQ Platter", img: "/images/dish-bbq-platter.jpg" },
+                { name: "Chicken Karahi", img: "/images/hero-chicken-karahi.jpg" },
+              ],
+              deals: [
+                { name: "Family Deal", img: "/images/dish-family-deal.jpg" },
+                { name: "BBQ Platter", img: "/images/dish-bbq-platter.jpg" },
+                { name: "Dumba Karahi", img: "/images/dish-dumba-karahi.jpg" },
+                { name: "Mutton Combo", img: "/images/dish-mutton-karahi.jpg" },
+              ],
+              specialties: [
+                { name: "Dumba Karahi", img: "/images/dish-dumba-karahi.jpg" },
+                { name: "Mutton Karahi", img: "/images/dish-mutton-karahi.jpg" },
+                { name: "BBQ Platter", img: "/images/dish-bbq-platter.jpg" },
+                { name: "Chef Special", img: "/images/hero-karahi.jpg" },
+              ],
+            };
+            const fb = fallbackMap[id] || fallbackMap.menu;
+            const realItems = products
+              .filter((p) => p.image_url)
+              .slice(0, 4)
+              .map((p) => ({ name: p.name, img: p.image_url as string }));
+            const previews = realItems.length >= 2
+              ? realItems
+              : [
+                  ...realItems,
+                  ...fb.filter((f) => !realItems.some((r) => r.img === f.img)),
+                ].slice(0, 4);
+
+            const desktopPositions =
+              previews.length === 2
+                ? [
+                    "left-[8%] top-1/2 -translate-y-1/2 -rotate-3",
+                    "right-[8%] top-1/2 -translate-y-1/2 rotate-3",
+                  ]
+                : previews.length === 3
+                ? [
+                    "left-[7%] top-[24%] -rotate-3",
+                    "right-[7%] top-[24%] rotate-3",
+                    "left-1/2 -translate-x-1/2 bottom-[8%]",
+                  ]
+                : [
+                    "left-[6%] top-[18%] -rotate-3",
+                    "left-[9%] bottom-[15%] rotate-2",
+                    "right-[6%] top-[18%] rotate-3",
+                    "right-[9%] bottom-[15%] -rotate-2",
+                  ];
+
+            const imgShape = dishShape === "circle" ? "rounded-full" : "rounded-2xl";
+
+            return (
+              <>
+                {/* Desktop: Pure images + tiny name only (NO cards, NO borders, auto-exits on scroll) */}
+                <div className="hidden lg:block pointer-events-none absolute inset-0 overflow-hidden">
+                  {previews.map((item, i) => (
+                    <div
+                      key={`${id}-desk-${i}`}
+                      className={`absolute flex flex-col items-center gap-2 ${desktopPositions[i] || ""}`}
+                    >
+                      <img
+                        src={item.img}
+                        alt={item.name}
+                        className={`h-24 w-24 xl:h-28 xl:w-28 object-cover shadow-[0_18px_45px_rgba(0,0,0,0.75)] ring-1 ring-white/25 ${imgShape}`}
+                      />
+                      <span className="max-w-[112px] truncate text-[11px] font-semibold tracking-wide text-zinc-200 drop-shadow">
+                        {item.name}
+                      </span>
                     </div>
-                    <div className="text-xs font-extrabold text-white">
-                      Karahi Combos
-                    </div>
-                  </div>
+                  ))}
+                  <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[390px] w-[390px] rounded-full border border-white/[0.07]" />
                 </div>
 
-                {/* Left Bottom: BBQ Platter */}
-                <div className="absolute left-[8%] bottom-[16%] flex items-center gap-3 rounded-2xl border border-white/20 bg-[#0d0d0f]/80 p-2 pr-4 backdrop-blur-md shadow-2xl rotate-3">
-                  <img
-                    src="/images/dish-bbq-platter.jpg"
-                    alt=""
-                    className="h-20 w-20 rounded-xl object-cover ring-1 ring-white/20"
-                  />
-                  <div className="text-left">
-                    <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">
-                      Live Charcoal
+                {/* Mobile/Tablet: Tight horizontal row of pure images + tiny name underneath */}
+                <div className="mt-7 flex lg:hidden items-start justify-center gap-3 sm:gap-5 px-2">
+                  {previews.slice(0, 4).map((item, i) => (
+                    <div
+                      key={`${id}-mob-${i}`}
+                      className="flex flex-col items-center gap-1.5 min-w-0"
+                    >
+                      <img
+                        src={item.img}
+                        alt={item.name}
+                        className={`h-16 w-16 sm:h-20 sm:w-20 object-cover shadow-[0_12px_28px_rgba(0,0,0,0.75)] ring-1 ring-white/25 ${imgShape}`}
+                      />
+                      <span className="max-w-[68px] sm:max-w-[84px] truncate text-[10px] font-semibold text-zinc-200">
+                        {item.name}
+                      </span>
                     </div>
-                    <div className="text-xs font-extrabold text-white">
-                      BBQ Platters
-                    </div>
-                  </div>
+                  ))}
                 </div>
-
-                {/* Right Top: Family Deal */}
-                <div className="absolute right-[5%] top-[19%] flex items-center gap-3 rounded-2xl border border-white/20 bg-[#0d0d0f]/80 p-2 pl-4 backdrop-blur-md shadow-2xl rotate-6">
-                  <div className="text-right">
-                    <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">
-                      Value Pack
-                    </div>
-                    <div className="text-xs font-extrabold text-white">
-                      Family Deals
-                    </div>
-                  </div>
-                  <img
-                    src="/images/dish-family-deal.jpg"
-                    alt=""
-                    className="h-16 w-16 rounded-xl object-cover ring-1 ring-white/20"
-                  />
-                </div>
-
-                {/* Right Bottom: Mutton Karahi */}
-                <div className="absolute right-[8%] bottom-[16%] flex items-center gap-3 rounded-2xl border border-white/20 bg-[#0d0d0f]/80 p-2 pl-4 backdrop-blur-md shadow-2xl -rotate-3">
-                  <div className="text-right">
-                    <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">
-                      Hot &amp; Fresh
-                    </div>
-                    <div className="text-xs font-extrabold text-white">
-                      Mutton Specials
-                    </div>
-                  </div>
-                  <img
-                    src="/images/dish-mutton-karahi.jpg"
-                    alt=""
-                    className="h-20 w-20 rounded-xl object-cover ring-1 ring-white/20"
-                  />
-                </div>
-
-                {/* Subtle monochrome rings */}
-                <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[420px] w-[420px] rounded-full border border-white/[0.08]" />
-                <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[560px] w-[560px] rounded-full border border-dashed border-white/[0.06]" />
-              </div>
-
-              {/* Mobile / Tablet: Compact 3-card fan right below subtitle (auto-exits with Beat 1) */}
-              <div className="mt-8 flex lg:hidden items-center justify-center gap-3">
-                <div className="w-24 rounded-2xl border border-white/20 bg-[#0d0d0f]/85 p-1.5 backdrop-blur-md shadow-xl -rotate-6">
-                  <img
-                    src="/images/dish-dumba-karahi.jpg"
-                    alt=""
-                    className="h-20 w-full rounded-xl object-cover"
-                  />
-                  <div className="mt-1 text-[9px] font-bold uppercase tracking-wider text-zinc-200">
-                    Karahi
-                  </div>
-                </div>
-                <div className="w-28 -mt-4 rounded-2xl border border-white/30 bg-[#141416]/95 p-1.5 backdrop-blur-md shadow-2xl z-10">
-                  <img
-                    src="/images/dish-family-deal.jpg"
-                    alt=""
-                    className="h-24 w-full rounded-xl object-cover"
-                  />
-                  <div className="mt-1 text-[10px] font-extrabold uppercase tracking-wider text-white">
-                    Combos
-                  </div>
-                </div>
-                <div className="w-24 rounded-2xl border border-white/20 bg-[#0d0d0f]/85 p-1.5 backdrop-blur-md shadow-xl rotate-6">
-                  <img
-                    src="/images/dish-bbq-platter.jpg"
-                    alt=""
-                    className="h-20 w-full rounded-xl object-cover"
-                  />
-                  <div className="mt-1 text-[9px] font-bold uppercase tracking-wider text-zinc-200">
-                    Platters
-                  </div>
-                </div>
-              </div>
-            </>
-          )}
+              </>
+            );
+          })()}
         </div>
 
         {/* Beat 2: Sticky Dish Showcase */}
@@ -579,313 +564,6 @@ function StickyDishSection({
  * Brand-new normal-flow editorial section for Chef's Signature Cuts.
  * Built from zero — zero sticky scroll delay, full search bar visible, crisp monochrome luxury cards.
  */
-/**
- * Chef's Signature Cuts — Luxury Monochrome Editorial Spotlight Stage
- * Matches the homepage side-by-side image + text style, works flawlessly for 1 or many dishes,
- * with zero sticky scroll lag, zero clipping, touch swipe + arrow navigation, and clean search.
- */
-function ChefSignatureSection({
-  heading,
-  subtitle,
-  products,
-  onOrder,
-}: {
-  heading: string;
-  subtitle: string;
-  products: Product[];
-  onOrder: (product: Product) => void;
-}) {
-  const [query, setQuery] = useState("");
-  const [activeIdx, setActiveIdx] = useState(0);
-  const [direction, setDirection] = useState(1);
-  const touchStartX = useRef<number | null>(null);
-
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return products;
-    return products.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        (p.description || "").toLowerCase().includes(q)
-    );
-  }, [products, query]);
-
-  useEffect(() => {
-    setActiveIdx(0);
-  }, [query]);
-
-  if (!products || products.length === 0) return null;
-
-  const safeIdx = visible.length > 0 ? activeIdx % visible.length : 0;
-  const current = visible[safeIdx];
-  const vars = current && Array.isArray(current.variations) ? current.variations : [];
-  const adds = current && Array.isArray(current.addons) ? current.addons : [];
-
-  const goNext = () => {
-    if (visible.length <= 1) return;
-    setDirection(1);
-    setActiveIdx((prev) => (prev + 1) % visible.length);
-  };
-
-  const goPrev = () => {
-    if (visible.length <= 1) return;
-    setDirection(-1);
-    setActiveIdx((prev) => (prev - 1 + visible.length) % visible.length);
-  };
-
-  const jumpTo = (idx: number) => {
-    if (idx === safeIdx) return;
-    setDirection(idx > safeIdx ? 1 : -1);
-    setActiveIdx(idx);
-  };
-
-  const onTouchStart = (e: React.TouchEvent) => {
-    touchStartX.current = e.touches[0]?.clientX ?? null;
-  };
-
-  const onTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartX.current === null || visible.length <= 1) return;
-    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
-    const dx = endX - touchStartX.current;
-    touchStartX.current = null;
-    if (Math.abs(dx) > 42) {
-      if (dx < 0) goNext();
-      else goPrev();
-    }
-  };
-
-  return (
-    <section
-      id="specialties"
-      onTouchStart={onTouchStart}
-      onTouchEnd={onTouchEnd}
-      className="relative w-full min-h-[82vh] sm:min-h-[86vh] flex flex-col justify-center overflow-hidden bg-[#0a0a0b] border-t border-white/10 py-16 sm:py-24 px-5 sm:px-8"
-    >
-      {/* Subtle monochrome studio backdrop + ambient spotlight behind dish */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_70%_50%,rgba(255,255,255,0.09),transparent_55%),radial-gradient(ellipse_at_20%_20%,rgba(255,255,255,0.04),transparent_50%),linear-gradient(180deg,#09090b_0%,#111114_50%,#09090b_100%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-[0.06]"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.6) 1px, transparent 0)",
-          backgroundSize: "34px 34px",
-        }}
-      />
-
-      <div className="relative z-10 mx-auto w-full max-w-6xl space-y-8 sm:space-y-12">
-        {/* Clean Editorial Section Heading + Optional Search (2+ items) */}
-        <div className="text-center space-y-2.5">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.06] px-4 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.24em] text-zinc-200">
-            <span>03</span>
-            <span className="h-1 w-1 rounded-full bg-white/50" />
-            <span>Signature</span>
-          </div>
-          <h2 className="font-display text-3xl sm:text-5xl font-black tracking-tight text-white">
-            {heading}
-          </h2>
-          <p className="mx-auto max-w-xl text-xs sm:text-sm text-zinc-400 leading-relaxed">
-            {subtitle}
-          </p>
-
-          {products.length > 1 && (
-            <div className="mx-auto max-w-sm pt-2 relative">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 mt-1 h-4 w-4 text-zinc-400 pointer-events-none" />
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search signature cuts..."
-                className="w-full rounded-full bg-white/[0.07] border border-white/15 pl-11 pr-9 py-2.5 text-sm text-white placeholder-zinc-400 focus:outline-none focus:border-white/45 transition-colors"
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => setQuery("")}
-                  aria-label="Clear search"
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 mt-1 text-zinc-400 hover:text-white"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Empty search state */}
-        {!current ? (
-          <div className="text-center py-12 space-y-3">
-            <p className="text-sm text-zinc-400">
-              No signature dish matched &ldquo;{query}&rdquo;.
-            </p>
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              className="rounded-full bg-white hover:bg-zinc-200 px-5 py-2 text-xs font-extrabold text-zinc-950"
-            >
-              Clear Search
-            </button>
-          </div>
-        ) : (
-          /* Luxury Side-by-Side Spotlight Stage (Swipeable on Mobile & Desktop) */
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-            {/* Left Column: Dish Metadata, Chips, Price & CTA */}
-            <div className="lg:col-span-6 order-2 lg:order-1 text-center lg:text-left space-y-4">
-              {/* Index & Progress Pills */}
-              <div className="flex flex-col items-center lg:items-start gap-2.5">
-                <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.07] border border-white/15 px-3.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-200">
-                  <span>
-                    {String(safeIdx + 1).padStart(2, "0")} /{" "}
-                    {String(visible.length).padStart(2, "0")}
-                  </span>
-                  <span className="h-1 w-1 rounded-full bg-white/40" />
-                  <span className="text-white">Chef&apos;s Pick</span>
-                </div>
-
-                {visible.length > 1 && (
-                  <div className="flex items-center gap-1.5 w-full max-w-[240px]">
-                    {visible.slice(0, 12).map((p, i) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => jumpTo(i)}
-                        aria-label={`Signature dish ${i + 1}: ${p.name}`}
-                        className={`h-1.5 rounded-full transition-all duration-300 ${
-                          i === safeIdx
-                            ? "flex-[2.2] bg-white"
-                            : "flex-1 bg-white/25 hover:bg-white/50"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={current.id}
-                  initial={{ opacity: 0, x: direction * 52 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: direction * -52 }}
-                  transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-                  className="space-y-4"
-                >
-                  <h3 className="font-display text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-[1.06] capitalize">
-                    {current.name}
-                  </h3>
-
-                  {current.description && (
-                    <p className="max-w-lg mx-auto lg:mx-0 text-xs sm:text-base text-zinc-300/90 leading-relaxed">
-                      {current.description}
-                    </p>
-                  )}
-
-                  {(vars.length > 0 || adds.length > 0) && (
-                    <div className="flex flex-wrap justify-center lg:justify-start gap-2 pt-1">
-                      {vars.slice(0, 5).map((v) => (
-                        <span
-                          key={v.label}
-                          className="rounded-full bg-white/[0.06] border border-white/15 px-3 py-1 text-[11px] font-semibold text-zinc-200"
-                        >
-                          {v.label}
-                        </span>
-                      ))}
-                      {adds.length > 0 && (
-                        <span className="rounded-full bg-white/15 border border-white/25 px-3 py-1 text-[11px] font-bold text-white">
-                          +{adds.length} Add-on{adds.length > 1 ? "s" : ""}
-                        </span>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="pt-3 flex flex-wrap items-center justify-center lg:justify-start gap-5">
-                    <div className="font-mono text-2xl sm:text-4xl font-black text-white">
-                      {formatRs(current.base_price)}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onOrder(current)}
-                      className="btn-super inline-flex items-center gap-2 rounded-full bg-white hover:bg-zinc-200 px-7 py-3 text-xs sm:text-sm font-black text-zinc-950 shadow-[0_14px_34px_rgba(255,255,255,0.18)]"
-                    >
-                      <Plus className="h-4 w-4" />
-                      Order Now
-                    </button>
-                  </div>
-                </motion.div>
-              </AnimatePresence>
-
-              {/* Prev / Next Navigation Controls (only when 2+ items) */}
-              {visible.length > 1 && (
-                <div className="pt-2 flex items-center justify-center lg:justify-start gap-2.5">
-                  <button
-                    type="button"
-                    onClick={goPrev}
-                    aria-label="Previous signature dish"
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/[0.06] text-white hover:bg-white hover:text-zinc-950 transition"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={goNext}
-                    aria-label="Next signature dish"
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/[0.06] text-white hover:bg-white hover:text-zinc-950 transition"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                  <span className="ml-1 text-[11px] font-medium text-zinc-400">
-                    Swipe or tap arrows
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Right Column: Large Circular Studio Dish Spotlight */}
-            <div className="lg:col-span-6 order-1 lg:order-2 flex items-center justify-center">
-              <div className="relative flex items-center justify-center">
-                {/* Soft monochrome studio halo */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute h-64 w-64 sm:h-[340px] sm:w-[340px] lg:h-[420px] lg:w-[420px] rounded-full bg-white/[0.07] blur-3xl"
-                />
-                {/* Outer precision ring */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute h-64 w-64 sm:h-[340px] sm:w-[340px] lg:h-[420px] lg:w-[420px] rounded-full border border-white/10"
-                />
-
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.button
-                    key={current.id}
-                    type="button"
-                    onClick={() => onOrder(current)}
-                    initial={{ opacity: 0, x: direction * 96, rotate: direction * 5, scale: 0.92 }}
-                    animate={{ opacity: 1, x: 0, rotate: 0, scale: 1 }}
-                    exit={{ opacity: 0, x: direction * -96, rotate: direction * -5, scale: 0.92 }}
-                    transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-                    aria-label={`Order ${current.name}`}
-                    className="group relative h-56 w-56 sm:h-80 sm:w-80 lg:h-[380px] lg:w-[380px] rounded-full overflow-hidden ring-4 ring-white/15 shadow-[0_36px_90px_-14px_rgba(0,0,0,0.9)] focus:outline-none"
-                  >
-                    <img
-                      src={current.image_url || "/images/dish-dumba-karahi.jpg"}
-                      alt={current.name}
-                      className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                    />
-                    <div className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-inset ring-white/20" />
-                  </motion.button>
-                </AnimatePresence>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
 export default function CinematicDeckStage({
   hotelName,
   promisedMinutes = 35,
@@ -1041,11 +719,17 @@ export default function CinematicDeckStage({
         onOrder={onOrder}
       />
 
-      {/* 5. Brand-New Editorial Section: Chef's Signature Cuts (zero scroll-lag!) */}
-      <ChefSignatureSection
+      {/* 5. Independent Sticky Section: Chef's Signature Cuts */}
+      <StickyDishSection
+        id="specialties"
+        stepNumber="03"
         heading={specialTitle}
         subtitle={specialSubtitle}
+        bgImageSrc="/images/bg-charcoal-stage.jpg"
+        tint="linear-gradient(180deg, rgba(10,10,12,0.76) 0%, rgba(10,10,12,0.48) 50%, rgba(10,10,12,0.82) 100%)"
+        accent="#f4f4f5"
         products={specialProducts}
+        dishShape="circle"
         onOrder={onOrder}
       />
     </>
