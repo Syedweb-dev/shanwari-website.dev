@@ -585,7 +585,7 @@ export default function HomePage() {
   return (
     <div
       className={`min-h-screen relative overflow-x-clip transition-colors duration-300 ${
-        isDark ? "bg-[#120d09] text-white" : "bg-[#F5F7FB] text-zinc-900"
+        isDark ? "bg-[#221811] text-white" : "bg-[#F5F7FB] text-zinc-900"
       }`}
     >
       {isDark && (
@@ -667,7 +667,7 @@ export default function HomePage() {
       <DeliveryGuaranteeShowcase sla={sla} theme={theme} />
 
       {/* Section 4: The Shinwari Fire — Open Full-Bleed Editorial Band (Zero Boxes) */}
-      <div className="shinwari-band-about w-full">
+      <div className="shinwari-band-about w-full bg-[#2c1f16]">
       <motion.section
         id="about"
         initial={{ opacity: 0, y: 20 }}
@@ -676,7 +676,16 @@ export default function HomePage() {
         viewport={{ once: false, amount: 0.22 }}
         className="relative z-10 py-24 px-4 sm:px-6 mx-auto max-w-5xl text-center space-y-10"
       >
-        <div className="space-y-4">
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          className="space-y-4"
+        >
+          <span className="inline-flex items-center gap-2 rounded-full bg-amber-500/15 border border-amber-400/30 px-4 py-1 text-[11px] font-bold uppercase tracking-[0.22em] text-amber-300">
+            Our Heritage
+          </span>
           <h2
             className={`font-display text-4xl sm:text-5xl font-bold tracking-tight ${
               isDark ? "text-white" : "text-zinc-950"
@@ -693,9 +702,9 @@ export default function HomePage() {
               ? settings.sections.about.body
               : "Born from the timeless dastarkhwan traditions of Khyber & Peshawar, every karahi at Shinwari Hotel is seared over blazing natural charcoal in heavy hand-beaten iron woks. Using only fresh hand-cut mutton, vine-ripened tomatoes, crushed black pepper, and zero artificial shortcuts, we bring the unmistakable aroma of live Shinwari fire straight to your table."}
           </p>
-        </div>
+        </motion.div>
 
-        <div className="grid grid-cols-3 gap-6 max-w-2xl mx-auto py-4 border-y border-white/10">
+        <motion.div initial={{ opacity: 0, scale: 0.96 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true, amount: 0.3 }} transition={{ duration: 0.45, delay: 0.1 }} className="grid grid-cols-3 gap-6 max-w-2xl mx-auto py-5 border-y border-amber-300/20">
           <div>
             <div className="text-2xl sm:text-3xl font-black text-goldSoft"><CountUpStat target={100} suffix="%" /></div>
             <div className="mt-1 text-xs opacity-75">Fresh Halal Mutton</div>
@@ -708,7 +717,7 @@ export default function HomePage() {
             <div className="text-2xl sm:text-3xl font-black text-goldSoft"><CountUpStat target={sla.promised_minutes} suffix="m" /></div>
             <div className="mt-1 text-xs opacity-75">On-Time Guarantee</div>
           </div>
-        </div>
+        </motion.div>
 
         <div className="flex flex-col items-center gap-3">
           {settings.sections.owner?.image_url?.trim() && (
@@ -819,7 +828,7 @@ export default function HomePage() {
               exit={{ x: "100%" }}
               transition={{ type: "spring", damping: 28, stiffness: 260 }}
               className={`w-full max-w-md h-full overflow-y-auto p-6 space-y-5 shadow-2xl ${
-                isDark ? "bg-[#141821] text-white" : "bg-white text-zinc-900"
+                isDark ? "bg-[#2b1f16] text-white" : "bg-white text-zinc-900"
               }`}
             >
               <div className="flex items-center justify-between border-b border-white/10 pb-4">

@@ -118,7 +118,7 @@ export default function Footer({
         <div
           className={`rounded-3xl border p-6 sm:p-8 shadow-xl ${
             isDark
-              ? "bg-[#161a23]/90 border-white/15 text-white"
+              ? "bg-[#2e2118]/90 border-amber-400/20 text-white"
               : "bg-white border-zinc-200 text-zinc-900"
           }`}
         >
@@ -255,7 +255,7 @@ export default function Footer({
           <div
             className={`rounded-3xl overflow-hidden border shadow-2xl ${
               isDark
-                ? "bg-[#161a23]/90 border-white/15"
+                ? "bg-[#2e2118]/90 border-amber-400/20"
                 : "bg-white border-zinc-200"
             }`}
           >
@@ -334,7 +334,7 @@ export default function Footer({
       <footer
         className={`border-t transition-colors ${
           isDark
-            ? "bg-[#090b0f] border-white/10 text-zinc-200"
+            ? "bg-[#1f1610] border-amber-400/15 text-zinc-200"
             : "bg-white border-zinc-200 text-zinc-800"
         }`}
       >

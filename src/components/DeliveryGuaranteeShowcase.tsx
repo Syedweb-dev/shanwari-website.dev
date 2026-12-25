@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import React from "react";
+import { motion } from "framer-motion";
 import { Smartphone, Clock, ShieldCheck } from "lucide-react";
 import { SlaSettings } from "@/lib/types";
 
@@ -14,141 +14,117 @@ export default function DeliveryGuaranteeShowcase({
   sla,
   theme = "dark",
 }: DeliveryGuaranteeShowcaseProps) {
-  const [step, setStep] = useState(0);
   const isDark = theme === "dark";
 
-  const slides = [
+  const steps = [
     {
+      num: "01",
       image: "/images/step-order.jpg",
-      badge: "Step 01 • Instant Order",
-      title: "Order from Your Phone in Seconds",
+      title: "Order in Seconds",
       description:
-        "Pick your favorite Karahi & BBQ, tap your live GPS pin, and send your order straight to our charcoal kitchen.",
+        "Pick your favorite Karahi & BBQ, drop your live GPS pin, and send your order straight to our charcoal kitchen.",
       icon: Smartphone,
     },
     {
+      num: "02",
       image: "/images/step-delivery.jpg",
-      badge: `Step 02 • ${sla.promised_minutes}-Min Timer`,
-      title: `Delivered Piping Hot in ${sla.promised_minutes} Minutes`,
+      title: `Hot in ${sla.promised_minutes} Minutes`,
       description:
-        "Cooked fresh over real embers and dispatched immediately with live rider GPS tracking straight to your gate.",
+        "Seared fresh over real embers and dispatched right away with live rider tracking straight to your gate.",
       icon: Clock,
     },
     {
+      num: "03",
       image: "/images/step-free.jpg",
-      badge: "Step 03 • On-Time Promise",
-      title: "Late at Your Door? Your Order Is Free",
-      description: `Backed by our strict ${sla.promised_minutes}-minute guarantee (within ${sla.max_radius_km} km, up to Rs. ${sla.max_order_cap.toLocaleString()}). If we're late, you don't pay.`,
+      title: "Late? It's Free",
+      description: `Backed by our ${sla.promised_minutes}-min guarantee (within ${sla.max_radius_km} km, up to Rs. ${sla.max_order_cap.toLocaleString()}).`,
       icon: ShieldCheck,
     },
   ];
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setStep((prev) => (prev + 1) % slides.length);
-    }, 4500);
-    return () => clearInterval(timer);
-  }, [slides.length]);
-
-  const current = slides[step];
-  const Icon = current.icon;
-  const isZoomIn = step % 2 === 0;
-
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 28 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.6 }}
-      className="py-16 px-4 sm:px-6 mx-auto max-w-7xl"
+    <section
+      className={`relative w-full py-20 sm:py-24 px-4 sm:px-6 ${
+        isDark ? "bg-[#261b14]" : "bg-[#f8f3eb]"
+      }`}
     >
-      <div className="glass-adaptive rounded-3xl p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center overflow-hidden">
-        {/* Left: Animated Zoom-In / Zoom-Out 3-Image Slideshow */}
-        <div className="relative h-72 sm:h-96 rounded-2xl overflow-hidden bg-zinc-900 shadow-lg">
-          <AnimatePresence mode="sync">
-            <motion.img
-              key={current.image}
-              src={current.image}
-              alt={current.title}
-              initial={{ opacity: 0, scale: isZoomIn ? 1.0 : 1.1 }}
-              animate={{ opacity: 1, scale: isZoomIn ? 1.1 : 1.0 }}
-              exit={{ opacity: 0 }}
-              transition={{
-                opacity: { duration: 0.9, ease: "easeInOut" },
-                scale: { duration: 5.0, ease: "easeOut" },
-              }}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-          </AnimatePresence>
-        </div>
-
-        {/* Right: Synced Animated Text & Live Backend Timer */}
-        <div className="space-y-6">
+      <div className="mx-auto max-w-6xl space-y-12">
+        {/* Centered Header directly on the background (no box / no slides) */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          className="text-center space-y-3"
+        >
+          <span className="inline-flex items-center gap-2 rounded-full bg-amber-500/15 border border-amber-400/30 px-4 py-1 text-[11px] font-bold uppercase tracking-[0.22em] text-amber-300">
+            How It Works
+          </span>
+          <h2
+            className={`font-display text-3xl sm:text-5xl font-black tracking-tight ${
+              isDark ? "text-white" : "text-zinc-950"
+            }`}
+          >
+            From Our Charcoal to Your Table
+          </h2>
           {!sla.guarantee_enabled && (
-            <div className="rounded-2xl bg-amber-500/15 border border-amber-400/40 px-4 py-3 text-xs font-bold text-amber-200 flex items-start gap-2.5">
-              <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse mt-1 shrink-0" />
-              <div>
-                <div className="uppercase tracking-wider text-[10px] text-amber-300 font-extrabold">
-                  {sla.promised_minutes}-Min Guarantee Temporarily Paused
-                </div>
-                <div className="mt-0.5 text-white/95 font-semibold">
-                  {sla.off_banner_message?.trim() || "Standard live kitchen delivery timing applies right now."}
-                </div>
-              </div>
+            <div className="mx-auto mt-3 max-w-xl rounded-2xl bg-amber-500/15 border border-amber-400/40 px-4 py-2.5 text-xs font-semibold text-amber-200">
+              {sla.off_banner_message?.trim() ||
+                "Standard live kitchen delivery timing applies right now."}
             </div>
           )}
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={step}
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -12 }}
-              transition={{ duration: 0.4 }}
-              className="space-y-4"
-            >
-              <div className="inline-flex items-center gap-2 rounded-full bg-gold text-zinc-950 px-4 py-1.5 text-xs font-bold tracking-wider uppercase shadow-sm">
-                <Icon className="h-3.5 w-3.5" />
-                <span>{current.badge}</span>
-              </div>
+        </motion.div>
 
-              <h2
-                className={`font-display text-3xl sm:text-4xl font-bold leading-tight ${
-                  isDark ? "text-white" : "text-zinc-950"
-                }`}
+        {/* Open 3-Column Visual Flow directly on the warm background */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-10">
+          {steps.map((s, idx) => {
+            const Icon = s.icon;
+            return (
+              <motion.div
+                key={s.num}
+                initial={{ opacity: 0, y: 28 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{
+                  duration: 0.5,
+                  delay: idx * 0.12,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                className="group space-y-4 text-center md:text-left"
               >
-                {current.title}
-              </h2>
-
-              <p
-                className={`text-base leading-relaxed ${
-                  isDark ? "text-zinc-300" : "text-zinc-600"
-                }`}
-              >
-                {current.description}
-              </p>
-            </motion.div>
-          </AnimatePresence>
-
-          {/* Clean Step Progress Pills */}
-          <div className="flex items-center gap-2.5 pt-2">
-            {slides.map((s, idx) => (
-              <button
-                key={s.badge}
-                type="button"
-                onClick={() => setStep(idx)}
-                className={`h-2 rounded-full transition-all duration-300 ${
-                  idx === step
-                    ? "w-10 bg-gold"
-                    : isDark
-                    ? "w-3 bg-white/20 hover:bg-white/40"
-                    : "w-3 bg-zinc-300 hover:bg-zinc-400"
-                }`}
-                aria-label={`Slide ${idx + 1}`}
-              />
-            ))}
-          </div>
+                <div className="relative aspect-[4/3] w-full overflow-hidden rounded-3xl shadow-[0_20px_50px_-15px_rgba(0,0,0,0.55)] ring-1 ring-amber-300/20">
+                  <img
+                    src={s.image}
+                    alt={s.title}
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-[#1a110b]/80 border border-amber-400/35 px-3 py-1 text-[11px] font-bold text-amber-300 backdrop-blur-sm">
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{s.num}</span>
+                  </div>
+                </div>
+                <div className="space-y-1.5 px-1">
+                  <h3
+                    className={`font-display text-xl sm:text-2xl font-bold ${
+                      isDark ? "text-white" : "text-zinc-950"
+                    }`}
+                  >
+                    {s.title}
+                  </h3>
+                  <p
+                    className={`text-sm leading-relaxed ${
+                      isDark ? "text-amber-100/80" : "text-zinc-600"
+                    }`}
+                  >
+                    {s.description}
+                  </p>
+                </div>
+              </motion.div>
+            );
+          })}
         </div>
       </div>
-    </motion.section>
+    </section>
   );
 }
