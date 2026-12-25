@@ -229,38 +229,75 @@ export default function FullMenuPage() {
     );
   };
 
-  const filteredMenu = products.filter((p) => {
-    if (p.is_available === false) return false;
-    if (activeCategory === "all" && p.is_deal) return false;
-    const matchesCategory =
-      activeCategory === "all" || p.category_id === activeCategory;
-    const matchesSearch =
-      !searchQuery.trim() ||
-      p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.description?.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
-  });
+  const COLD_DRINK_RE =
+    /pepsi|coke|coca|sprite|7up|fanta|dew|sting|water|cold drink|beverage|bottle|mirinda|marinda|cola/i;
 
-  const coldDrinks = useMemo(() => {
-    const cdCatIds = new Set(
-      categories
-        .filter(
-          (c) =>
-            c.slug.includes("cold") ||
-            c.slug.includes("drink") ||
-            c.slug.includes("beverage") ||
-            c.name.toLowerCase().includes("cold drink")
-        )
-        .map((c) => c.id)
-    );
-    return products.filter(
-      (p) =>
-        p.is_available !== false &&
-        !p.is_deal &&
-        ((p.category_id && cdCatIds.has(p.category_id)) ||
-          /pepsi|coke|coca|sprite|7up|fanta|dew|sting|water/i.test(p.name))
-    );
-  }, [categories, products]);
+  const coldDrinkCatIds = useMemo(
+    () =>
+      new Set(
+        categories
+          .filter((c) => {
+            const s = (c.slug || "").toLowerCase();
+            const n = (c.name || "").toLowerCase();
+            return (
+              s.includes("cold") ||
+              s.includes("drink") ||
+              s.includes("beverage") ||
+              s.includes("bottle") ||
+              n.includes("cold") ||
+              n.includes("drink") ||
+              n.includes("beverage") ||
+              n.includes("bottle")
+            );
+          })
+          .map((c) => c.id)
+      ),
+    [categories]
+  );
+
+  const visibleCategories = useMemo(
+    () =>
+      categories.filter((c) => {
+        if (coldDrinkCatIds.has(c.id)) return false;
+        const s = (c.slug || "").toLowerCase();
+        const n = (c.name || "").toLowerCase();
+        return !(s.includes("deal") || n.includes("deal"));
+      }),
+    [categories, coldDrinkCatIds]
+  );
+
+  const isBottleOrDrink = useCallback(
+    (p: Product) =>
+      Boolean(p.category_id && coldDrinkCatIds.has(p.category_id)) ||
+      COLD_DRINK_RE.test(p.name || ""),
+    [coldDrinkCatIds]
+  );
+
+  const filteredMenu = useMemo(
+    () =>
+      products.filter((p) => {
+        if (p.is_available === false) return false;
+        // Strictly hide cold drinks / bottles from the menu grid (add-on only)
+        if (isBottleOrDrink(p)) return false;
+        if (activeCategory === "all" && p.is_deal) return false;
+        const matchesCategory =
+          activeCategory === "all" || p.category_id === activeCategory;
+        const matchesSearch =
+          !searchQuery.trim() ||
+          p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          p.description?.toLowerCase().includes(searchQuery.toLowerCase());
+        return matchesCategory && matchesSearch;
+      }),
+    [products, activeCategory, searchQuery, isBottleOrDrink]
+  );
+
+  const coldDrinks = useMemo(
+    () =>
+      products.filter(
+        (p) => p.is_available !== false && !p.is_deal && isBottleOrDrink(p)
+      ),
+    [products, isBottleOrDrink]
+  );
 
   const totalCartItems = cart.reduce((sum, i) => sum + i.quantity, 0);
   const cartRect = cartBtnRef.current?.getBoundingClientRect();
@@ -269,7 +306,7 @@ export default function FullMenuPage() {
   return (
     <div
       className={`min-h-screen transition-colors duration-300 ${
-        isDark ? "bg-[radial-gradient(ellipse_at_top_left,rgba(16,185,129,0.20),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(245,158,11,0.20),transparent_55%),linear-gradient(145deg,#132620_0%,#1c1716_50%,#2c141a_100%)] text-white" : "bg-[#F5F7FB] text-zinc-900"
+        isDark ? "bg-[#141210] text-[#faf7f2]" : "bg-[#F7F5F0] text-zinc-900"
       }`}
     >
       <SeoStructuredData settings={settings} sla={sla} products={products} categories={categories} pageType="menu" />
@@ -359,7 +396,7 @@ export default function FullMenuPage() {
         </div>
 
         {/* Category Filter Pills */}
-        {categories.length > 0 && (
+        {visibleCategories.length > 0 && (
           <div className="flex items-center gap-2.5 overflow-x-auto pb-4 mb-8">
             <button
               onClick={() => setActiveCategory("all")}
@@ -367,13 +404,13 @@ export default function FullMenuPage() {
                 activeCategory === "all"
                   ? "bg-gold text-zinc-950 shadow-md"
                   : isDark
-                  ? "bg-white/[0.1] text-zinc-100 hover:bg-white/[0.18]"
-                  : "bg-white text-zinc-800 hover:bg-zinc-950 hover:text-white"
+                  ? "bg-white/[0.08] border border-white/10 text-zinc-200 hover:bg-white/[0.14]"
+                  : "bg-white text-zinc-800 border border-zinc-200 hover:bg-zinc-950 hover:text-white"
               }`}
             >
               All Dishes
             </button>
-            {categories.map((cat) => (
+            {visibleCategories.map((cat) => (
               <button
                 key={cat.id}
                 onClick={() => setActiveCategory(cat.id)}

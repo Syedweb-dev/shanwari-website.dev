@@ -67,7 +67,7 @@ export default function PrivacyPolicyPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#07080b] text-white flex flex-col">
+    <div className="min-h-screen bg-[#141210] text-white flex flex-col">
       <Navbar
         settings={settings}
         cartCount={cart.reduce((s, i) => s + i.quantity, 0)}

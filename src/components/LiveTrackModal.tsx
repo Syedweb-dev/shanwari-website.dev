@@ -351,7 +351,7 @@ export default function LiveTrackModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-[380px] rounded-[28px] border border-amber-300/20 bg-[radial-gradient(ellipse_at_top,rgba(245,158,11,0.12),transparent_60%),linear-gradient(180deg,#1a1411_0%,#120f0e_100%)] text-white shadow-[0_36px_100px_rgba(0,0,0,0.88)] overflow-hidden"
+        className="relative w-full max-w-[380px] rounded-[28px] border border-white/10 bg-[#161311] text-[#faf7f2] shadow-[0_36px_100px_rgba(0,0,0,0.88)] overflow-hidden"
       >
         {/* Seamless Header */}
         <div className="flex items-center justify-between px-6 pt-5 pb-4">

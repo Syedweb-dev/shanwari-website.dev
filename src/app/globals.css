@@ -312,39 +312,29 @@ button, a, [role="button"] {
 .shinwari-band-deals {
   position: relative;
   background:
-    radial-gradient(ellipse 70% 55% at 20% 10%, rgba(245, 158, 11, 0.28), transparent 65%),
-    radial-gradient(ellipse 65% 55% at 85% 90%, rgba(190, 24, 93, 0.20), transparent 65%),
-    linear-gradient(135deg, #2b141a 0%, #1d1918 48%, #102a22 100%);
+    radial-gradient(ellipse 65% 45% at 50% 0%, rgba(212, 168, 67, 0.08), transparent 70%),
+    linear-gradient(180deg, #161311 0%, #141210 100%);
 }
 
 .shinwari-band-specials {
   position: relative;
   background:
-    radial-gradient(ellipse 65% 55% at 15% 25%, rgba(194, 65, 12, 0.16), transparent 68%),
-    linear-gradient(180deg, #141010 0%, #1e1513 55%, #110f12 100%);
-  background-image: radial-gradient(ellipse 65% 55% at 15% 25%, rgba(194, 65, 12, 0.18), transparent 68%), radial-gradient(rgba(251, 146, 60, 0.05) 1px, transparent 1px), linear-gradient(180deg, #141010 0%, #1e1513 55%, #110f12 100%);
+    linear-gradient(180deg, #141210 0%, #181512 55%, #141210 100%);
   background-size: auto, 30px 30px, auto;
 }
 
 .shinwari-band-menu {
   position: relative;
   background:
-    radial-gradient(ellipse 70% 55% at 82% 15%, rgba(16, 185, 129, 0.12), transparent 68%),
-    radial-gradient(ellipse 55% 45% at 12% 85%, rgba(217, 119, 6, 0.1), transparent 62%),
-    linear-gradient(180deg, #0d1412 0%, #131e1a 52%, #0e1316 100%);
-  background-image: radial-gradient(ellipse 70% 55% at 82% 15%, rgba(16, 185, 129, 0.14), transparent 68%), radial-gradient(ellipse 55% 45% at 12% 85%, rgba(217, 119, 6, 0.11), transparent 62%), radial-gradient(rgba(52, 211, 153, 0.05) 1px, transparent 1px), linear-gradient(180deg, #0d1412 0%, #131e1a 52%, #0e1316 100%);
+    linear-gradient(180deg, #141210 0%, #191613 55%, #141210 100%);
   background-size: auto, auto, 34px 34px, auto;
 }
 
 .shinwari-band-about {
   position: relative;
   background:
-    radial-gradient(ellipse 65% 55% at 15% 20%, rgba(225, 29, 72, 0.22), transparent 55%),
-    radial-gradient(ellipse 65% 55% at 88% 80%, rgba(245, 158, 11, 0.24), transparent 55%),
-    radial-gradient(ellipse 50% 45% at 50% 50%, rgba(16, 185, 129, 0.14), transparent 65%),
-    linear-gradient(145deg, #2e1218 0%, #1d1716 50%, #112921 100%),
-    radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(180deg, #1b1010 0%, #231312 52%, #130e10 100%);
+    radial-gradient(ellipse 60% 45% at 50% 0%, rgba(212, 168, 67, 0.07), transparent 65%),
+    linear-gradient(180deg, #161310 0%, #141210 100%);
   background-size: auto, auto, 28px 28px, auto;
 }
 #about {

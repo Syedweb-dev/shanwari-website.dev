@@ -51,7 +51,7 @@ export default function HotelSections({
     <>
       {/* Hotel Exterior & Ambiance Showcase */}
       <section className="relative z-10 py-16 px-4 sm:px-6 mx-auto max-w-7xl">
-        <div className={`rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-center border shadow-[0_28px_70px_-18px_rgba(0,0,0,0.55)] ${isDark ? "border-emerald-400/25 bg-[radial-gradient(ellipse_at_top_right,rgba(217,119,6,0.22),transparent_55%),radial-gradient(ellipse_at_bottom_left,rgba(16,185,129,0.22),transparent_60%),linear-gradient(135deg,#12261f_0%,#1c1816_52%,#2e1b11_100%)]" : "border-amber-300/60 bg-gradient-to-br from-amber-50 via-white to-emerald-50"}`}>
+        <div className={`rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-center border shadow-[0_28px_70px_-18px_rgba(0,0,0,0.55)] ${isDark ? "border-white/10 bg-[#1b1815]" : "border-zinc-200 bg-white"}`}>
           <div className="lg:col-span-6 h-72 sm:h-96 bg-zinc-900 relative overflow-hidden">
             <img
               src={exterior?.image_url?.trim() || "/images/kitchen-pass.jpg"}

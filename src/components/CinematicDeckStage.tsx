@@ -578,7 +578,7 @@ export default function CinematicDeckStage({
         heading="Full Kitchen Menu"
         subtitle="Fresh mutton karahi, charcoal tikka & hand-beaten naan straight from our iron wok."
         bgImageSrc="/images/dastarkhwan-table.jpg"
-        tint="radial-gradient(ellipse at 18% 20%, rgba(16,185,129,0.28), transparent 55%), radial-gradient(ellipse at 85% 80%, rgba(245,158,11,0.32), transparent 55%), linear-gradient(135deg, rgba(16,38,31,0.70) 0%, rgba(28,24,22,0.46) 52%, rgba(44,20,24,0.68) 100%)"
+        tint="linear-gradient(180deg, rgba(20,18,16,0.72) 0%, rgba(20,18,16,0.46) 50%, rgba(20,18,16,0.78) 100%)"
         accent="#fbbf24"
         products={menuProducts}
         dishShape="circle"
@@ -594,7 +594,7 @@ export default function CinematicDeckStage({
         heading="Our Deals"
         subtitle="Complete Shinwari combo platters, karahi packages & cold drink bundles."
         bgImageSrc="/images/bg-deals-stage.jpg"
-        tint="radial-gradient(ellipse at 20% 15%, rgba(225,29,72,0.30), transparent 55%), radial-gradient(ellipse at 80% 85%, rgba(245,158,11,0.34), transparent 55%), linear-gradient(135deg, rgba(48,16,24,0.70) 0%, rgba(28,22,21,0.44) 50%, rgba(17,41,33,0.68) 100%)"
+        tint="linear-gradient(180deg, rgba(22,19,16,0.72) 0%, rgba(22,19,16,0.46) 50%, rgba(22,19,16,0.78) 100%)"
         accent="#fb923c"
         products={dealProducts}
         dishShape="rounded"
@@ -610,7 +610,7 @@ export default function CinematicDeckStage({
         heading={specialTitle}
         subtitle={specialSubtitle}
         bgImageSrc="/images/bg-charcoal-stage.jpg"
-        tint="radial-gradient(ellipse at 80% 18%, rgba(249,115,22,0.32), transparent 55%), radial-gradient(ellipse at 18% 82%, rgba(190,18,60,0.30), transparent 55%), linear-gradient(135deg, rgba(45,14,22,0.70) 0%, rgba(26,20,20,0.46) 52%, rgba(18,40,34,0.68) 100%)"
+        tint="linear-gradient(180deg, rgba(18,16,14,0.74) 0%, rgba(18,16,14,0.48) 50%, rgba(18,16,14,0.80) 100%)"
         accent="#f87171"
         products={specialProducts}
         dishShape="rounded"

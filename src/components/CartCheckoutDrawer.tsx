@@ -284,7 +284,7 @@ export default function CartCheckoutDrawer({
             exit={{ x: "100%" }}
             transition={{ type: "spring", stiffness: 360, damping: 36, mass: 0.9 }}
             onClick={(e) => e.stopPropagation()}
-            className="glass-panel w-full max-w-full sm:max-w-md h-full flex flex-col border-l border-white/15 overflow-x-hidden"
+            className="w-full max-w-full sm:max-w-md h-full flex flex-col bg-[#141210] text-[#faf7f2] border-l border-white/10 shadow-2xl overflow-x-hidden"
           >
             {/* Header */}
             <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-white/10 flex items-center justify-between gap-3">
@@ -456,10 +456,10 @@ export default function CartCheckoutDrawer({
                             onClick={() =>
                               setOrderType(mode.id as "delivery" | "takeaway")
                             }
-                            className={`rounded-xl py-2.5 px-3 flex items-center justify-center gap-2 border text-xs font-semibold transition-all ${
+                            className={`rounded-xl py-3 px-3 flex items-center justify-center gap-2 border text-xs font-bold transition-all ${
                               active
-                                ? "border-ember bg-ember/20 text-white"
-                                : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"
+                                ? "border-amber-400/70 bg-amber-400/12 text-amber-200"
+                                : "border-white/10 bg-[#1b1815] text-zinc-400 hover:text-white hover:border-white/20"
                             }`}
                           >
                             <Icon className="h-4 w-4" />
@@ -482,7 +482,7 @@ export default function CartCheckoutDrawer({
                         placeholder="Enter name"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        className="w-full rounded-lg bg-[#14171d] border border-white/10 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-white/30"
+                        className="w-full rounded-xl bg-[#1b1815] border border-white/10 px-4 py-3 text-sm text-[#faf7f2] placeholder-zinc-500 focus:outline-none focus:border-amber-400/60 transition-colors"
                       />
                     </div>
                     <div className="space-y-1.5">
@@ -501,7 +501,7 @@ export default function CartCheckoutDrawer({
                             setPhone(res.normalized);
                           }
                         }}
-                        className="w-full rounded-lg bg-[#14171d] border border-white/10 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-white/30"
+                        className="w-full rounded-xl bg-[#1b1815] border border-white/10 px-4 py-3 text-sm text-[#faf7f2] placeholder-zinc-500 focus:outline-none focus:border-amber-400/60 transition-colors"
                       />
                     </div>
 
@@ -517,7 +517,7 @@ export default function CartCheckoutDrawer({
                             placeholder="House, street, sector/area"
                             value={address}
                             onChange={(e) => setAddress(e.target.value)}
-                            className="w-full rounded-lg bg-[#14171d] border border-white/10 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-white/30"
+                            className="w-full rounded-xl bg-[#1b1815] border border-white/10 px-4 py-3 text-sm text-[#faf7f2] placeholder-zinc-500 focus:outline-none focus:border-amber-400/60 transition-colors"
                           />
                         </div>
 
@@ -538,7 +538,7 @@ export default function CartCheckoutDrawer({
                         placeholder="Optional instructions"
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
-                        className="w-full rounded-lg bg-[#14171d] border border-white/10 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-white/30"
+                        className="w-full rounded-xl bg-[#1b1815] border border-white/10 px-4 py-3 text-sm text-[#faf7f2] placeholder-zinc-500 focus:outline-none focus:border-amber-400/60 transition-colors"
                       />
                     </div>
 
@@ -567,7 +567,7 @@ export default function CartCheckoutDrawer({
                   </form>
 
                   {/* Summary */}
-                  <div className="rounded-lg bg-[#14171d] border border-white/10 p-4 space-y-2 text-sm">
+                  <div className="rounded-2xl bg-[#1b1815] border border-white/10 p-4 space-y-2.5 text-sm">
                     <div className="flex justify-between text-zinc-400">
                       <span>Subtotal</span>
                       <span>{formatRs(subtotal)}</span>
@@ -609,7 +609,7 @@ export default function CartCheckoutDrawer({
                   type="submit"
                   form="checkout-form"
                   disabled={submitting || settings.is_store_open === false}
-                  className="w-full rounded-2xl bg-ember hover:bg-emberHover disabled:opacity-60 text-white font-semibold py-4 flex items-center justify-center gap-2 transition-all shadow-xl shadow-ember/25"
+                  className="w-full rounded-2xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-zinc-950 font-extrabold py-4 flex items-center justify-center gap-2 transition-all shadow-lg shadow-amber-400/15"
                 >
                   {submitting ? (
                     <>
@@ -652,7 +652,7 @@ export default function CartCheckoutDrawer({
                     type="button"
                     disabled={locatingGps}
                     onClick={requestNativeGps}
-                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-ember hover:bg-emberHover disabled:opacity-70 py-3 text-sm font-semibold text-white transition-transform duration-150 active:scale-95"
+                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-70 py-3 text-sm font-bold text-zinc-950 transition-transform duration-150 active:scale-95"
                   >
                     {locatingGps ? (
                       <>

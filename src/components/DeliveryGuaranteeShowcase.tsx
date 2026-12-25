@@ -86,7 +86,7 @@ export default function DeliveryGuaranteeShowcase({
     <section
       ref={outerRef}
       className={`relative w-full h-[260vh] ${
-        isDark ? "bg-[radial-gradient(ellipse_at_top_left,rgba(245,158,11,0.22),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(190,24,60,0.24),transparent_60%),linear-gradient(145deg,#1d1917_0%,#2d131a_50%,#122b23_100%)]" : "bg-gradient-to-br from-amber-50 via-rose-50/40 to-emerald-50/60"
+        isDark ? "bg-[#161311]" : "bg-[#f5f2ec]"
       }`}
       aria-label="From our charcoal to your table"
     >

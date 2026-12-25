@@ -74,7 +74,7 @@ export default function AboutPage() {
     "To be Rawalpindi's most trusted name for traditional Shinwari hospitality, transparent kitchen standards, and punctual 35-minute home delivery.";
 
   return (
-    <div className="min-h-screen bg-[#07080b] text-white flex flex-col">
+    <div className="min-h-screen bg-[#141210] text-white flex flex-col">
       <Navbar
         settings={settings}
         cartCount={cart.reduce((s, i) => s + i.quantity, 0)}

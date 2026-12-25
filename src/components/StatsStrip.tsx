@@ -133,7 +133,7 @@ export default function StatsStrip({ settings, sla }: StatsStripProps) {
     <section
       ref={sectionRef}
       aria-label="Shinwari Hotel Highlights"
-      className="relative z-20 w-full bg-[linear-gradient(90deg,#2b1318_0%,#241b16_45%,#112a22_100%)] text-white border-t border-amber-500/35 border-b border-amber-500/20 shadow-[0_14px_36px_rgba(0,0,0,0.45)]"
+      className="relative z-20 w-full bg-[#181512] text-[#faf7f2] border-t border-white/10 border-b border-white/10 shadow-[0_14px_36px_rgba(0,0,0,0.45)]"
     >
       {/* Subtle warm charcoal glow right under the fire bed */}
       <div
@@ -141,7 +141,7 @@ export default function StatsStrip({ settings, sla }: StatsStripProps) {
         className="pointer-events-none absolute inset-x-0 top-0 h-14"
         style={{
           background:
-            "linear-gradient(to bottom, rgba(234,88,12,0.16) 0%, rgba(9,8,7,0) 100%)",
+            "linear-gradient(to bottom, rgba(212,168,67,0.08) 0%, rgba(20,18,16,0) 100%)",
         }}
       />
 

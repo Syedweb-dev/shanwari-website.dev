@@ -587,7 +587,7 @@ export default function HomePage() {
   return (
     <div
       className={`min-h-screen relative overflow-x-clip transition-colors duration-300 ${
-        isDark ? "bg-[radial-gradient(ellipse_at_top,rgba(245,158,11,0.12),transparent_45%),radial-gradient(ellipse_at_bottom_right,rgba(16,185,129,0.14),transparent_50%),linear-gradient(180deg,#1a1514_0%,#261318_48%,#112620_100%)] text-white" : "bg-gradient-to-br from-amber-50/70 via-[#faf7f2] to-emerald-50/60 text-zinc-900"
+        isDark ? "bg-[#141210] text-[#faf7f2]" : "bg-[#f7f5f0] text-zinc-900"
       }`}
     >
       {isDark && (
