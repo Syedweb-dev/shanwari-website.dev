@@ -432,15 +432,22 @@ export default function CinematicDeckStage({
   const [videoReady, setVideoReady] = useState(false);
   const [hasFrame, setHasFrame] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const [progress, setProgress] = useState(0);
 
-  // Dynamic timeline weights (in `vh` units) based on ACTUAL item counts
+  useEffect(() => {
+    const check = () => setIsMobile(window.innerWidth < 768);
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
+
+  // Dynamic timeline weights (ZERO black gap — layers blend seamlessly inside each other)
   const timeline = useMemo(() => {
-    const heroVh = 125;
-    const gapVh = 18;
-    const headVh = 52;
-    const perItemVh = 72;
-    const holdVh = 32;
+    const heroVh = 105;
+    const headVh = 44;
+    const perItemVh = 66;
+    const holdVh = 22;
 
     const menuCount = Math.max(1, menuProducts.length);
     const dealCount = Math.max(1, dealProducts.length);
@@ -450,14 +457,14 @@ export default function CinematicDeckStage({
     const dealVh = headVh + dealCount * perItemVh + holdVh;
     const specVh = headVh + specCount * perItemVh + holdVh;
 
-    const totalVh = heroVh + gapVh + menuVh + gapVh + dealVh + gapVh + specVh;
+    const totalVh = heroVh + menuVh + dealVh + specVh;
 
     const heroEnd = heroVh / totalVh;
-    const menuStart = (heroVh + gapVh) / totalVh;
-    const menuEnd = (heroVh + gapVh + menuVh) / totalVh;
-    const dealStart = (heroVh + gapVh + menuVh + gapVh) / totalVh;
-    const dealEnd = (heroVh + gapVh + menuVh + gapVh + dealVh) / totalVh;
-    const specStart = (heroVh + gapVh + menuVh + gapVh + dealVh + gapVh) / totalVh;
+    const menuStart = heroEnd;
+    const menuEnd = (heroVh + menuVh) / totalVh;
+    const dealStart = menuEnd;
+    const dealEnd = (heroVh + menuVh + dealVh) / totalVh;
+    const specStart = dealEnd;
 
     return {
       totalVh,
@@ -526,9 +533,10 @@ export default function CinematicDeckStage({
         setProgress(smoothP);
       }
 
-      // Smooth scroll-scrubbing on BOTH desktop & mobile WebView
+      // Smooth scroll-scrubbing on desktop (mobile/APK uses zero-lag local scroll-linked cinematic frames)
       const vid = videoRef.current;
       if (
+        !isMobile &&
         vid &&
         videoReady &&
         vid.duration &&
@@ -568,21 +576,19 @@ export default function CinematicDeckStage({
       window.removeEventListener("pointerdown", onFirstGesture);
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
-  }, [videoReady, hasFrame, primeVideo, timeline.heroEnd]);
+  }, [videoReady, hasFrame, isMobile, primeVideo, timeline.heroEnd]);
 
-  // Strict non-overlapping crossfade windows using dynamic boundaries
-  const fadeW = 0.028;
-  const heroOpacity = 1 - clamp01((progress - (timeline.heroEnd - fadeW)) / fadeW);
+  // Seamless overlapping dissolve — new layer emerges directly OVER previous layer (ZERO black gap!)
+  const fadeW = 0.032;
+  const heroOpacity = 1;
 
-  const menuIn = clamp01((progress - timeline.menuStart) / fadeW);
-  const menuOut = clamp01((progress - (timeline.menuEnd - fadeW)) / fadeW);
-  const menuOpacity = menuIn * (1 - menuOut);
+  const menuIn = clamp01((progress - (timeline.menuStart - fadeW * 0.5)) / fadeW);
+  const menuOpacity = menuIn;
 
-  const dealIn = clamp01((progress - timeline.dealStart) / fadeW);
-  const dealOut = clamp01((progress - (timeline.dealEnd - fadeW)) / fadeW);
-  const dealOpacity = dealIn * (1 - dealOut);
+  const dealIn = clamp01((progress - (timeline.dealStart - fadeW * 0.5)) / fadeW);
+  const dealOpacity = dealIn;
 
-  const specIn = clamp01((progress - timeline.specStart) / fadeW);
+  const specIn = clamp01((progress - (timeline.specStart - fadeW * 0.5)) / fadeW);
   const specOpacity = specIn;
 
   const activeStage =
@@ -618,18 +624,31 @@ export default function CinematicDeckStage({
           className="absolute inset-0 z-0 will-change-[opacity,transform]"
           style={{
             opacity: heroOpacity,
-            visibility: heroOpacity > 0.01 ? "visible" : "hidden",
+            visibility: menuIn < 0.99 ? "visible" : "hidden",
             transform: `scale(${1 + clamp01(progress / Math.max(0.08, timeline.heroEnd)) * 0.06})`,
           }}
         >
-          {/* Crisp always-visible background poster underneath video so mobile never shows a blank box */}
+          {/* Instant 60fps scroll-driven hero backdrop for mobile/APK (zero buffering, zero play button) */}
+          <img
+            src="/images/bg-charcoal-stage.jpg"
+            alt={hotelName}
+            className="absolute inset-0 h-full w-full object-cover will-change-transform"
+            style={{
+              opacity: isMobile ? 1 - clamp01((progress / Math.max(0.08, timeline.heroEnd)) * 1.15) : 0,
+              transform: `scale(${1.02 + clamp01(progress / Math.max(0.08, timeline.heroEnd)) * 0.1})`,
+            }}
+          />
           <img
             src="/images/dastarkhwan-table.jpg"
             alt={hotelName}
-            className="absolute inset-0 h-full w-full object-cover"
+            className="absolute inset-0 h-full w-full object-cover will-change-transform"
+            style={{
+              opacity: isMobile ? clamp01((progress / Math.max(0.08, timeline.heroEnd)) * 1.15) : 1,
+              transform: `scale(${1.0 + clamp01(progress / Math.max(0.08, timeline.heroEnd)) * 0.08})`,
+            }}
           />
 
-          {!videoFailed && (
+          {!isMobile && !videoFailed && (
             <video
               ref={videoRef}
               src={videoSrc}
@@ -708,7 +727,7 @@ export default function CinematicDeckStage({
           style={{
             opacity: menuOpacity,
             transform: `scale(${1.02 - menuIn * 0.02})`,
-            visibility: menuOpacity > 0.01 ? "visible" : "hidden",
+            visibility: menuOpacity > 0.01 && dealIn < 0.99 ? "visible" : "hidden",
             pointerEvents: activeStage === 1 && menuOpacity > 0.5 ? "auto" : "none",
           }}
         >
@@ -737,7 +756,7 @@ export default function CinematicDeckStage({
           style={{
             opacity: dealOpacity,
             transform: `scale(${1.02 - dealIn * 0.02})`,
-            visibility: dealOpacity > 0.01 ? "visible" : "hidden",
+            visibility: dealOpacity > 0.01 && specIn < 0.99 ? "visible" : "hidden",
             pointerEvents: activeStage === 2 && dealOpacity > 0.5 ? "auto" : "none",
           }}
         >
