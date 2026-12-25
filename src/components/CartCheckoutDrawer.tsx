@@ -17,6 +17,7 @@ import {
   Loader2,
   KeyRound,
   QrCode,
+  Check,
 } from "lucide-react";
 import { CartItem, OrderRecord, SiteSettings, SlaSettings, Product } from "@/lib/types";
 import { formatRs, validateAndNormalizePkPhone } from "@/lib/utils";
@@ -64,6 +65,7 @@ export default function CartCheckoutDrawer({
   const [locatingGps, setLocatingGps] = useState(false);
   const [gpsStatus, setGpsStatus] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
+  const [sentSuccess, setSentSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<StoredActiveOrder | null>(
@@ -241,6 +243,9 @@ export default function CartCheckoutDrawer({
       }
 
       broadcastOrderPulse("new_order", { order_id: storedEntry.orderId });
+      setSentSuccess(true);
+      await new Promise((r) => setTimeout(r, 650));
+      setSentSuccess(false);
       onClearCart();
       setErrorMsg("");
       setConsentAccepted(false);
@@ -476,33 +481,47 @@ export default function CartCheckoutDrawer({
                       <label className="block text-xs font-medium text-zinc-300">
                         Full Name
                       </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="Enter name"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        className="w-full rounded-xl bg-[#1b1815] border border-white/10 px-4 py-3 text-sm text-[#faf7f2] placeholder-zinc-500 focus:outline-none focus:border-amber-400/60 transition-colors"
-                      />
+                      <div className="relative">
+                        <input
+                          type="text"
+                          required
+                          placeholder="Enter name"
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                          className="w-full rounded-xl bg-[#1b1815] border border-white/10 px-4 pr-10 py-3 text-sm text-[#faf7f2] placeholder-zinc-500 focus:outline-none focus:border-amber-400/60 transition-colors"
+                        />
+                        {name.trim().length >= 2 && (
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
+                            <Check className="h-3.5 w-3.5" />
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className="space-y-1.5">
                       <label className="block text-xs font-medium text-zinc-300">
                         Phone Number
                       </label>
-                      <input
-                        type="tel"
-                        required
-                        placeholder="Enter phone number (e.g. 03001234567)"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        onBlur={() => {
-                          const res = validateAndNormalizePkPhone(phone);
-                          if (res.valid && res.normalized !== phone.trim()) {
-                            setPhone(res.normalized);
-                          }
-                        }}
-                        className="w-full rounded-xl bg-[#1b1815] border border-white/10 px-4 py-3 text-sm text-[#faf7f2] placeholder-zinc-500 focus:outline-none focus:border-amber-400/60 transition-colors"
-                      />
+                      <div className="relative">
+                        <input
+                          type="tel"
+                          required
+                          placeholder="Enter phone number (e.g. 03001234567)"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          onBlur={() => {
+                            const res = validateAndNormalizePkPhone(phone);
+                            if (res.valid && res.normalized !== phone.trim()) {
+                              setPhone(res.normalized);
+                            }
+                          }}
+                          className="w-full rounded-xl bg-[#1b1815] border border-white/10 px-4 pr-10 py-3 text-sm text-[#faf7f2] placeholder-zinc-500 focus:outline-none focus:border-amber-400/60 transition-colors"
+                        />
+                        {validateAndNormalizePkPhone(phone).valid && (
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
+                            <Check className="h-3.5 w-3.5" />
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     {orderType === "delivery" && (
@@ -511,14 +530,21 @@ export default function CartCheckoutDrawer({
                           <label className="block text-xs font-medium text-zinc-300">
                             Delivery Address
                           </label>
-                          <textarea
-                            required
-                            rows={2}
-                            placeholder="House, street, sector/area"
-                            value={address}
-                            onChange={(e) => setAddress(e.target.value)}
-                            className="w-full rounded-xl bg-[#1b1815] border border-white/10 px-4 py-3 text-sm text-[#faf7f2] placeholder-zinc-500 focus:outline-none focus:border-amber-400/60 transition-colors"
-                          />
+                          <div className="relative">
+                            <textarea
+                              required
+                              rows={2}
+                              placeholder="House, street, sector/area"
+                              value={address}
+                              onChange={(e) => setAddress(e.target.value)}
+                              className="w-full rounded-xl bg-[#1b1815] border border-white/10 px-4 pr-10 py-3 text-sm text-[#faf7f2] placeholder-zinc-500 focus:outline-none focus:border-amber-400/60 transition-colors"
+                            />
+                            {address.trim().length >= 8 && (
+                              <span className="absolute right-3 top-3 inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
+                                <Check className="h-3.5 w-3.5" />
+                              </span>
+                            )}
+                          </div>
                         </div>
 
                         {lat !== null && lng !== null && (
@@ -608,16 +634,25 @@ export default function CartCheckoutDrawer({
                 <button
                   type="submit"
                   form="checkout-form"
-                  disabled={submitting || settings.is_store_open === false}
-                  className="w-full rounded-2xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-zinc-950 font-extrabold py-4 flex items-center justify-center gap-2 transition-all shadow-lg shadow-amber-400/15"
+                  disabled={submitting || sentSuccess || settings.is_store_open === false}
+                  className={`w-full rounded-2xl disabled:opacity-90 font-extrabold py-4 flex items-center justify-center gap-2 transition-all shadow-lg ${
+                    sentSuccess
+                      ? "bg-emerald-500 text-zinc-950 shadow-emerald-500/25"
+                      : "bg-amber-400 hover:bg-amber-300 text-zinc-950 shadow-amber-400/15"
+                  }`}
                 >
-                  {submitting ? (
+                  {sentSuccess ? (
+                    <>
+                      <CheckCircle2 className="h-5 w-5" />
+                      <span>Order Sent to Kitchen</span>
+                    </>
+                  ) : submitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
                       <span>Sending to Kitchen...</span>
                     </>
                   ) : (
-                    <span>Place Order • {formatRs(grandTotal)}</span>
+                    <span>Confirm Order • {formatRs(grandTotal)}</span>
                   )}
                 </button>
               </div>

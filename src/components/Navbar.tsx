@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Menu, X, Phone, ShoppingBag, ArrowRight, Radio } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Menu, X, Phone, ShoppingBag, ArrowRight, Radio, GripVertical } from "lucide-react";
 import { OrderRecord, SiteSettings } from "@/lib/types";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import LiveTrackModal, {
@@ -26,6 +27,7 @@ export default function Navbar({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [trackOpen, setTrackOpen] = useState(false);
   const [activeOrders, setActiveOrders] = useState<StoredActiveOrder[]>([]);
+  const draggedRef = useRef(false);
 
   useEffect(() => {
     const cap = (
@@ -232,22 +234,6 @@ export default function Navbar({
             </a>
 
             <button
-              ref={cartIconRef}
-              type="button"
-              onClick={onOpenCart}
-              className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-gold hover:bg-amber-300 px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-extrabold text-zinc-950 shadow-[0_8px_22px_rgba(212,175,55,0.4)] transition-all active:scale-95"
-            >
-              <ShoppingBag className="h-3.5 w-3.5" />
-              <span>{orderBtnLabel}</span>
-              <ArrowRight className="h-3.5 w-3.5 hidden sm:inline" />
-              {cartCount > 0 && (
-                <span className="ml-0.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-zinc-950 px-1.5 text-[11px] font-bold text-white">
-                  {cartCount}
-                </span>
-              )}
-            </button>
-
-            <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
               aria-label="Toggle Menu"
@@ -350,6 +336,62 @@ export default function Navbar({
           </div>
         )}
       </header>
+
+      {/* Draggable Floating Confirm Order Pill (only visible when cart has unconfirmed items) */}
+      <AnimatePresence>
+        {cartCount > 0 && (
+          <motion.div
+            drag
+            dragMomentum={false}
+            dragElastic={0.08}
+            onDragStart={() => {
+              draggedRef.current = true;
+            }}
+            onDragEnd={() => {
+              setTimeout(() => {
+                draggedRef.current = false;
+              }, 120);
+            }}
+            initial={{ opacity: 0, y: 28, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 24, scale: 0.9 }}
+            transition={{ type: "spring", stiffness: 360, damping: 28 }}
+            className="fixed bottom-5 right-4 sm:right-6 z-50 touch-none select-none cursor-grab active:cursor-grabbing"
+          >
+            <button
+              ref={cartIconRef}
+              type="button"
+              onClick={() => {
+                if (draggedRef.current) return;
+                onOpenCart();
+              }}
+              className="group flex items-center gap-3 rounded-2xl bg-[#161311]/95 backdrop-blur-xl border border-amber-400/55 hover:border-amber-300 pl-2.5 pr-4 py-2.5 text-left shadow-[0_20px_55px_rgba(0,0,0,0.72),0_0_24px_rgba(245,158,11,0.18)] transition-all active:scale-95"
+            >
+              <span className="text-amber-300/60 group-hover:text-amber-300 transition-colors shrink-0">
+                <GripVertical className="h-4 w-4" />
+              </span>
+              <span className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-amber-400 text-zinc-950 shrink-0 shadow-md">
+                <ShoppingBag className="h-4.5 w-4.5" />
+                <span className="absolute -top-1.5 -right-1.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-zinc-950 border border-amber-400/70 px-1 text-[10px] font-black text-amber-300">
+                  {cartCount}
+                </span>
+              </span>
+              <div className="min-w-0 pr-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse shrink-0" />
+                  <span className="text-xs sm:text-sm font-extrabold text-[#faf7f2] whitespace-nowrap">
+                    Confirm Order
+                  </span>
+                </div>
+                <div className="text-[10px] sm:text-[11px] text-amber-200/80 whitespace-nowrap">
+                  {cartCount} {cartCount === 1 ? "item" : "items"} • Not confirmed yet
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 text-amber-300 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <LiveTrackModal
         isOpen={trackOpen}

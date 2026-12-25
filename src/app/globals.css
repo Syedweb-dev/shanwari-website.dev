@@ -462,3 +462,31 @@ video.hero-scrub-video::-webkit-media-controls-play-button {
   visibility: hidden !important;
   -webkit-appearance: none !important;
 }
+
+
+/* === Expensive Micro-Interactions (v103) === */
+button:not(:disabled),
+a[role="button"] {
+  transition-property: transform, background-color, border-color, color, opacity, box-shadow;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+button:active:not(:disabled),
+a[role="button"]:active {
+  transform: scale(0.96);
+}
+
+@keyframes shinwariShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.shinwari-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.03) 0%,
+    rgba(255, 255, 255, 0.09) 48%,
+    rgba(255, 255, 255, 0.03) 100%
+  );
+  background-size: 200% 100%;
+  animation: shinwariShimmer 1.6s ease-in-out infinite;
+}

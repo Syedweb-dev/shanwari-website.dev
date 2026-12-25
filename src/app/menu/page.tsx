@@ -35,6 +35,7 @@ import SeoStructuredData from "@/components/SeoStructuredData";
 import DealDetailsModal from "@/components/DealDetailsModal";
 import CookieConsentBanner from "@/components/CookieConsentBanner";
 import CartToast from "@/components/CartToast";
+import FillingHeartButton from "@/components/FillingHeartButton";
 import KitchenDispatchAnimation, {
   KitchenDispatchPayload,
 } from "@/components/KitchenDispatchAnimation";
@@ -395,36 +396,46 @@ export default function FullMenuPage() {
           </div>
         </div>
 
-        {/* Category Filter Pills */}
+        {/* Sliding Category Tabs */}
         {visibleCategories.length > 0 && (
-          <div className="flex items-center gap-2.5 overflow-x-auto pb-4 mb-8">
-            <button
-              onClick={() => setActiveCategory("all")}
-              className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition-all ${
-                activeCategory === "all"
-                  ? "bg-gold text-zinc-950 shadow-md"
-                  : isDark
-                  ? "bg-white/[0.08] border border-white/10 text-zinc-200 hover:bg-white/[0.14]"
-                  : "bg-white text-zinc-800 border border-zinc-200 hover:bg-zinc-950 hover:text-white"
-              }`}
-            >
-              All Dishes
-            </button>
-            {visibleCategories.map((cat) => (
-              <button
-                key={cat.id}
-                onClick={() => setActiveCategory(cat.id)}
-                className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition-all ${
-                  activeCategory === cat.id
-                    ? "bg-gold text-zinc-950 shadow-md"
-                    : isDark
-                    ? "bg-white/[0.1] text-zinc-100 hover:bg-white/[0.18]"
-                    : "bg-white text-zinc-800 hover:bg-zinc-950 hover:text-white"
-                }`}
-              >
-                {cat.name}
-              </button>
-            ))}
+          <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-8">
+            {[
+              { id: "all", name: "All Dishes" },
+              ...visibleCategories.map((c) => ({ id: c.id, name: c.name })),
+            ].map((tab) => {
+              const active = activeCategory === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveCategory(tab.id)}
+                  className={`relative shrink-0 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+                    active
+                      ? "text-zinc-950"
+                      : isDark
+                      ? "text-zinc-200 hover:text-white"
+                      : "text-zinc-700 hover:text-zinc-950"
+                  }`}
+                >
+                  {active ? (
+                    <motion.span
+                      layoutId="menu-category-pill"
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-full bg-amber-400 shadow-md"
+                    />
+                  ) : (
+                    <span
+                      className={`absolute inset-0 rounded-full border ${
+                        isDark
+                          ? "bg-white/[0.06] border-white/10"
+                          : "bg-white border-zinc-200"
+                      }`}
+                    />
+                  )}
+                  <span className="relative z-10">{tab.name}</span>
+                </button>
+              );
+            })}
           </div>
         )}
 
@@ -458,7 +469,10 @@ export default function FullMenuPage() {
                 onClick={() => (item.is_deal ? setSelectedDeal(item) : setSelectedProduct(item))}
                 className="glass-adaptive rounded-3xl overflow-hidden group cursor-pointer flex flex-col hover:shadow-2xl transition-shadow"
               >
-                <div className="relative aspect-square bg-zinc-900 overflow-hidden">
+                <div className="relative aspect-square bg-zinc-900 shinwari-shimmer overflow-hidden">
+                  <div className="absolute top-3 right-3 z-10">
+                    <FillingHeartButton itemId={item.id} />
+                  </div>
                   {item.image_url ? (
                     <img
                       src={item.image_url}
