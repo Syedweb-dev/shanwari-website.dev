@@ -324,7 +324,6 @@ export default function FullMenuPage() {
         hotelName={settings.hotel_name}
       />
 
-      <FloatingThemeSwitcher theme={theme} onToggle={toggleTheme} />
 
       <main className="pt-28 pb-24 px-4 sm:px-6 mx-auto max-w-7xl">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">

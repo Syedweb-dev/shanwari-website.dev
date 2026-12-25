@@ -617,7 +617,6 @@ export default function HomePage() {
         hotelName={settings.hotel_name}
       />
 
-      <FloatingThemeSwitcher theme={theme} onToggle={toggleTheme} />
       <LiveDealsButton
         count={activeLiveDeals.length}
         onClick={() => setDealsDrawerOpen(true)}

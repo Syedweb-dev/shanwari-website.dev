@@ -690,7 +690,7 @@ export default function CinematicDeckStage({
     <>
       {/* 1. Hero Section + Full Glowing Fire Base (flush at bottom edge, visible on mobile & desktop!) */}
       <section className="relative w-full bg-[#0d0d0f]">
-        <div className="relative min-h-[80vh] sm:min-h-[86vh] w-full flex flex-col justify-between overflow-hidden">
+        <div className="relative min-h-[78svh] sm:h-[90vh] sm:min-h-[580px] sm:max-h-[820px] w-full flex flex-col justify-between overflow-hidden">
           <AnimatePresence mode="sync">
             <motion.img
               key={`${slides[slideIdx]}-${slideIdx}`}
@@ -704,25 +704,25 @@ export default function CinematicDeckStage({
             />
           </AnimatePresence>
 
-          <div className="absolute inset-0 bg-gradient-to-b from-[#1f1610]/70 via-[#1f1610]/30 to-[#1f1610]/80" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#0a0a0b]/70 via-[#0a0a0b]/25 to-[#0a0a0b]/72" />
 
           {/* Hero Text Content (cleanly anchored higher on mobile with single-line badge) */}
-          <div className="relative z-20 flex-1 flex flex-col items-center justify-start sm:justify-center mx-auto max-w-4xl px-4 sm:px-6 pt-24 sm:pt-28 pb-24 sm:pb-16 text-center">
+          <div className="relative z-20 flex-1 flex flex-col items-center justify-start sm:justify-center mx-auto max-w-4xl px-4 sm:px-6 pt-24 sm:pt-24 pb-10 sm:pb-6 text-center">
             <span className="inline-flex w-fit max-w-[92vw] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#1a110b]/80 border border-white/25 px-3.5 py-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.13em] sm:tracking-[0.2em] text-white backdrop-blur-md shadow-lg">
               <Flame className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
               <span>{promisedMinutes}m Guarantee · Live Charcoal</span>
             </span>
-            <h1 className="mt-4 sm:mt-5 font-display text-[33px] sm:text-6xl lg:text-7xl font-black tracking-tight text-white drop-shadow-2xl leading-[1.08]">
+            <h1 className="mt-3 sm:mt-4 font-display text-[33px] sm:text-5xl lg:text-[62px] xl:text-[68px] font-black tracking-tight text-white drop-shadow-2xl leading-[1.06]">
               {heroHeadline}
             </h1>
             <p className="mt-3 sm:mt-4 max-w-md sm:max-w-xl mx-auto text-xs sm:text-base text-zinc-100/90 leading-relaxed">
               {heroSubheadline}
             </p>
-            <div className="mt-8 sm:mt-9 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-6 sm:mt-7 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => scrollToId("menu")}
-                className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-zinc-200 px-7 py-3 text-sm font-extrabold text-zinc-950 shadow-2xl transition hover:scale-105"
+                className="inline-flex items-center gap-2 rounded-full bg-white hover:bg-zinc-200 px-7 py-3 text-sm font-extrabold text-zinc-950 shadow-2xl transition hover:scale-105"
               >
                 Explore Menu <ArrowRight className="h-4 w-4" />
               </button>
@@ -758,7 +758,7 @@ export default function CinematicDeckStage({
           </div>
 
           {/* Full Glowing WebGL Fire Base sitting cleanly right at the BOTTOM EDGE of the Hero */}
-          <div className="relative z-10 w-full -mt-28 sm:-mt-36">
+          <div className="relative z-10 w-full -mt-20 sm:-mt-28 lg:-mt-32">
             <HeroFireBase />
           </div>
         </div>

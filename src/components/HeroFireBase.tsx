@@ -379,7 +379,7 @@ export default function HeroFireBase() {
     <div
       ref={containerRef}
       aria-hidden="true"
-      className="relative w-full h-32 sm:h-40 bg-transparent overflow-hidden pointer-events-none select-none z-20"
+      className="relative w-full h-36 sm:h-48 lg:h-56 bg-transparent overflow-hidden pointer-events-none select-none z-20"
     >
       {/* Layer 1: Dark charcoal grounding shadow so flames pop naturally */}
       <div

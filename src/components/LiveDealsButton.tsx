@@ -16,12 +16,12 @@ export default function LiveDealsButton({
     <motion.button
       type="button"
       onClick={onClick}
-      whileHover={{ scale: 1.05, y: -2 }}
+      whileHover={{ scale: 1.04, y: -2 }}
       whileTap={{ scale: 0.96 }}
       aria-label="Open Today's Live Deals"
-      className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 group flex items-center gap-2.5 rounded-full bg-[#120d09]/95 backdrop-blur-xl border border-amber-400/35 px-3 py-2 pr-4 shadow-[0_14px_38px_rgba(0,0,0,0.6),0_0_24px_rgba(245,158,11,0.22)] hover:border-amber-300/70 transition-all"
+      className="fixed bottom-5 left-4 sm:bottom-6 sm:left-6 z-40 group flex items-center gap-2.5 rounded-full bg-[#0d0d0f]/95 backdrop-blur-xl border border-white/25 px-3 py-2 pr-4 shadow-[0_14px_38px_rgba(0,0,0,0.72),0_0_24px_rgba(255,255,255,0.08)] hover:border-white/55 transition-all"
     >
-      <div className="relative h-10 w-10 sm:h-11 sm:w-11 rounded-full overflow-hidden shrink-0 bg-[#120d09] shadow-[0_0_16px_rgba(245,158,11,0.35)]">
+      <div className="relative h-10 w-10 sm:h-11 sm:w-11 rounded-full overflow-hidden shrink-0 bg-[#0d0d0f] ring-1 ring-white/20">
         <img
           src="/images/live-deals-badge.png"
           alt="Live Deals"
@@ -38,7 +38,7 @@ export default function LiveDealsButton({
           <span>LIVE DEALS</span>
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
         </div>
-        <div className="text-[10px] font-bold text-amber-300/90">
+        <div className="text-[10px] font-semibold text-zinc-300">
           Tap to View
         </div>
       </div>

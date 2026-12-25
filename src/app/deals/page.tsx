@@ -233,7 +233,6 @@ export default function AllDealsPage() {
         cartCount={cartCount}
         onOpenCart={() => setCartOpen(true)}
       />
-      <FloatingThemeSwitcher theme={theme} onToggle={toggleTheme} />
       <KitchenDispatchAnimation
         activeDispatch={kitchenDispatch}
         targetRect={null}
