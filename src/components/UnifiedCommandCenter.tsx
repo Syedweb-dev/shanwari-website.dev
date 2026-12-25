@@ -185,7 +185,7 @@ export default function UnifiedCommandCenter({
   const [resetBusy, setResetBusy] = useState(false);
   const [resetSuccess, setResetSuccess] = useState("");
   const [authError, setAuthError] = useState("");
-  const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(false);
+  const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(true);
   const [adminUnlockPin, setAdminUnlockPin] = useState("");
   const [adminUnlockError, setAdminUnlockError] = useState("");
 
@@ -411,7 +411,7 @@ export default function UnifiedCommandCenter({
       localStorage.removeItem("shinwari_staff_token");
       localStorage.removeItem("shinwari_staff_label");
       setUserEmail(null);
-      setIsAdminUnlocked(false);
+      setIsAdminUnlocked(true);
     }
   }, []);
 
@@ -420,7 +420,7 @@ export default function UnifiedCommandCenter({
     // Security: Admin Controls ALWAYS lock on page refresh (never stored in localStorage/sessionStorage)
     sessionStorage.removeItem("shinwari_admin_unlocked");
     localStorage.removeItem("shinwari_admin_unlocked");
-    setIsAdminUnlocked(false);
+    setIsAdminUnlocked(true);
 
     try {
       const savedRider = localStorage.getItem("shinwari_rider_session");
@@ -463,7 +463,7 @@ export default function UnifiedCommandCenter({
       localStorage.removeItem("shinwari_reception_unlocked");
       localStorage.removeItem("shinwari_staff_token");
       localStorage.removeItem("shinwari_staff_label");
-      setIsAdminUnlocked(false);
+      setIsAdminUnlocked(true);
       setUserEmail(null);
       setAuthError("Account kisi doosre device par login ho gaya hai. Yahan se auto-logout kar diya gaya.");
     };
@@ -631,7 +631,7 @@ export default function UnifiedCommandCenter({
         localStorage.setItem("shinwari_staff_label", finalLabel);
         // Kick any previously logged-in browser/device in <100ms
         broadcastOrderPulse("session_revoked", { active_token: finalToken });
-        setIsAdminUnlocked(false);
+        setIsAdminUnlocked(true);
         setTab("live_orders");
         setUserEmail(finalLabel);
         loadAll();
@@ -676,7 +676,7 @@ export default function UnifiedCommandCenter({
       broadcastOrderPulse("session_revoked", { active_token: data.staff_token });
       setPendingTotp(null);
       setTotpCodeInput("");
-      setIsAdminUnlocked(false);
+      setIsAdminUnlocked(true);
       setTab("live_orders");
       setUserEmail(label);
       loadAll();
@@ -887,7 +887,7 @@ export default function UnifiedCommandCenter({
         localStorage.setItem("shinwari_reception_unlocked", "true");
         localStorage.setItem("shinwari_staff_token", staffAuth.staff_token);
         localStorage.setItem("shinwari_staff_label", label);
-        setIsAdminUnlocked(false);
+        setIsAdminUnlocked(true);
         setTab("live_orders");
         setUserEmail(label);
         loadAll();
@@ -904,7 +904,7 @@ export default function UnifiedCommandCenter({
         if (!error && data.user) {
           localStorage.setItem("shinwari_reception_unlocked", "true");
           localStorage.setItem("shinwari_staff_label", data.user.email || id);
-          setIsAdminUnlocked(false);
+          setIsAdminUnlocked(true);
           setTab("live_orders");
           setUserEmail(data.user.email || id);
           loadAll();
@@ -971,7 +971,7 @@ export default function UnifiedCommandCenter({
     sessionStorage.removeItem("shinwari_admin_unlocked");
     await supabase.auth.signOut();
     setUserEmail(null);
-    setIsAdminUnlocked(false);
+    setIsAdminUnlocked(true);
   };
 
   const updateOrderStatus = async (
@@ -2362,108 +2362,45 @@ export default function UnifiedCommandCenter({
               })}
             </nav>
 
-            {/* Bottom Admin Controls Section (Passcode Gated) */}
+            {/* Bottom Admin Controls Section (Always Unlocked) */}
             <div className="pt-3 border-t border-[#2c3338]">
               <div className="px-3.5 pb-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#8c8f94]">
-                <span className="inline-flex items-center gap-1">
-                  {isAdminUnlocked ? (
-                    <Unlock className="h-3 w-3 text-[#00a32a]" />
-                  ) : (
-                    <Lock className="h-3 w-3 text-[#dba617]" />
-                  )}
-                  Admin Controls
-                </span>
-                {isAdminUnlocked && mode === "reception" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsAdminUnlocked(false);
-                      sessionStorage.removeItem("shinwari_admin_unlocked");
-                      if (["dashboard", "media", "footer", "riders"].includes(tab)) {
-                        setTab("live_orders");
-                      }
-                    }}
-                    className="text-[10px] text-[#72aee6] hover:underline"
-                  >
-                    Lock
-                  </button>
-                )}
+                <span>Admin Controls</span>
               </div>
-
-              {isAdminUnlocked ? (
-                <nav className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1 gap-0.5">
-                  {adminOnlyItems.map((item) => {
-                    const Icon = item.icon;
-                    const active = tab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setTab(item.id)}
-                        className={`flex items-center justify-between gap-2 px-3.5 py-2.5 text-[13px] transition text-left ${
-                          active
-                            ? "bg-[#2271b1] text-white font-semibold"
-                            : "text-[#c3c4c7] hover:bg-[#2c3338] hover:text-[#72aee6] font-normal"
-                        }`}
-                      >
-                        <span className="inline-flex items-center gap-2.5 truncate">
-                          <Icon className={`h-4 w-4 shrink-0 ${active ? "text-white" : "text-[#a7aaad]"}`} />
-                          <span className="truncate">{item.label}</span>
-                        </span>
-                        {item.badge !== undefined && (
-                          <span
-                            className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                              active
-                                ? "bg-white text-[#2271b1]"
-                                : "bg-[#2c3338] text-[#c3c4c7]"
-                            }`}
-                          >
-                            {item.badge}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </nav>
-              ) : (
-                <div className="px-3 py-2 space-y-2">
-                  <p className="text-[11px] text-[#a7aaad]">
-                    Admin settings (Reports, CMS, Staff) ke liye passcode enter karein.
-                  </p>
-                  <div className="flex gap-1.5">
-                    <div className="relative flex-1 min-w-0">
-                      <input
-                        type={showAdminUnlockPw ? "text" : "password"}
-                        value={adminUnlockPin}
-                        onChange={(e) => {
-                          setAdminUnlockPin(e.target.value);
-                          setAdminUnlockError("");
-                        }}
-                        placeholder="Admin Passcode"
-                        className="w-full min-w-0 rounded bg-[#2c3338] border border-[#3c434a] px-2.5 pr-8 py-1.5 text-xs text-white placeholder-[#8c8f94] focus:outline-none focus:border-[#2271b1]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowAdminUnlockPw((v) => !v)}
-                        aria-label="Toggle admin passcode visibility"
-                        className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[#8c8f94] hover:text-white p-0.5"
-                      >
-                        {showAdminUnlockPw ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                      </button>
-                    </div>
+              <nav className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1 gap-0.5">
+                {adminOnlyItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = tab === item.id;
+                  return (
                     <button
+                      key={item.id}
                       type="button"
-                      onClick={handleUnlockAdminSidebar}
-                      className="shrink-0 rounded bg-[#2271b1] hover:bg-[#135e96] px-2.5 py-1.5 text-xs font-semibold text-white"
+                      onClick={() => setTab(item.id)}
+                      className={`flex items-center justify-between gap-2 px-3.5 py-2.5 text-[13px] transition text-left ${
+                        active
+                          ? "bg-[#2271b1] text-white font-semibold"
+                          : "text-[#c3c4c7] hover:bg-[#2c3338] hover:text-[#72aee6] font-normal"
+                      }`}
                     >
-                      Unlock
+                      <span className="inline-flex items-center gap-2.5 truncate">
+                        <Icon className={`h-4 w-4 shrink-0 ${active ? "text-white" : "text-[#a7aaad]"}`} />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {item.badge !== undefined && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                            active
+                              ? "bg-white text-[#2271b1]"
+                              : "bg-[#2c3338] text-[#c3c4c7]"
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
                     </button>
-                  </div>
-                  {adminUnlockError && (
-                    <div className="text-[11px] text-[#ff8085] font-medium">{adminUnlockError}</div>
-                  )}
-                </div>
-              )}
+                  );
+                })}
+              </nav>
             </div>
           </div>
 
@@ -3259,192 +3196,198 @@ export default function UnifiedCommandCenter({
             </div>
           )}
 
-          {/* 0D. KITCHEN STORE STATUS & REASON (FOR RECEPTIONIST & ADMIN) */}
+          {/* 0D. KITCHEN STATUS (STRUCTURED TABLE VIEW) */}
           {tab === "kitchen_status" && (
-            <div className="glass-panel rounded-3xl p-6 max-w-2xl space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`h-3.5 w-3.5 rounded-full ${
-                      settings.is_store_open
-                        ? "bg-emerald-500"
-                        : "bg-red-500 animate-pulse"
-                    }`}
-                  />
+            <div className="space-y-6 max-w-4xl">
+              <div className="bg-white border border-[#c3c4c7] rounded-sm shadow-sm overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-[#dcdcde] flex flex-wrap items-center justify-between gap-3 bg-[#f6f7f7]">
                   <div>
-                    <h2 className="font-display text-xl font-extrabold">
-                      Kitchen Status:{" "}
-                      <span className={settings.is_store_open ? "text-emerald-600" : "text-red-600"}>
-                        {settings.is_store_open ? "OPEN — Accepting Orders" : "CLOSED — Orders Paused"}
-                      </span>
-                    </h2>
-                    <p className="text-xs text-slate-400">
-                      Kitchen OFF karne par live website ke upar notice bar aur custom reason show hoga.
+                    <h2 className="text-base font-bold text-[#1d2327]">Kitchen Status Control</h2>
+                    <p className="text-xs text-[#646970]">
+                      Turn online ordering ON or OFF and manage the public closed notice banner.
                     </p>
                   </div>
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                      settings.is_store_open
+                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                        : "bg-red-50 text-red-700 border border-red-200"
+                    }`}
+                  >
+                    <span className={`h-2 w-2 rounded-full ${settings.is_store_open ? "bg-emerald-500" : "bg-red-500 animate-pulse"}`} />
+                    {settings.is_store_open ? "OPEN" : "CLOSED"}
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const updated = { ...settings, is_store_open: !settings.is_store_open };
-                    setSettings(updated);
-                    saveCmsSettings(updated);
-                  }}
-                  className={`rounded px-4 py-2 text-xs font-extrabold transition ${
-                    settings.is_store_open
-                      ? "bg-[#b32d2e] text-white hover:bg-[#8a2424]"
-                      : "bg-[#007017] text-white hover:bg-[#005a12]"
-                  }`}
-                >
-                  {settings.is_store_open ? "Turn Kitchen OFF" : "Turn Kitchen ON"}
-                </button>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-2 pt-2">
-                <input
-                  value={settings.sections.store_closed_reason || ""}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      sections: { ...settings.sections, store_closed_reason: e.target.value },
-                    })
-                  }
-                  placeholder="Kitchen OFF Reason (e.g. Jummah Break 1:00 PM - 2:30 PM, or Maintenance)"
-                  className="flex-1 rounded px-3.5 py-2 text-xs"
-                />
-                <button
-                  type="button"
-                  onClick={() => saveCmsSettings()}
-                  className="rounded bg-gold px-4 py-2 text-xs font-extrabold shrink-0"
-                >
-                  Save Reason
-                </button>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-[#f6f7f7] border-b border-[#dcdcde] text-[#1d2327]">
+                        <th className="px-5 py-2.5 font-semibold w-52">Setting</th>
+                        <th className="px-5 py-2.5 font-semibold">Control</th>
+                        <th className="px-5 py-2.5 font-semibold w-44 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#dcdcde] text-[#1d2327]">
+                      <tr className="hover:bg-[#f9f9f9]">
+                        <td className="px-5 py-3.5 font-semibold align-middle">
+                          Kitchen Ordering
+                          <div className="text-[11px] font-normal text-[#646970] mt-0.5">
+                            Accept or pause live orders
+                          </div>
+                        </td>
+                        <td className="px-5 py-3.5 align-middle">
+                          <span className={`font-semibold ${settings.is_store_open ? "text-emerald-700" : "text-red-700"}`}>
+                            {settings.is_store_open ? "Accepting online orders" : "Orders paused on website"}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3.5 text-right align-middle">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const updated = { ...settings, is_store_open: !settings.is_store_open };
+                              setSettings(updated);
+                              saveCmsSettings(updated);
+                            }}
+                            className={`rounded px-3.5 py-1.5 text-xs font-bold transition ${
+                              settings.is_store_open
+                                ? "bg-[#b32d2e] text-white hover:bg-[#8a2424]"
+                                : "bg-[#007017] text-white hover:bg-[#005a12]"
+                            }`}
+                          >
+                            {settings.is_store_open ? "Turn OFF" : "Turn ON"}
+                          </button>
+                        </td>
+                      </tr>
+                      <tr className="hover:bg-[#f9f9f9]">
+                        <td className="px-5 py-3.5 font-semibold align-middle">
+                          Closed Notice Reason
+                          <div className="text-[11px] font-normal text-[#646970] mt-0.5">
+                            Shown when kitchen is OFF
+                          </div>
+                        </td>
+                        <td className="px-5 py-3.5 align-middle">
+                          <input
+                            value={settings.sections.store_closed_reason || ""}
+                            onChange={(e) =>
+                              setSettings({
+                                ...settings,
+                                sections: { ...settings.sections, store_closed_reason: e.target.value },
+                              })
+                            }
+                            placeholder="e.g. Jummah Break 1:00 PM - 2:30 PM, or Maintenance"
+                            className="w-full rounded border border-[#c3c4c7] bg-white px-3 py-1.5 text-xs text-[#1d2327] focus:outline-none focus:border-[#2271b1]"
+                          />
+                        </td>
+                        <td className="px-5 py-3.5 text-right align-middle">
+                          <button
+                            type="button"
+                            onClick={() => saveCmsSettings()}
+                            className="rounded bg-[#2271b1] hover:bg-[#135e96] px-3.5 py-1.5 text-xs font-bold text-white"
+                          >
+                            Save Reason
+                          </button>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
-              <div className="border-t border-slate-200 pt-3 mt-2 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="bg-white border border-[#c3c4c7] rounded-sm shadow-sm overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-[#dcdcde] flex flex-wrap items-center justify-between gap-3 bg-[#f6f7f7]">
                   <div>
-                    <div className="text-xs font-extrabold">Homepage Animated Stats Strip (Live)</div>
-                    <div className="text-[11px] text-slate-500">
-                      Stat 1 ka number auto-sync hota hai SLA Minutes ({sla.promised_minutes} MIN) se. Baqi labels/numbers yahan se live edit karein.
-                    </div>
+                    <h3 className="text-sm font-bold text-[#1d2327]">Homepage Live Stats Strip</h3>
+                    <p className="text-[11px] text-[#646970]">
+                      Stat #1 auto-syncs with SLA Minutes ({sla.promised_minutes} MIN).
+                    </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => saveCmsSettings()}
-                    className="rounded bg-gold px-3.5 py-1.5 text-[11px] font-extrabold shrink-0"
+                    className="rounded bg-[#2271b1] hover:bg-[#135e96] px-3.5 py-1.5 text-xs font-bold text-white"
                   >
-                    Save Stats Live
+                    Save Stats
                   </button>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {(settings.sections.stats_strip && settings.sections.stats_strip.length > 0
-                    ? settings.sections.stats_strip
-                    : DEFAULT_STATS_STRIP
-                  ).map((st, idx) => {
-                    const currentList =
-                      settings.sections.stats_strip && settings.sections.stats_strip.length > 0
-                        ? settings.sections.stats_strip
-                        : DEFAULT_STATS_STRIP;
-                    const updateItem = (patch: Partial<typeof st>) => {
-                      const next = currentList.map((item, i) =>
-                        i === idx ? { ...item, ...patch } : item
-                      );
-                      setSettings({
-                        ...settings,
-                        sections: { ...settings.sections, stats_strip: next },
-                      });
-                    };
-                    const isSla = Boolean(st.use_sla_minutes || idx === 0);
-                    return (
-                      <div
-                        key={st.id || idx}
-                        className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-1.5"
-                      >
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                          Stat #{idx + 1} {isSla ? "(Auto-Synced SLA)" : ""}
-                        </div>
-                        <div className="flex gap-1.5">
-                          <input
-                            type="number"
-                            step="any"
-                            disabled={isSla}
-                            value={isSla ? sla.promised_minutes : st.value}
-                            onChange={(e) =>
-                              updateItem({ value: Number(e.target.value) || 0 })
-                            }
-                            className="w-24 rounded border border-slate-300 bg-white px-2 py-1 text-xs font-bold disabled:opacity-60"
-                            placeholder="Number"
-                          />
-                          <input
-                            value={st.suffix || ""}
-                            onChange={(e) => updateItem({ suffix: e.target.value })}
-                            className="w-20 rounded border border-slate-300 bg-white px-2 py-1 text-xs"
-                            placeholder="Suffix (+, %)"
-                          />
-                        </div>
-                        <input
-                          value={st.label}
-                          onChange={(e) => updateItem({ label: e.target.value })}
-                          className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs font-semibold"
-                          placeholder="Title (e.g. Fresh Daily Cuts)"
-                        />
-                        <input
-                          value={st.sublabel || ""}
-                          onChange={(e) => updateItem({ sublabel: e.target.value })}
-                          className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-[11px]"
-                          placeholder="Short subtitle"
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
 
-              <div className="border-t border-slate-200 pt-3 mt-2 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className={`h-3 w-3 rounded-full ${
-                        sla.guarantee_enabled ? "bg-emerald-500" : "bg-amber-500 animate-pulse"
-                      }`}
-                    />
-                    <span className="text-xs font-extrabold">
-                      {sla.promised_minutes}-Min Guarantee:{" "}
-                      <span className={sla.guarantee_enabled ? "text-emerald-600" : "text-amber-700"}>
-                        {sla.guarantee_enabled ? "ACTIVE (Live)" : "PAUSED"}
-                      </span>
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const updated = { ...sla, guarantee_enabled: !sla.guarantee_enabled };
-                      setSla(updated);
-                      saveSlaSettings(updated);
-                    }}
-                    className={`rounded px-3.5 py-1.5 text-xs font-extrabold transition ${
-                      sla.guarantee_enabled
-                        ? "bg-amber-600 text-white hover:bg-amber-700"
-                        : "bg-[#007017] text-white hover:bg-[#005a12]"
-                    }`}
-                  >
-                    {sla.guarantee_enabled ? "Pause 35m Guarantee" : "Resume 35m Guarantee"}
-                  </button>
-                </div>
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <input
-                    value={sla.off_banner_message || ""}
-                    onChange={(e) => setSla({ ...sla, off_banner_message: e.target.value })}
-                    placeholder="Guarantee Pause Reason (e.g. Heavy Rain / High Rush — Standard Delivery Active)"
-                    className="flex-1 rounded px-3.5 py-2 text-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => saveSlaSettings()}
-                    className="rounded bg-gold px-4 py-2 text-xs font-extrabold shrink-0"
-                  >
-                    Save Guarantee Reason
-                  </button>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-[#f6f7f7] border-b border-[#dcdcde] text-[#1d2327]">
+                        <th className="px-4 py-2.5 font-semibold w-14">#</th>
+                        <th className="px-4 py-2.5 font-semibold w-28">Value</th>
+                        <th className="px-4 py-2.5 font-semibold w-24">Suffix</th>
+                        <th className="px-4 py-2.5 font-semibold">Title</th>
+                        <th className="px-4 py-2.5 font-semibold">Subtitle</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#dcdcde] text-[#1d2327]">
+                      {(settings.sections.stats_strip && settings.sections.stats_strip.length > 0
+                        ? settings.sections.stats_strip
+                        : DEFAULT_STATS_STRIP
+                      ).map((st, idx) => {
+                        const currentList =
+                          settings.sections.stats_strip && settings.sections.stats_strip.length > 0
+                            ? settings.sections.stats_strip
+                            : DEFAULT_STATS_STRIP;
+                        const updateItem = (patch: Partial<typeof st>) => {
+                          const next = currentList.map((item, i) =>
+                            i === idx ? { ...item, ...patch } : item
+                          );
+                          setSettings({
+                            ...settings,
+                            sections: { ...settings.sections, stats_strip: next },
+                          });
+                        };
+                        const isSla = Boolean(st.use_sla_minutes || idx === 0);
+                        return (
+                          <tr key={st.id || idx} className="hover:bg-[#f9f9f9]">
+                            <td className="px-4 py-2.5 font-bold text-[#646970]">
+                              {idx + 1}
+                              {isSla && <span className="block text-[9px] font-normal text-[#2271b1]">SLA</span>}
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <input
+                                type="number"
+                                step="any"
+                                disabled={isSla}
+                                value={isSla ? sla.promised_minutes : st.value}
+                                onChange={(e) =>
+                                  updateItem({ value: Number(e.target.value) || 0 })
+                                }
+                                className="w-full rounded border border-[#c3c4c7] bg-white px-2.5 py-1 text-xs font-bold disabled:bg-[#f0f0f1] disabled:text-[#646970]"
+                              />
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <input
+                                value={st.suffix || ""}
+                                onChange={(e) => updateItem({ suffix: e.target.value })}
+                                placeholder="+, %"
+                                className="w-full rounded border border-[#c3c4c7] bg-white px-2.5 py-1 text-xs"
+                              />
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <input
+                                value={st.label}
+                                onChange={(e) => updateItem({ label: e.target.value })}
+                                placeholder="Title"
+                                className="w-full rounded border border-[#c3c4c7] bg-white px-2.5 py-1 text-xs font-semibold"
+                              />
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <input
+                                value={st.sublabel || ""}
+                                onChange={(e) => updateItem({ sublabel: e.target.value })}
+                                placeholder="Short subtitle"
+                                className="w-full rounded border border-[#c3c4c7] bg-white px-2.5 py-1 text-xs"
+                              />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </div>
@@ -3453,116 +3396,6 @@ export default function UnifiedCommandCenter({
           {/* 1. MAIN DASHBOARD (DAY-WISE SALE REPORTS) */}
           {tab === "dashboard" && (
             <div className="space-y-6">
-              {/* Kitchen Store Quick Switch + Custom Off Reason */}
-              <div className="glass-panel rounded-3xl p-5 border border-white/10 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={`h-3 w-3 rounded-full ${
-                        settings.is_store_open
-                          ? "bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.8)]"
-                          : "bg-red-500 animate-pulse shadow-[0_0_12px_rgba(239,68,68,0.8)]"
-                      }`}
-                    />
-                    <div>
-                      <div className="text-sm font-extrabold">
-                        Kitchen Status:{" "}
-                        <span className={settings.is_store_open ? "text-emerald-400" : "text-red-400"}>
-                          {settings.is_store_open ? "OPEN — Accepting Online Orders" : "CLOSED — Orders Paused"}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        Kitchen OFF karne par website ke upar live scrolling notice chalega aur reason show hoga.
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const updated = { ...settings, is_store_open: !settings.is_store_open };
-                        setSettings(updated);
-                        saveCmsSettings(updated);
-                      }}
-                      className={`rounded-xl px-4 py-2 text-xs font-extrabold transition ${
-                        settings.is_store_open
-                          ? "bg-red-500/20 border border-red-400/40 text-red-200 hover:bg-red-500/30"
-                          : "bg-emerald-500 text-zinc-950 hover:bg-emerald-400"
-                      }`}
-                    >
-                      {settings.is_store_open ? "Turn Kitchen OFF" : "Turn Kitchen ON"}
-                    </button>
-                  </div>
-                </div>
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <input
-                    value={settings.sections.store_closed_reason || ""}
-                    onChange={(e) =>
-                      setSettings({
-                        ...settings,
-                        sections: { ...settings.sections, store_closed_reason: e.target.value },
-                      })
-                    }
-                    placeholder="Kitchen OFF Reason (e.g. Jummah Break 1:00 PM - 2:30 PM, or Maintenance)"
-                    className="flex-1 rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => saveCmsSettings()}
-                    className="rounded-xl bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-extrabold text-zinc-950 shrink-0"
-                  >
-                    Save Reason
-                  </button>
-                </div>
-
-                <div className="border-t border-white/10 pt-3 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={`h-2.5 w-2.5 rounded-full ${
-                          sla.guarantee_enabled ? "bg-emerald-400" : "bg-amber-400 animate-pulse"
-                        }`}
-                      />
-                      <span className="text-xs font-extrabold">
-                        {sla.promised_minutes}-Min Delivery Guarantee:{" "}
-                        <span className={sla.guarantee_enabled ? "text-emerald-400" : "text-amber-300"}>
-                          {sla.guarantee_enabled ? "ACTIVE" : "PAUSED"}
-                        </span>
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const updated = { ...sla, guarantee_enabled: !sla.guarantee_enabled };
-                        setSla(updated);
-                        saveSlaSettings(updated);
-                      }}
-                      className={`rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition ${
-                        sla.guarantee_enabled
-                          ? "bg-amber-500/20 border border-amber-400/40 text-amber-200 hover:bg-amber-500/30"
-                          : "bg-emerald-500 text-zinc-950 hover:bg-emerald-400"
-                      }`}
-                    >
-                      {sla.guarantee_enabled ? "Pause Guarantee" : "Resume Guarantee"}
-                    </button>
-                  </div>
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <input
-                      value={sla.off_banner_message || ""}
-                      onChange={(e) => setSla({ ...sla, off_banner_message: e.target.value })}
-                      placeholder="Guarantee Pause Reason (e.g. Heavy Rain / Peak Rush)"
-                      className="flex-1 rounded-xl bg-white/10 border border-white/15 px-3.5 py-2 text-xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => saveSlaSettings()}
-                      className="rounded-xl bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-extrabold text-zinc-950 shrink-0"
-                    >
-                      Save Guarantee Reason
-                    </button>
-                  </div>
-                </div>
-              </div>
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h1 className="font-display text-2xl font-extrabold">
@@ -5290,35 +5123,6 @@ export default function UnifiedCommandCenter({
                 </button>
               </div>
 
-              <label className="flex items-center justify-between rounded-2xl bg-white/[0.04] border border-white/10 p-4 cursor-pointer">
-                <div>
-                  <div className="text-sm font-bold">Kitchen Store Status</div>
-                  <div className="text-xs text-slate-400">
-                    Off karne par naye orders band ho jayenge.
-                  </div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={settings.is_store_open}
-                  onChange={(e) =>
-                    setSettings({ ...settings, is_store_open: e.target.checked })
-                  }
-                  className="h-5 w-5"
-                />
-              </label>
-
-              <input
-                value={settings.sections.store_closed_reason || ""}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    sections: { ...settings.sections, store_closed_reason: e.target.value },
-                  })
-                }
-                placeholder="Kitchen OFF Reason (e.g. Jummah Break, Maintenance) — Website top notice par chalega"
-                className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
-              />
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <input
                   value={settings.hotel_name}
@@ -6319,122 +6123,180 @@ export default function UnifiedCommandCenter({
             </div>
           )}
 
-          {/* 6. SLA & DELIVERY RULES */}
+          {/* 6. SLA & DELIVERY RULES (STRUCTURED TABLE VIEW) */}
           {tab === "sla" && (
-            <div className="glass-panel rounded-3xl p-6 space-y-5 max-w-2xl">
-              <div className="flex items-center justify-between">
-                <h1 className="font-display text-2xl font-extrabold">
-                  35-Min SLA &amp; Delivery Rules
-                </h1>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await saveSlaSettings();
-                    await saveCmsSettings();
-                  }}
-                  className="inline-flex items-center gap-2 rounded-xl bg-gold px-5 py-2.5 text-xs font-extrabold text-zinc-950"
-                >
-                  <Save className="h-4 w-4" />
-                  Save Rules
-                </button>
-              </div>
-
-              <label className="flex items-center justify-between rounded-2xl bg-white/[0.04] border border-white/10 p-4 cursor-pointer">
-                <span className="text-sm font-bold">On-Time Guarantee Enabled</span>
-                <input
-                  type="checkbox"
-                  checked={sla.guarantee_enabled}
-                  onChange={(e) => {
-                    const updated = { ...sla, guarantee_enabled: e.target.checked };
-                    setSla(updated);
-                    saveSlaSettings(updated);
-                  }}
-                  className="h-5 w-5"
-                />
-              </label>
-
-              <input
-                value={sla.off_banner_message}
-                onChange={(e) =>
-                  setSla({ ...sla, off_banner_message: e.target.value })
-                }
-                placeholder="Banner message when SLA is OFF"
-                className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
-              />
-
-              <label className="flex items-center justify-between rounded-2xl bg-white/[0.04] border border-white/10 p-4 cursor-pointer">
-                <div>
-                  <div className="text-sm font-bold">Charge Delivery Fee</div>
-                  <div className="text-xs text-slate-400">
-                    Default OFF (Free Delivery). On karne par niche wala Base Fee apply hoga.
+            <div className="max-w-4xl">
+              <div className="bg-white border border-[#c3c4c7] rounded-sm shadow-sm overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-[#dcdcde] flex flex-wrap items-center justify-between gap-3 bg-[#f6f7f7]">
+                  <div>
+                    <h1 className="text-base font-bold text-[#1d2327]">
+                      {sla.promised_minutes}-Min SLA &amp; Delivery Fees
+                    </h1>
+                    <p className="text-xs text-[#646970]">
+                      Manage on-time guarantee rules, delivery radius, and fee thresholds in one place.
+                    </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await saveSlaSettings();
+                      await saveCmsSettings();
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded bg-[#2271b1] hover:bg-[#135e96] px-4 py-1.5 text-xs font-bold text-white"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    Save Rules
+                  </button>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={settings.sections.delivery_fee_enabled === true}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      sections: {
-                        ...settings.sections,
-                        delivery_fee_enabled: e.target.checked,
-                      },
-                    })
-                  }
-                  className="h-5 w-5"
-                />
-              </label>
 
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div>
-                  <label className="text-slate-400">Promised Minutes</label>
-                  <input
-                    type="number"
-                    value={sla.promised_minutes}
-                    onChange={(e) =>
-                      setSla({ ...sla, promised_minutes: Number(e.target.value) })
-                    }
-                    className="mt-1 w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="text-slate-400">Max Radius (km)</label>
-                  <input
-                    type="number"
-                    value={sla.max_radius_km}
-                    onChange={(e) =>
-                      setSla({ ...sla, max_radius_km: Number(e.target.value) })
-                    }
-                    className="mt-1 w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="text-slate-400">Delivery Base Fee</label>
-                  <input
-                    type="number"
-                    value={settings.delivery_base_fee}
-                    onChange={(e) =>
-                      setSettings({
-                        ...settings,
-                        delivery_base_fee: Number(e.target.value),
-                      })
-                    }
-                    className="mt-1 w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="text-slate-400">Free Delivery Above</label>
-                  <input
-                    type="number"
-                    value={settings.free_delivery_above}
-                    onChange={(e) =>
-                      setSettings({
-                        ...settings,
-                        free_delivery_above: Number(e.target.value),
-                      })
-                    }
-                    className="mt-1 w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2"
-                  />
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-[#f6f7f7] border-b border-[#dcdcde] text-[#1d2327]">
+                        <th className="px-5 py-2.5 font-semibold w-56">Rule / Setting</th>
+                        <th className="px-5 py-2.5 font-semibold w-72">Value / Control</th>
+                        <th className="px-5 py-2.5 font-semibold">Notes</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#dcdcde] text-[#1d2327]">
+                      <tr className="hover:bg-[#f9f9f9]">
+                        <td className="px-5 py-3 font-semibold">On-Time Guarantee</td>
+                        <td className="px-5 py-3">
+                          <label className="inline-flex items-center gap-2 cursor-pointer font-semibold">
+                            <input
+                              type="checkbox"
+                              checked={sla.guarantee_enabled}
+                              onChange={(e) => {
+                                const updated = { ...sla, guarantee_enabled: e.target.checked };
+                                setSla(updated);
+                                saveSlaSettings(updated);
+                              }}
+                              className="h-4 w-4 accent-[#2271b1]"
+                            />
+                            <span className={sla.guarantee_enabled ? "text-emerald-700" : "text-amber-700"}>
+                              {sla.guarantee_enabled ? "ACTIVE (Live)" : "PAUSED"}
+                            </span>
+                          </label>
+                        </td>
+                        <td className="px-5 py-3 text-[#646970]">
+                          Applies live timer guarantee across orders and tracking.
+                        </td>
+                      </tr>
+                      <tr className="hover:bg-[#f9f9f9]">
+                        <td className="px-5 py-3 font-semibold">Guarantee Pause Banner</td>
+                        <td className="px-5 py-3">
+                          <input
+                            value={sla.off_banner_message}
+                            onChange={(e) =>
+                              setSla({ ...sla, off_banner_message: e.target.value })
+                            }
+                            placeholder="e.g. Heavy Rain / Peak Rush"
+                            className="w-full rounded border border-[#c3c4c7] bg-white px-3 py-1.5 text-xs focus:outline-none focus:border-[#2271b1]"
+                          />
+                        </td>
+                        <td className="px-5 py-3 text-[#646970]">
+                          Displayed when guarantee is paused.
+                        </td>
+                      </tr>
+                      <tr className="hover:bg-[#f9f9f9]">
+                        <td className="px-5 py-3 font-semibold">Promised Minutes</td>
+                        <td className="px-5 py-3">
+                          <input
+                            type="number"
+                            value={sla.promised_minutes}
+                            onChange={(e) =>
+                              setSla({ ...sla, promised_minutes: Number(e.target.value) })
+                            }
+                            className="w-32 rounded border border-[#c3c4c7] bg-white px-3 py-1.5 text-xs font-bold focus:outline-none focus:border-[#2271b1]"
+                          />
+                        </td>
+                        <td className="px-5 py-3 text-[#646970]">
+                          Auto-syncs with Homepage Stat #1 and live countdown rings.
+                        </td>
+                      </tr>
+                      <tr className="hover:bg-[#f9f9f9]">
+                        <td className="px-5 py-3 font-semibold">Max Radius (km)</td>
+                        <td className="px-5 py-3">
+                          <input
+                            type="number"
+                            value={sla.max_radius_km}
+                            onChange={(e) =>
+                              setSla({ ...sla, max_radius_km: Number(e.target.value) })
+                            }
+                            className="w-32 rounded border border-[#c3c4c7] bg-white px-3 py-1.5 text-xs font-bold focus:outline-none focus:border-[#2271b1]"
+                          />
+                        </td>
+                        <td className="px-5 py-3 text-[#646970]">
+                          Maximum delivery distance from kitchen.
+                        </td>
+                      </tr>
+                      <tr className="hover:bg-[#f9f9f9]">
+                        <td className="px-5 py-3 font-semibold">Charge Delivery Fee</td>
+                        <td className="px-5 py-3">
+                          <label className="inline-flex items-center gap-2 cursor-pointer font-semibold">
+                            <input
+                              type="checkbox"
+                              checked={settings.sections.delivery_fee_enabled === true}
+                              onChange={(e) =>
+                                setSettings({
+                                  ...settings,
+                                  sections: {
+                                    ...settings.sections,
+                                    delivery_fee_enabled: e.target.checked,
+                                  },
+                                })
+                              }
+                              className="h-4 w-4 accent-[#2271b1]"
+                            />
+                            <span className={settings.sections.delivery_fee_enabled ? "text-[#1d2327]" : "text-emerald-700"}>
+                              {settings.sections.delivery_fee_enabled ? "Fee Enabled" : "Free Delivery (Default)"}
+                            </span>
+                          </label>
+                        </td>
+                        <td className="px-5 py-3 text-[#646970]">
+                          Turn ON to apply Base Fee below minimum free threshold.
+                        </td>
+                      </tr>
+                      <tr className="hover:bg-[#f9f9f9]">
+                        <td className="px-5 py-3 font-semibold">Delivery Base Fee (Rs.)</td>
+                        <td className="px-5 py-3">
+                          <input
+                            type="number"
+                            value={settings.delivery_base_fee}
+                            onChange={(e) =>
+                              setSettings({
+                                ...settings,
+                                delivery_base_fee: Number(e.target.value),
+                              })
+                            }
+                            className="w-32 rounded border border-[#c3c4c7] bg-white px-3 py-1.5 text-xs font-bold focus:outline-none focus:border-[#2271b1]"
+                          />
+                        </td>
+                        <td className="px-5 py-3 text-[#646970]">
+                          Charged when fee toggle is ON.
+                        </td>
+                      </tr>
+                      <tr className="hover:bg-[#f9f9f9]">
+                        <td className="px-5 py-3 font-semibold">Free Delivery Above (Rs.)</td>
+                        <td className="px-5 py-3">
+                          <input
+                            type="number"
+                            value={settings.free_delivery_above}
+                            onChange={(e) =>
+                              setSettings({
+                                ...settings,
+                                free_delivery_above: Number(e.target.value),
+                              })
+                            }
+                            className="w-32 rounded border border-[#c3c4c7] bg-white px-3 py-1.5 text-xs font-bold focus:outline-none focus:border-[#2271b1]"
+                          />
+                        </td>
+                        <td className="px-5 py-3 text-[#646970]">
+                          Orders equal to or above this amount get free delivery.
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </div>
