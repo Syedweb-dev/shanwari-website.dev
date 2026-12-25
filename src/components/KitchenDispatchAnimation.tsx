@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useEffect, useRef, useState } from "react";
 
 export interface KitchenDispatchPayload {
   id: string | number;
@@ -15,238 +14,787 @@ interface KitchenDispatchAnimationProps {
   hotelName?: string;
 }
 
-const MEAT_CHUNKS = [
-  { id: 0, x: -28, delay: 0.06, rot: -18, w: 22, h: 16, col: "#7c2d12" },
-  { id: 1, x: -6, delay: 0.14, rot: 22, w: 26, h: 18, col: "#9a3412" },
-  { id: 2, x: 20, delay: 0.22, rot: -12, w: 24, h: 16, col: "#6b2110" },
-  { id: 3, x: 4, delay: 0.30, rot: 35, w: 20, h: 14, col: "#853015" },
-  { id: 4, x: -16, delay: 0.36, rot: -28, w: 19, h: 14, col: "#a13a14" },
-];
+type Mat4 = Float32Array;
+
+function mat4Identity(): Mat4 {
+  const m = new Float32Array(16);
+  m[0] = 1;
+  m[5] = 1;
+  m[10] = 1;
+  m[15] = 1;
+  return m;
+}
+
+function mat4Multiply(a: Mat4, b: Mat4): Mat4 {
+  const out = new Float32Array(16);
+  for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < 4; r++) {
+      out[c * 4 + r] =
+        a[0 * 4 + r] * b[c * 4 + 0] +
+        a[1 * 4 + r] * b[c * 4 + 1] +
+        a[2 * 4 + r] * b[c * 4 + 2] +
+        a[3 * 4 + r] * b[c * 4 + 3];
+    }
+  }
+  return out;
+}
+
+function mat4Perspective(fovRad: number, aspect: number, near: number, far: number): Mat4 {
+  const f = 1.0 / Math.tan(fovRad / 2);
+  const nf = 1 / (near - far);
+  const out = new Float32Array(16);
+  out[0] = f / aspect;
+  out[5] = f;
+  out[10] = (far + near) * nf;
+  out[11] = -1;
+  out[14] = 2 * far * near * nf;
+  return out;
+}
+
+function mat4Translate(m: Mat4, x: number, y: number, z: number): Mat4 {
+  const t = mat4Identity();
+  t[12] = x;
+  t[13] = y;
+  t[14] = z;
+  return mat4Multiply(m, t);
+}
+
+function mat4RotateX(m: Mat4, rad: number): Mat4 {
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  const r = mat4Identity();
+  r[5] = c;
+  r[6] = s;
+  r[9] = -s;
+  r[10] = c;
+  return mat4Multiply(m, r);
+}
+
+function mat4RotateY(m: Mat4, rad: number): Mat4 {
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  const r = mat4Identity();
+  r[0] = c;
+  r[2] = -s;
+  r[8] = s;
+  r[10] = c;
+  return mat4Multiply(m, r);
+}
+
+function mat4RotateZ(m: Mat4, rad: number): Mat4 {
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  const r = mat4Identity();
+  r[0] = c;
+  r[1] = s;
+  r[4] = -s;
+  r[5] = c;
+  return mat4Multiply(m, r);
+}
+
+interface MeshData {
+  positions: Float32Array;
+  normals: Float32Array;
+  indices: Uint16Array;
+}
+
+function buildLathe(profile: Array<[number, number]>, radialSegs = 80): MeshData {
+  const pos: number[] = [];
+  const norm: number[] = [];
+  const idx: number[] = [];
+
+  for (let i = 0; i < profile.length; i++) {
+    const [r, y] = profile[i];
+    const prev = profile[Math.max(0, i - 1)];
+    const next = profile[Math.min(profile.length - 1, i + 1)];
+    const dr = next[0] - prev[0];
+    const dy = next[1] - prev[1];
+    const len = Math.hypot(dr, dy) || 1;
+    const nr = dy / len;
+    const ny = -dr / len;
+
+    for (let j = 0; j <= radialSegs; j++) {
+      const a = (j / radialSegs) * Math.PI * 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      pos.push(r * ca, y, r * sa);
+      norm.push(nr * ca, ny, nr * sa);
+    }
+  }
+
+  const stride = radialSegs + 1;
+  for (let i = 0; i < profile.length - 1; i++) {
+    for (let j = 0; j < radialSegs; j++) {
+      const a = i * stride + j;
+      const b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + (j + 1);
+      const d = i * stride + (j + 1);
+      idx.push(a, b, d, b, c, d);
+    }
+  }
+
+  return {
+    positions: new Float32Array(pos),
+    normals: new Float32Array(norm),
+    indices: new Uint16Array(idx),
+  };
+}
+
+function buildHalfTorus(
+  majorR: number,
+  minorR: number,
+  arcStart: number,
+  arcEnd: number,
+  uSegs = 28,
+  vSegs = 14
+): MeshData {
+  const pos: number[] = [];
+  const norm: number[] = [];
+  const idx: number[] = [];
+
+  for (let i = 0; i <= uSegs; i++) {
+    const u = arcStart + (i / uSegs) * (arcEnd - arcStart);
+    const cu = Math.cos(u);
+    const su = Math.sin(u);
+    for (let j = 0; j <= vSegs; j++) {
+      const v = (j / vSegs) * Math.PI * 2;
+      const cv = Math.cos(v);
+      const sv = Math.sin(v);
+      const x = (majorR + minorR * cv) * cu;
+      const y = (majorR + minorR * cv) * su;
+      const z = minorR * sv;
+      pos.push(x, y, z);
+      norm.push(cv * cu, cv * su, sv);
+    }
+  }
+
+  const stride = vSegs + 1;
+  for (let i = 0; i < uSegs; i++) {
+    for (let j = 0; j < vSegs; j++) {
+      const a = i * stride + j;
+      const b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + (j + 1);
+      const d = i * stride + (j + 1);
+      idx.push(a, b, d, b, c, d);
+    }
+  }
+
+  return {
+    positions: new Float32Array(pos),
+    normals: new Float32Array(norm),
+    indices: new Uint16Array(idx),
+  };
+}
+
+// Serving Tray Mesh (Hammered Copper/Steel Platter with Raised Rim)
+function buildTrayMesh(radialSegs = 48): MeshData {
+  const profile: Array<[number, number]> = [
+    [0.005, 0.0],
+    [0.52, 0.0],
+    [0.64, 0.07],
+    [0.68, 0.12],
+    [0.61, 0.11],
+    [0.50, 0.03],
+    [0.005, 0.03],
+  ];
+  return buildLathe(profile, radialSegs);
+}
+
+// Sculpted Organic 3D Chicken/Mutton Boti (Asymmetric seared chunk with realistic silhouette)
+function buildBotiMesh(seed = 1, latSegs = 12, lonSegs = 16): MeshData {
+  const pos: number[] = [];
+  const norm: number[] = [];
+  const idx: number[] = [];
+
+  for (let i = 0; i <= latSegs; i++) {
+    const theta = (i / latSegs) * Math.PI;
+    const st = Math.sin(theta);
+    const ct = Math.cos(theta);
+    for (let j = 0; j <= lonSegs; j++) {
+      const phi = (j / lonSegs) * Math.PI * 2;
+      const sp = Math.sin(phi);
+      const cp = Math.cos(phi);
+
+      const lump =
+        1.0 +
+        0.24 * Math.sin(phi * 2.0 + seed * 1.7) * st +
+        0.18 * Math.cos(theta * 3.0 + seed * 2.3) +
+        0.12 * Math.sin(phi * 3.0 - theta * 2.0 + seed);
+      const rx = 0.26 * lump;
+      const ry = 0.16 * lump;
+      const rz = 0.19 * lump;
+
+      const nx = st * cp;
+      const ny = ct;
+      const nz = st * sp;
+      pos.push(nx * rx, ny * ry, nz * rz);
+      norm.push(nx, ny, nz);
+    }
+  }
+
+  const stride = lonSegs + 1;
+  for (let i = 0; i < latSegs; i++) {
+    for (let j = 0; j < lonSegs; j++) {
+      const a = i * stride + j;
+      const b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + (j + 1);
+      const d = i * stride + (j + 1);
+      idx.push(a, b, d, b, c, d);
+    }
+  }
+
+  return {
+    positions: new Float32Array(pos),
+    normals: new Float32Array(norm),
+    indices: new Uint16Array(idx),
+  };
+}
+
+const MESH_VERT = `
+  attribute vec3 a_pos;
+  attribute vec3 a_norm;
+  uniform mat4 u_mvp;
+  uniform mat4 u_model;
+  varying vec3 v_norm;
+  varying vec3 v_worldPos;
+  varying vec3 v_localPos;
+  void main() {
+    vec4 wp = u_model * vec4(a_pos, 1.0);
+    v_worldPos = wp.xyz;
+    v_localPos = a_pos;
+    v_norm = mat3(u_model) * a_norm;
+    gl_Position = u_mvp * vec4(a_pos, 1.0);
+  }
+`;
+
+const MESH_FRAG = `
+  precision mediump float;
+  varying vec3 v_norm;
+  varying vec3 v_worldPos;
+  varying vec3 v_localPos;
+  uniform vec3 u_baseColor;
+  uniform vec3 u_rimColor;
+  uniform float u_fireBoost;
+  uniform float u_emissive;
+  uniform float u_isMeat;
+
+  void main() {
+    vec3 N = normalize(v_norm);
+    float grain = 0.5 + 0.5 * sin(v_localPos.x * 18.0 + v_localPos.y * 13.0) * cos(v_localPos.z * 16.0);
+    vec3 V = normalize(vec3(0.0, 0.35, 1.0));
+    vec3 keyL = normalize(vec3(0.45, 0.85, 0.65));
+    vec3 fireL = normalize(vec3(0.0, -1.0, 0.25));
+
+    float keyDiff = max(dot(N, keyL), 0.0);
+    float fireDiff = max(dot(N, fireL), 0.0) * u_fireBoost;
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.2);
+
+    vec3 H = normalize(keyL + V);
+    float spec = pow(max(dot(N, H), 0.0), u_isMeat > 0.5 ? 16.0 : 38.0);
+
+    vec3 baseCol = u_baseColor;
+    if (u_isMeat > 0.5) {
+      float charMask = smoothstep(0.42, 0.78, grain);
+      baseCol = mix(vec3(0.72, 0.28, 0.08), vec3(0.18, 0.06, 0.03), charMask * 0.6);
+    } else {
+      baseCol = u_baseColor * (0.9 + 0.16 * grain);
+    }
+
+    vec3 col = baseCol * (0.3 + 0.8 * keyDiff);
+    col += u_rimColor * fireDiff * 0.65;
+    col += vec3(1.0, 0.88, 0.65) * spec * (u_isMeat > 0.5 ? 0.3 : 0.5);
+    col += u_rimColor * fresnel * 0.3;
+    col += baseCol * u_emissive;
+
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+const FIRE_VERT = `
+  attribute vec2 a_pos;
+  varying vec2 v_uv;
+  void main() {
+    v_uv = a_pos * 0.5 + 0.5;
+    gl_Position = vec4(a_pos, 0.0, 1.0);
+  }
+`;
+
+const FIRE_FRAG = `
+  precision mediump float;
+  varying vec2 v_uv;
+  uniform float u_time;
+  uniform float u_intensity;
+
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+  }
+
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+      u.y
+    );
+  }
+
+  float fbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 2; i++) {
+      v += a * noise(p);
+      p *= 2.04;
+      a *= 0.5;
+    }
+    return v;
+  }
+
+  void main() {
+    vec2 uv = v_uv;
+    float xDist = abs(uv.x - 0.5) * 2.1;
+    float radialMask = smoothstep(0.78, 0.08, xDist);
+
+    vec2 p = vec2(uv.x * 5.2, uv.y * 3.0 - u_time * 2.9);
+    float n = fbm(p);
+
+    float flame = (1.0 - uv.y * 1.15) * radialMask + (n - 0.42) * 0.72 * radialMask;
+    flame = clamp(flame * u_intensity, 0.0, 1.3);
+
+    vec3 col = mix(vec3(0.0), vec3(0.88, 0.16, 0.02), smoothstep(0.08, 0.35, flame));
+    col = mix(col, vec3(1.0, 0.55, 0.06), smoothstep(0.35, 0.72, flame));
+    col = mix(col, vec3(1.0, 0.94, 0.62), smoothstep(0.72, 1.08, flame));
+
+    float alpha = smoothstep(0.10, 0.42, flame) * smoothstep(1.0, 0.42, uv.y) * radialMask;
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
 
 export default function KitchenDispatchAnimation({
   activeDispatch,
   targetRect,
 }: KitchenDispatchAnimationProps) {
-  const [flyTarget, setFlyTarget] = useState<{ x: number; y: number } | null>(null);
+  const webglRef = useRef<HTMLCanvasElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const dishRef = useRef<HTMLDivElement | null>(null);
+  const targetRectRef = useRef<DOMRect | null>(targetRect ?? null);
+  targetRectRef.current = targetRect ?? null;
+  const [phaseLabel, setPhaseLabel] = useState("Heating Wrought-Iron Karahi...");
 
   useEffect(() => {
-    if (!activeDispatch) {
-      setFlyTarget(null);
-      return;
-    }
+    if (!activeDispatch) return;
+    const canvas = webglRef.current;
+    if (!canvas) return;
+    let lastPhase = "";
+    const updatePhase = (lbl: string) => {
+      if (lbl !== lastPhase) {
+        lastPhase = lbl;
+        updatePhase(lbl);
+      }
+    };
 
-    const vw = typeof window !== "undefined" ? window.innerWidth : 1200;
-    const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const size = window.innerWidth < 640 ? 280 : 340;
+    canvas.width = size * dpr;
+    canvas.height = size * dpr;
 
-    // Aim at the floating Confirm Order pill (or bottom-right fallback if just mounted)
-    const tx = targetRect
-      ? targetRect.left + targetRect.width / 2
-      : vw - 115;
-    const ty = targetRect
-      ? targetRect.top + targetRect.height / 2
-      : vh - 76;
+    const gl = canvas.getContext("webgl", { alpha: true, antialias: true });
+    if (!gl) return;
 
-    // Start from center of viewport
-    const startX = vw / 2;
-    const startY = vh * 0.56;
+    const stageW = size;
+    const stageRightOffset = window.innerWidth < 640 ? 12 : 32;
+    const stageBottomOffset = window.innerWidth < 640 ? 112 : 128;
+    const stageCenterX = window.innerWidth - stageRightOffset - stageW / 2;
+    const stageCenterY = window.innerHeight - stageBottomOffset - stageW / 2;
 
-    const timer = setTimeout(() => {
-      setFlyTarget({ x: tx - startX, y: ty - startY });
-    }, 950);
+    const resolveDest = () => {
+      const pillEl = document.querySelector('[data-confirm-order-pill]');
+      const liveRect = pillEl ? pillEl.getBoundingClientRect() : targetRectRef.current;
+      if (liveRect && liveRect.width > 0 && liveRect.height > 0) {
+        return {
+          x: liveRect.left + liveRect.width / 2 - stageCenterX,
+          y: liveRect.top + liveRect.height / 2 - stageCenterY,
+        };
+      }
+      // Fallback: bottom-right floating Confirm Order pill location (NEVER top header)
+      const fbX = window.innerWidth - (window.innerWidth < 640 ? 112 : 132);
+      const fbY = window.innerHeight - (window.innerWidth < 640 ? 64 : 78);
+      return {
+        x: fbX - stageCenterX,
+        y: fbY - stageCenterY,
+      };
+    };
 
-    return () => clearTimeout(timer);
-  }, [activeDispatch, targetRect]);
+    const compileShader = (type: number, src: string) => {
+      const sh = gl.createShader(type)!;
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      return sh;
+    };
+
+    const createProgram = (vsSrc: string, fsSrc: string) => {
+      const prog = gl.createProgram()!;
+      gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, vsSrc));
+      gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+      gl.linkProgram(prog);
+      return prog;
+    };
+
+    const meshProg = createProgram(MESH_VERT, MESH_FRAG);
+    const fireProg = createProgram(FIRE_VERT, FIRE_FRAG);
+
+    const createBuffers = (mesh: MeshData) => {
+      const vbo = gl.createBuffer()!;
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh.positions, gl.STATIC_DRAW);
+
+      const nbo = gl.createBuffer()!;
+      gl.bindBuffer(gl.ARRAY_BUFFER, nbo);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh.normals, gl.STATIC_DRAW);
+
+      const ibo = gl.createBuffer()!;
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
+
+      return { vbo, nbo, ibo, count: mesh.indices.length };
+    };
+
+    // Authentic Deep Shinwari Wrought-Iron Karahi Profile (Smooth full bowl + rolled rim)
+    const karahiMesh = createBuffers(
+      buildLathe([
+        [0.01, -0.58],
+        [0.44, -0.54],
+        [0.84, -0.37],
+        [1.13, -0.09],
+        [1.26, 0.24],
+        [1.34, 0.29],
+        [1.35, 0.35],
+        [1.24, 0.35],
+        [1.16, 0.24],
+        [1.01, -0.08],
+        [0.72, -0.34],
+        [0.36, -0.47],
+        [0.01, -0.49],
+      ], 40)
+    );
+
+    const lidMesh = createBuffers(
+      buildLathe([
+        [1.26, 0.0],
+        [1.28, 0.05],
+        [1.12, 0.14],
+        [0.82, 0.29],
+        [0.44, 0.40],
+        [0.01, 0.44],
+      ], 40)
+    );
+
+    const sideHandleMesh = createBuffers(buildHalfTorus(0.23, 0.045, -0.35, Math.PI + 0.35));
+    const lidHandleMesh = createBuffers(buildHalfTorus(0.17, 0.036, 0, Math.PI));
+    const trayMesh = createBuffers(buildTrayMesh(32));
+    const botiMeshes = [
+      createBuffers(buildBotiMesh(1.2)),
+      createBuffers(buildBotiMesh(2.5)),
+      createBuffers(buildBotiMesh(3.9)),
+      createBuffers(buildBotiMesh(5.1)),
+      createBuffers(buildBotiMesh(6.4)),
+      createBuffers(buildBotiMesh(7.8)),
+    ];
+
+    const fireQuad = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, fireQuad);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+      gl.STATIC_DRAW
+    );
+
+    const aPosLoc = gl.getAttribLocation(meshProg, "a_pos");
+    const aNormLoc = gl.getAttribLocation(meshProg, "a_norm");
+    const uMvpLoc = gl.getUniformLocation(meshProg, "u_mvp");
+    const uModelLoc = gl.getUniformLocation(meshProg, "u_model");
+    const uBaseColorLoc = gl.getUniformLocation(meshProg, "u_baseColor");
+    const uRimColorLoc = gl.getUniformLocation(meshProg, "u_rimColor");
+    const uFireBoostLoc = gl.getUniformLocation(meshProg, "u_fireBoost");
+    const uEmissiveLoc = gl.getUniformLocation(meshProg, "u_emissive");
+    const uIsMeatLoc = gl.getUniformLocation(meshProg, "u_isMeat");
+
+    const fPosLoc = gl.getAttribLocation(fireProg, "a_pos");
+    const uTimeLoc = gl.getUniformLocation(fireProg, "u_time");
+    const uIntensityLoc = gl.getUniformLocation(fireProg, "u_intensity");
+
+    const drawMesh = (
+      buffers: ReturnType<typeof createBuffers>,
+      mvp: Mat4,
+      model: Mat4,
+      baseColor: [number, number, number],
+      rimColor: [number, number, number],
+      fireBoost: number,
+      emissive = 0,
+      isMeat = false
+    ) => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffers.vbo);
+      gl.enableVertexAttribArray(aPosLoc);
+      gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffers.nbo);
+      gl.enableVertexAttribArray(aNormLoc);
+      gl.vertexAttribPointer(aNormLoc, 3, gl.FLOAT, false, 0, 0);
+
+      gl.uniformMatrix4fv(uMvpLoc, false, mvp);
+      gl.uniformMatrix4fv(uModelLoc, false, model);
+      gl.uniform3fv(uBaseColorLoc, baseColor);
+      gl.uniform3fv(uRimColorLoc, rimColor);
+      gl.uniform1f(uFireBoostLoc, fireBoost);
+      gl.uniform1f(uEmissiveLoc, emissive);
+      gl.uniform1f(uIsMeatLoc, isMeat ? 1.0 : 0.0);
+
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.ibo);
+      gl.drawElements(gl.TRIANGLES, buffers.count, gl.UNSIGNED_SHORT, 0);
+    };
+
+    const easeOutCubic = (x: number) => 1 - Math.pow(1 - x, 3);
+    const easeInOutCubic = (x: number) =>
+      x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+
+    const TOTAL_MS = 1900;
+    const startTime = performance.now();
+    let rafId = 0;
+
+    const render = (now: number) => {
+      const elapsed = now - startTime;
+      const p = Math.min(elapsed / TOTAL_MS, 1);
+
+      if (p < 0.16) {
+        updatePhase("Heating Wrought-Iron Karahi...");
+      } else if (p < 0.52) {
+        updatePhase(`Searing ${activeDispatch.name}...`);
+      } else if (p < 0.68) {
+        updatePhase("Sealing Hot Karahi...");
+      } else {
+        updatePhase("Added to Your Order!");
+      }
+
+      if (stageRef.current) {
+        if (p < 0.12) {
+          const enter = easeOutCubic(p / 0.12);
+          stageRef.current.style.opacity = String(enter);
+          stageRef.current.style.transform = `translate3d(0px, 0px, 0px) scale(${0.8 + enter * 0.2})`;
+        } else if (p < 0.68) {
+          stageRef.current.style.opacity = "1";
+          stageRef.current.style.transform = "translate3d(0px, 0px, 0px) scale(1)";
+        } else {
+          const fly = easeInOutCubic((p - 0.68) / 0.32);
+          const dest = resolveDest();
+          const tx = dest.x * fly;
+          const ty = dest.y * fly;
+          const sc = 1 - fly * 0.85;
+          const op = p > 0.88 ? 1 - (p - 0.88) / 0.12 : 1;
+          stageRef.current.style.opacity = String(Math.max(0, op));
+          stageRef.current.style.transform = `translate3d(${tx}px, ${ty}px, 0px) scale(${sc})`;
+        }
+      }
+
+      // Dish card appears safely inside upper-left of stage
+      if (dishRef.current) {
+        if (p >= 0.05 && p <= 0.54) {
+          const dp = (p - 0.05) / 0.49;
+          const op = dp < 0.18 ? dp / 0.18 : dp > 0.8 ? (1 - dp) / 0.2 : 1;
+          dishRef.current.style.opacity = String(Math.max(0, op));
+          dishRef.current.style.transform = `scale(${0.94 + Math.sin(dp * Math.PI) * 0.08})`;
+        } else {
+          dishRef.current.style.opacity = "0";
+        }
+      }
+
+      // Lid opens 0..0.16, stays open 0.16..0.52, closes 0.52..0.67
+      let lidLift = 0;
+      let lidTilt = 0;
+      if (p < 0.16) {
+        const k = easeOutCubic(p / 0.16);
+        lidLift = k * 1.05;
+        lidTilt = -k * 0.30;
+      } else if (p < 0.52) {
+        lidLift = 1.05;
+        lidTilt = -0.30;
+      } else if (p < 0.67) {
+        const k = 1 - easeInOutCubic((p - 0.52) / 0.15);
+        lidLift = k * 1.05;
+        lidTilt = -k * 0.30;
+      }
+
+      const fireIntensity = p >= 0.35 && p < 0.72 ? 1.25 : 0.9;
+
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      // Fire beneath Karahi
+      gl.disable(gl.DEPTH_TEST);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(fireProg);
+      gl.bindBuffer(gl.ARRAY_BUFFER, fireQuad);
+      gl.enableVertexAttribArray(fPosLoc);
+      gl.vertexAttribPointer(fPosLoc, 2, gl.FLOAT, false, 0, 0);
+      gl.uniform1f(uTimeLoc, elapsed * 0.001);
+      gl.uniform1f(uIntensityLoc, fireIntensity);
+      gl.viewport(0, 0, canvas.width, Math.floor(canvas.height * 0.54));
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+      // 3D Karahi + Tray + Meat Botiyan (Camera pulled back to -6.2 so 100% fits inside frame)
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.enable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+      gl.useProgram(meshProg);
+
+      const proj = mat4Perspective((34 * Math.PI) / 180, 1, 0.1, 30);
+      let view = mat4Identity();
+      view = mat4Translate(view, 0.22, -0.18, -6.2);
+      view = mat4RotateX(view, 0.36);
+
+      const spinAngle = Math.sin(elapsed * 0.0014) * 0.18 + p * 0.25;
+      const baseModel = mat4RotateY(mat4Identity(), spinAngle);
+
+      const ironBase: [number, number, number] = [0.16, 0.14, 0.13];
+      const goldRim: [number, number, number] = [1.0, 0.72, 0.24];
+
+      drawMesh(
+        karahiMesh,
+        mat4Multiply(proj, mat4Multiply(view, baseModel)),
+        baseModel,
+        ironBase,
+        goldRim,
+        fireIntensity * 0.78
+      );
+
+      let leftHandle = mat4Translate(baseModel, -1.27, 0.27, 0);
+      leftHandle = mat4RotateZ(leftHandle, Math.PI * 0.38);
+      drawMesh(
+        sideHandleMesh,
+        mat4Multiply(proj, mat4Multiply(view, leftHandle)),
+        leftHandle,
+        [0.18, 0.16, 0.14],
+        goldRim,
+        fireIntensity * 0.45
+      );
+
+      let rightHandle = mat4Translate(baseModel, 1.27, 0.27, 0);
+      rightHandle = mat4RotateZ(rightHandle, -Math.PI * 0.38);
+      drawMesh(
+        sideHandleMesh,
+        mat4Multiply(proj, mat4Multiply(view, rightHandle)),
+        rightHandle,
+        [0.18, 0.16, 0.14],
+        goldRim,
+        fireIntensity * 0.45
+      );
+
+      // 3D Serving Tray lifting from dish card (upper-left) and pouring sculpted botiyan into Karahi
+      if (p >= 0.10 && p <= 0.52) {
+        const tp = (p - 0.10) / 0.42;
+        const moveK = easeInOutCubic(Math.min(1, tp * 1.45));
+        const trayX = -1.65 + moveK * 1.45;
+        const trayY = 0.85 + Math.sin(Math.min(1, tp * 1.35) * Math.PI) * 0.55;
+        const tiltK = tp > 0.42 ? Math.min(1, (tp - 0.42) / 0.28) : 0;
+        const trayTilt = -tiltK * 0.68;
+
+        let trayModel = mat4Translate(baseModel, trayX, trayY, 0.18);
+        trayModel = mat4RotateZ(trayModel, trayTilt);
+        drawMesh(
+          trayMesh,
+          mat4Multiply(proj, mat4Multiply(view, trayModel)),
+          trayModel,
+          [0.54, 0.37, 0.21],
+          [0.98, 0.76, 0.38],
+          0.30
+        );
+
+        const botiOffsets: Array<[number, number, number]> = [
+          [-0.22, 0.08, 0.08],
+          [0.06, 0.10, -0.10],
+          [0.22, 0.09, 0.09],
+          [-0.10, 0.12, 0.14],
+          [0.11, 0.10, 0.02],
+          [-0.02, 0.13, -0.02],
+        ];
+        botiOffsets.forEach(([bx, by, bz], idx) => {
+          const dropK =
+            tp > 0.44
+              ? easeInOutCubic(Math.min(1, Math.max(0, tp - 0.44 - idx * 0.035) / 0.32))
+              : 0;
+          const bX = trayX + bx * (1 - dropK * 0.55) + dropK * 0.22;
+          const bY = trayY + by - dropK * (trayY - 0.06);
+          const bZ = 0.18 + bz * (1 - dropK * 0.45);
+          let bModel = mat4Translate(baseModel, bX, bY, bZ);
+          bModel = mat4RotateY(bModel, idx * 1.05 + dropK * 1.6);
+          bModel = mat4RotateX(bModel, dropK * 1.2);
+          drawMesh(
+            botiMeshes[idx],
+            mat4Multiply(proj, mat4Multiply(view, bModel)),
+            bModel,
+            [0.52, 0.20, 0.08],
+            [0.95, 0.55, 0.18],
+            fireIntensity * 0.5,
+            0.05,
+            true
+          );
+        });
+      }
+
+      let lidModel = mat4Translate(baseModel, 0, 0.29 + lidLift, 0);
+      lidModel = mat4RotateX(lidModel, lidTilt);
+      drawMesh(
+        lidMesh,
+        mat4Multiply(proj, mat4Multiply(view, lidModel)),
+        lidModel,
+        [0.16, 0.15, 0.15],
+        goldRim,
+        fireIntensity * 0.35
+      );
+
+      const lidTopHandle = mat4Translate(lidModel, 0, 0.41, 0);
+      drawMesh(
+        lidHandleMesh,
+        mat4Multiply(proj, mat4Multiply(view, lidTopHandle)),
+        lidTopHandle,
+        [0.64, 0.47, 0.19],
+        [1.0, 0.86, 0.42],
+        0.2
+      );
+
+      if (p < 1) {
+        rafId = requestAnimationFrame(render);
+      }
+    };
+
+    rafId = requestAnimationFrame(render);
+    return () => cancelAnimationFrame(rafId);
+  }, [activeDispatch?.id]);
+
+  if (!activeDispatch) return null;
 
   return (
-    <AnimatePresence>
-      {activeDispatch && (
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 z-[110] pointer-events-none flex items-center justify-center overflow-hidden"
-        >
-          <motion.div
-            key={activeDispatch.id}
-            initial={{ opacity: 0, scale: 0.72, y: 80, x: 0 }}
-            animate={
-              flyTarget
-                ? {
-                    x: flyTarget.x,
-                    y: flyTarget.y,
-                    scale: 0.16,
-                    rotate: 18,
-                    opacity: 0.05,
-                  }
-                : {
-                    opacity: 1,
-                    scale: 1,
-                    y: 28,
-                    x: 0,
-                    rotate: 0,
-                  }
-            }
-            exit={{ opacity: 0 }}
-            transition={
-              flyTarget
-                ? { duration: 0.78, ease: [0.32, 0, 0.24, 1] }
-                : { type: "spring", stiffness: 280, damping: 22 }
-            }
-            className="relative flex flex-col items-center justify-center"
-          >
-            {/* Soft warm fire glow underneath the karahi */}
-            <motion.div
-              initial={{ opacity: 0.2, scale: 0.85 }}
-              animate={{ opacity: [0.45, 0.85, 0.5], scale: [0.95, 1.12, 1] }}
-              transition={{ duration: 0.9, repeat: 1 }}
-              className="absolute -bottom-3 w-40 h-14 rounded-full blur-2xl"
-              style={{
-                background:
-                  "radial-gradient(ellipse at center, rgba(251,146,60,0.85) 0%, rgba(234,88,12,0.45) 55%, transparent 100%)",
-              }}
-            />
+    <div
+      aria-live="polite"
+      className="fixed inset-0 pointer-events-none z-[90] overflow-hidden"
+    >
+      <div className="absolute inset-0 bg-black/15" />
 
-            {/* Rising Steam Wisps */}
-            <div className="relative w-40 h-20 -mb-6 flex items-end justify-center gap-4">
-              {[-18, 0, 18].map((offset, idx) => (
-                <motion.span
-                  key={idx}
-                  initial={{ opacity: 0, y: 18, scale: 0.5 }}
-                  animate={{
-                    opacity: [0, 0.55, 0],
-                    y: [-4, -36 - idx * 8, -56],
-                    scale: [0.6, 1.3, 1.7],
-                    x: [0, offset * 0.4, offset * 0.7],
-                  }}
-                  transition={{
-                    duration: 0.95,
-                    delay: 0.35 + idx * 0.08,
-                    ease: "easeOut",
-                  }}
-                  className="block w-8 h-8 rounded-full bg-amber-50/35 blur-md"
-                />
-              ))}
-            </div>
+      <div
+        ref={stageRef}
+        style={{ opacity: 0, willChange: "transform, opacity" }}
+        className="fixed right-3 sm:right-8 bottom-28 sm:bottom-32 w-[280px] h-[280px] sm:w-[340px] sm:h-[340px] flex items-center justify-center"
+      >
+        <canvas ref={webglRef} className="w-full h-full" />
 
-            {/* Dropping Sizzling Meat Chunks (NO product photo!) */}
-            <div className="relative w-44 h-24 -mb-12 z-20 flex items-end justify-center">
-              {MEAT_CHUNKS.map((chunk) => (
-                <motion.div
-                  key={chunk.id}
-                  initial={{ y: -110, x: chunk.x, opacity: 0, rotate: chunk.rot * 2, scale: 0.9 }}
-                  animate={{
-                    y: [-110, 6, -4, 4],
-                    x: chunk.x,
-                    opacity: [0, 1, 1, 1],
-                    rotate: chunk.rot,
-                    scale: [0.95, 1.05, 0.98, 1],
-                  }}
-                  transition={{
-                    duration: 0.52,
-                    delay: chunk.delay,
-                    times: [0, 0.65, 0.85, 1],
-                    ease: "easeIn",
-                  }}
-                  style={{
-                    width: chunk.w,
-                    height: chunk.h,
-                    background: `radial-gradient(circle at 35% 30%, #c2410c 0%, ${chunk.col} 62%, #431407 100%)`,
-                    boxShadow: "inset 0 2px 3px rgba(255,200,150,0.35), 0 4px 8px rgba(0,0,0,0.45)",
-                  }}
-                  className="absolute bottom-3 rounded-[45%_55%_50%_50%/55%_45%_55%_45%]"
-                />
-              ))}
 
-              {/* Tiny sizzling gold sparks when meat hits hot iron */}
-              {[0, 1, 2, 3, 4, 5].map((s) => (
-                <motion.span
-                  key={`sp-${s}`}
-                  initial={{ opacity: 0, scale: 0, x: 0, y: 0 }}
-                  animate={{
-                    opacity: [0, 1, 0],
-                    scale: [0.4, 1.2, 0.2],
-                    x: (s - 2.5) * 18,
-                    y: -(18 + (s % 3) * 14),
-                  }}
-                  transition={{ duration: 0.42, delay: 0.42 + s * 0.03, ease: "easeOut" }}
-                  className="absolute bottom-4 h-2 w-2 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.95)]"
-                />
-              ))}
-            </div>
 
-            {/* Hammered Iron Karahi Wok SVG */}
-            <motion.svg
-              viewBox="0 0 220 110"
-              className="relative z-30 w-44 sm:w-52 h-auto drop-shadow-[0_18px_32px_rgba(0,0,0,0.75)]"
-              animate={{ rotate: [0, -2.5, 2, 0] }}
-              transition={{ duration: 0.55, delay: 0.35 }}
-            >
-              <defs>
-                <linearGradient id="karahiIron" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#3a3330" />
-                  <stop offset="45%" stopColor="#1e1917" />
-                  <stop offset="100%" stopColor="#0f0c0b" />
-                </linearGradient>
-                <linearGradient id="karahiRim" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor="#d97706" />
-                  <stop offset="50%" stopColor="#fcd34d" />
-                  <stop offset="100%" stopColor="#b45309" />
-                </linearGradient>
-                <radialGradient id="karahiGravy" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#b45309" />
-                  <stop offset="55%" stopColor="#7c2d12" />
-                  <stop offset="100%" stopColor="#431407" />
-                </radialGradient>
-              </defs>
-
-              {/* Left & Right Ear Handles */}
-              <path
-                d="M28 42 C10 42, 6 26, 22 22 C30 20, 34 26, 36 32"
-                fill="none"
-                stroke="#292524"
-                strokeWidth="7"
-                strokeLinecap="round"
-              />
-              <path
-                d="M192 42 C210 42, 214 26, 198 22 C190 20, 186 26, 184 32"
-                fill="none"
-                stroke="#292524"
-                strokeWidth="7"
-                strokeLinecap="round"
-              />
-
-              {/* Karahi Bowl Body */}
-              <path
-                d="M24 38 C28 90, 68 104, 110 104 C152 104, 192 90, 196 38 Z"
-                fill="url(#karahiIron)"
-                stroke="#44403c"
-                strokeWidth="1.5"
-              />
-
-              {/* Specular metallic reflection on side */}
-              <path
-                d="M44 50 C52 78, 76 92, 102 94"
-                fill="none"
-                stroke="rgba(255,255,255,0.14)"
-                strokeWidth="4"
-                strokeLinecap="round"
-              />
-
-              {/* Inner simmering masala oil ring */}
-              <ellipse cx="110" cy="38" rx="82" ry="15" fill="url(#karahiGravy)" />
-
-              {/* Glowing brass/gold lip rim */}
-              <ellipse
-                cx="110"
-                cy="38"
-                rx="86"
-                ry="16"
-                fill="none"
-                stroke="url(#karahiRim)"
-                strokeWidth="3.5"
-              />
-            </motion.svg>
-          </motion.div>
+        <div className="absolute bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap px-4 py-1.5 rounded-full bg-black/80 border border-amber-500/45 text-amber-300 text-xs font-bold tracking-wide shadow-lg">
+          {phaseLabel}
         </div>
-      )}
-    </AnimatePresence>
+      </div>
+    </div>
   );
 }

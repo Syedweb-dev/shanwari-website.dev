@@ -360,6 +360,7 @@ export default function Navbar({
           >
             <motion.button
               ref={cartIconRef}
+              data-confirm-order-pill="true"
               type="button"
               onClick={() => {
                 if (draggedRef.current) return;
