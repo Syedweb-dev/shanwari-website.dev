@@ -624,7 +624,11 @@ export default function HomePage() {
       <CinematicDeckStage
         hotelName={settings.hotel_name}
         promisedMinutes={sla.promised_minutes}
-        videoSrc="/videos/hero-walkin.mp4"
+        heroHeadline={settings.sections.hero?.headline}
+        heroSubheadline={settings.sections.hero?.subheadline}
+        heroImages={settings.sections.hero?.images}
+        settings={settings}
+        sla={sla}
         menuProducts={
           filteredMenu.length > 0
             ? filteredMenu

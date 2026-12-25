@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowRight,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Flame,
@@ -13,13 +14,19 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { Product } from "@/lib/types";
+import { Product, SiteSettings, SlaSettings } from "@/lib/types";
 import { formatRs } from "@/lib/utils";
+import HeroFireBase from "./HeroFireBase";
+import StatsStrip from "./StatsStrip";
 
 interface CinematicDeckStageProps {
   hotelName: string;
   promisedMinutes?: number;
-  videoSrc?: string;
+  heroHeadline?: string;
+  heroSubheadline?: string;
+  heroImages?: string[];
+  settings?: SiteSettings;
+  sla?: SlaSettings;
   menuProducts: Product[];
   dealProducts: Product[];
   specialProducts: Product[];
@@ -30,8 +37,15 @@ interface CinematicDeckStageProps {
   onOpenDealsDrawer?: () => void;
 }
 
+const DEFAULT_HERO_IMAGES = [
+  "/images/bg-charcoal-stage.jpg",
+  "/images/dastarkhwan-table.jpg",
+  "/images/bg-deals-stage.jpg",
+];
+
 interface DishLayerProps {
   active: boolean;
+  stepNumber: string;
   heading: string;
   subtitle: string;
   bgImageSrc: string;
@@ -42,11 +56,8 @@ interface DishLayerProps {
   actionHref?: string;
   actionLabel?: string;
   onOrder: (p: Product) => void;
-  /** Layer-relative progress 0 -> 1 inside its DYNAMIC weighted height */
   localProgress: number;
-  /** Share of this layer dedicated to the centered heading splash (computed dynamically) */
   headingFrac: number;
-  /** Share of this layer dedicated to holding the final dish cleanly (computed dynamically) */
   holdFrac: number;
 }
 
@@ -54,6 +65,7 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 function DeckDishLayer({
   active,
+  stepNumber,
   heading,
   subtitle,
   bgImageSrc,
@@ -73,7 +85,6 @@ function DeckDishLayer({
   const [query, setQuery] = useState("");
   const manualRef = useRef(false);
 
-  // Reset cleanly to #01 whenever re-entering this layer
   useEffect(() => {
     if (!active) {
       manualRef.current = false;
@@ -90,17 +101,15 @@ function DeckDishLayer({
     : products;
   const count = visibleProducts.length;
 
-  // Dynamic beats inside this section:
-  // 1) Centered Heading Splash: [0, headingFrac]
-  // 2) Sequential Dishes #01..#N: [headingFrac, 1 - holdFrac]
-  // 3) Crisp Hold Beat on Final Dish: [1 - holdFrac, 1]
+  // Beat 1: Simple, clear Section Announcement (0 -> headingFrac)
+  // Beat 2: Items appear strictly starting at #01
+  // Beat 3: Clean hold beat on final dish
   const fadeOutEnd = Math.max(0.08, headingFrac);
-  const introTitleOnly = 1 - clamp01((localProgress - fadeOutEnd * 0.65) / (fadeOutEnd * 0.35));
-  const itemsReveal = clamp01((localProgress - fadeOutEnd * 0.78) / 0.08);
+  const introOnly = 1 - clamp01((localProgress - fadeOutEnd * 0.62) / (fadeOutEnd * 0.38));
+  const itemsReveal = clamp01((localProgress - fadeOutEnd * 0.74) / 0.08);
   const itemsSpan = Math.max(0.15, 1 - headingFrac - holdFrac);
   const itemScrollProgress = clamp01((localProgress - headingFrac) / itemsSpan);
 
-  // Smooth step index + intra-step fill (0 -> 1) so users FEEL when the next dish is coming
   const exactStep = count > 1 ? itemScrollProgress * count : 0;
   const scrollIdx = count > 1 ? Math.min(count - 1, Math.max(0, Math.floor(exactStep))) : 0;
   const stepFill = count > 1 ? clamp01(exactStep - scrollIdx) : 1;
@@ -174,29 +183,41 @@ function DeckDishLayer({
         style={{ background: tint }}
       />
 
-      {/* Beat 1: Dedicated Centered Title Splash (alone before items appear) */}
+      {/* Beat 1: Simple, editorial Section Announcement — clearly tells user what's next */}
       <div
         className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center px-6 text-center will-change-[opacity,transform]"
         style={{
-          opacity: introTitleOnly,
-          transform: `scale(${0.95 + introTitleOnly * 0.05})`,
-          visibility: introTitleOnly > 0.01 ? "visible" : "hidden",
+          opacity: introOnly,
+          transform: `translate3d(0, ${(1 - introOnly) * -18}px, 0) scale(${0.96 + introOnly * 0.04})`,
+          visibility: introOnly > 0.01 ? "visible" : "hidden",
         }}
       >
-        <h2 className="font-display text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-white drop-shadow-2xl">
+        <div
+          className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/50 px-4 py-1 text-[11px] font-bold uppercase tracking-[0.26em]"
+          style={{ color: accent }}
+        >
+          <span>{stepNumber}</span>
+          <span className="h-1 w-1 rounded-full bg-white/40" />
+          <span>Up Next</span>
+        </div>
+        <h2 className="mt-4 font-display text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-white drop-shadow-2xl">
           {heading}
         </h2>
-        <p className="mt-3 max-w-xl text-sm sm:text-base text-white/85">
+        <div
+          className="mt-4 h-[2px] w-20 rounded-full opacity-90"
+          style={{ backgroundColor: accent }}
+        />
+        <p className="mt-4 max-w-xl text-sm sm:text-base text-white/85 leading-relaxed">
           {subtitle}
         </p>
       </div>
 
-      {/* Beat 2–3: Sequential Dish Showcase with live step progress pills */}
+      {/* Beat 2–3: In-place Dish Showcase */}
       <div
         className="relative z-10 mx-auto w-full max-w-6xl px-5 sm:px-8 pt-16 sm:pt-20 pb-8 flex flex-col justify-center will-change-[opacity,transform]"
         style={{
           opacity: itemsReveal,
-          transform: `translate3d(0, ${(1 - itemsReveal) * 22}px, 0)`,
+          transform: `translate3d(0, ${(1 - itemsReveal) * 20}px, 0)`,
           visibility: itemsReveal > 0.01 ? "visible" : "hidden",
           pointerEvents: itemsReveal > 0.5 && active ? "auto" : "none",
         }}
@@ -223,7 +244,7 @@ function DeckDishLayer({
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-10 items-center">
             <div className="lg:col-span-5 order-2 lg:order-1 text-center lg:text-left space-y-2.5">
-              {/* Visual Step Progress Bar so users ALWAYS see which dish is active & what's next */}
+              {/* Counter + filling step progress pills */}
               <div className="flex flex-col items-center lg:items-start gap-1.5">
                 <div className="inline-flex items-center gap-2 rounded-full bg-black/55 border border-white/15 px-3 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-amber-200">
                   <span>
@@ -246,7 +267,7 @@ function DeckDishLayer({
                           type="button"
                           onClick={() => jumpItem(i)}
                           aria-label={`Dish ${i + 1}: ${p.name}`}
-                          className="relative h-1.5 flex-1 rounded-full bg-white/20 overflow-hidden transition-all"
+                          className="relative h-1.5 flex-1 rounded-full bg-white/20 overflow-hidden"
                         >
                           <span
                             className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-150"
@@ -269,10 +290,10 @@ function DeckDishLayer({
               <AnimatePresence mode="wait">
                 <motion.div
                   key={`${current.id}-meta`}
-                  initial={{ opacity: 0, y: 12, x: dir * 16 }}
-                  animate={{ opacity: 1, y: 0, x: 0 }}
-                  exit={{ opacity: 0, y: -10, x: dir * -16 }}
-                  transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
                   className="space-y-2"
                 >
                   <h3 className="font-display text-2xl sm:text-4xl font-extrabold text-white leading-tight drop-shadow">
@@ -385,10 +406,10 @@ function DeckDishLayer({
               <AnimatePresence mode="wait">
                 <motion.div
                   key={`${current.id}-dish`}
-                  initial={{ opacity: 0, x: dir * 56, scale: 0.92 }}
+                  initial={{ opacity: 0, x: dir * 44, scale: 0.94 }}
                   animate={{ opacity: 1, x: 0, scale: 1 }}
-                  exit={{ opacity: 0, x: dir * -56, scale: 0.92 }}
-                  transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+                  exit={{ opacity: 0, x: dir * -44, scale: 0.94 }}
+                  transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
                   onClick={() => onOrder(current)}
                   className={`relative cursor-pointer overflow-hidden shadow-[0_32px_70px_-14px_rgba(0,0,0,0.88)] ring-4 ring-white/15 transition-transform duration-300 hover:scale-[1.03] ${shapeClass}`}
                 >
@@ -408,16 +429,21 @@ function DeckDishLayer({
 }
 
 /**
- * Dynamic item-count weighted Stage Deck:
- *  - Every section gets height proportional to its REAL product count (NO dead empty scroll on 1-item sections,
- *    NO rushed skipping on multi-item sections!).
- *  - Hero video uses a silent WebView/iOS/Android primer + native play-button suppression + poster layer
- *    so mobile APK/WebView NEVER displays a blank box or play button icon.
+ * Unified Mobile + Desktop Locked 100vh Stage Deck:
+ *  - ZERO video tags / ZERO buffering / 100% IDENTICAL on Mobile Web, Android APK & Desktop!
+ *  - Layer 0: Hero Fire Base (live WebGL flames) + Admin-editable Image Slideshow + Stats Strip
+ *  - Layer 1: 01 · Full Kitchen Menu (simple slide/dissolve right OVER Hero, zero black gap!)
+ *  - Layer 2: 02 · Our Deals
+ *  - Layer 3: 03 · Chef's Signature Cuts
  */
 export default function CinematicDeckStage({
   hotelName,
   promisedMinutes = 35,
-  videoSrc = "/videos/hero-walkin.mp4",
+  heroHeadline = "Authentic Peshawari Karahi, Served Hot.",
+  heroSubheadline = "Cooked live over glowing charcoal embers with fresh tomatoes, rock salt & zero shortcuts.",
+  heroImages,
+  settings,
+  sla,
   menuProducts,
   dealProducts,
   specialProducts,
@@ -427,27 +453,31 @@ export default function CinematicDeckStage({
   onOpenDealsDrawer,
 }: CinematicDeckStageProps) {
   const outerRef = useRef<HTMLDivElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const primedRef = useRef(false);
-  const [videoReady, setVideoReady] = useState(false);
-  const [hasFrame, setHasFrame] = useState(false);
-  const [videoFailed, setVideoFailed] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [slideIdx, setSlideIdx] = useState(0);
 
+  const slides = useMemo(() => {
+    const cleaned = (heroImages || []).filter(
+      (u) => typeof u === "string" && u.trim().length > 0
+    );
+    return cleaned.length > 0 ? cleaned : DEFAULT_HERO_IMAGES;
+  }, [heroImages]);
+
+  // Smooth auto-crossfade slideshow for Hero images (works identically everywhere)
   useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 768);
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
-  }, []);
+    if (slides.length <= 1) return;
+    const t = setInterval(() => {
+      setSlideIdx((p) => (p + 1) % slides.length);
+    }, 5200);
+    return () => clearInterval(t);
+  }, [slides.length]);
 
-  // Dynamic timeline weights (ZERO black gap — layers blend seamlessly inside each other)
+  // Dynamic timeline weights — zero black gap between sections
   const timeline = useMemo(() => {
-    const heroVh = 105;
-    const headVh = 44;
+    const heroVh = 100;
+    const headVh = 48;
     const perItemVh = 66;
-    const holdVh = 22;
+    const holdVh = 24;
 
     const menuCount = Math.max(1, menuProducts.length);
     const dealCount = Math.max(1, dealProducts.length);
@@ -483,28 +513,6 @@ export default function CinematicDeckStage({
     };
   }, [menuProducts.length, dealProducts.length, specialProducts.length]);
 
-  // One-shot silent primer unlocks frame decoding on iOS Safari, Android Chrome & Android APK WebView
-  const primeVideo = useCallback(() => {
-    if (primedRef.current || videoFailed) return;
-    const vid = videoRef.current;
-    if (!vid) return;
-    primedRef.current = true;
-    try {
-      vid.muted = true;
-      const p = vid.play();
-      if (p && typeof p.then === "function") {
-        p.then(() => {
-          vid.pause();
-          setHasFrame(true);
-        }).catch(() => {
-          primedRef.current = false;
-        });
-      }
-    } catch {
-      primedRef.current = false;
-    }
-  }, [videoFailed]);
-
   useEffect(() => {
     const outer = outerRef.current;
     if (!outer) return;
@@ -518,41 +526,16 @@ export default function CinematicDeckStage({
       const rect = outer.getBoundingClientRect();
       const scrollable = Math.max(1, outer.offsetHeight - window.innerHeight);
       targetP = clamp01(-rect.top / scrollable);
-      if (!primedRef.current && targetP > 0.002) {
-        primeVideo();
-      }
       if (rafId === null) rafId = requestAnimationFrame(tick);
     };
 
     const tick = () => {
       const diff = targetP - smoothP;
-      smoothP = Math.abs(diff) < 0.0012 ? targetP : smoothP + diff * 0.14;
+      smoothP = Math.abs(diff) < 0.0012 ? targetP : smoothP + diff * 0.16;
 
       if (Math.abs(smoothP - lastCommittedP) >= 0.0015 || smoothP === targetP) {
         lastCommittedP = smoothP;
         setProgress(smoothP);
-      }
-
-      // Smooth scroll-scrubbing on desktop (mobile/APK uses zero-lag local scroll-linked cinematic frames)
-      const vid = videoRef.current;
-      if (
-        !isMobile &&
-        vid &&
-        videoReady &&
-        vid.duration &&
-        Number.isFinite(vid.duration) &&
-        !vid.seeking
-      ) {
-        const vp = clamp01(smoothP / Math.max(0.08, timeline.heroEnd));
-        const targetTime = vp * Math.max(0, vid.duration - 0.06);
-        if (Math.abs(vid.currentTime - targetTime) > 0.04) {
-          try {
-            vid.currentTime = targetTime;
-            if (!hasFrame && vid.readyState >= 2) setHasFrame(true);
-          } catch {
-            // ignore seek contention
-          }
-        }
       }
 
       if (Math.abs(targetP - smoothP) >= 0.0012) {
@@ -562,34 +545,21 @@ export default function CinematicDeckStage({
       }
     };
 
-    const onFirstGesture = () => primeVideo();
-
     readScroll();
     window.addEventListener("scroll", readScroll, { passive: true });
     window.addEventListener("resize", readScroll, { passive: true });
-    window.addEventListener("touchstart", onFirstGesture, { passive: true, once: true });
-    window.addEventListener("pointerdown", onFirstGesture, { passive: true, once: true });
     return () => {
       window.removeEventListener("scroll", readScroll);
       window.removeEventListener("resize", readScroll);
-      window.removeEventListener("touchstart", onFirstGesture);
-      window.removeEventListener("pointerdown", onFirstGesture);
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
-  }, [videoReady, hasFrame, isMobile, primeVideo, timeline.heroEnd]);
+  }, []);
 
-  // Seamless overlapping dissolve — new layer emerges directly OVER previous layer (ZERO black gap!)
+  // Seamless overlapping dissolve — new layer rises smoothly OVER previous layer (ZERO black gap)
   const fadeW = 0.032;
-  const heroOpacity = 1;
-
   const menuIn = clamp01((progress - (timeline.menuStart - fadeW * 0.5)) / fadeW);
-  const menuOpacity = menuIn;
-
   const dealIn = clamp01((progress - (timeline.dealStart - fadeW * 0.5)) / fadeW);
-  const dealOpacity = dealIn;
-
   const specIn = clamp01((progress - (timeline.specStart - fadeW * 0.5)) / fadeW);
-  const specOpacity = specIn;
 
   const activeStage =
     progress >= timeline.specStart
@@ -619,88 +589,59 @@ export default function CinematicDeckStage({
       aria-label="Interactive showcase"
     >
       <div className="sticky top-0 h-screen w-full overflow-hidden bg-[#120d09]">
-        {/* LAYER 0: Hero Waiter-Menu Video (scroll-scrubbed, zero native play button on APK/mobile) */}
+        {/* LAYER 0: Hero Fire Base + Admin-Editable Slideshow + Stats Strip */}
         <div
-          className="absolute inset-0 z-0 will-change-[opacity,transform]"
+          className="absolute inset-0 z-0 flex flex-col justify-between"
           style={{
-            opacity: heroOpacity,
             visibility: menuIn < 0.99 ? "visible" : "hidden",
-            transform: `scale(${1 + clamp01(progress / Math.max(0.08, timeline.heroEnd)) * 0.06})`,
           }}
         >
-          {/* Instant 60fps scroll-driven hero backdrop for mobile/APK (zero buffering, zero play button) */}
-          <img
-            src="/images/bg-charcoal-stage.jpg"
-            alt={hotelName}
-            className="absolute inset-0 h-full w-full object-cover will-change-transform"
-            style={{
-              opacity: isMobile ? 1 - clamp01((progress / Math.max(0.08, timeline.heroEnd)) * 1.15) : 0,
-              transform: `scale(${1.02 + clamp01(progress / Math.max(0.08, timeline.heroEnd)) * 0.1})`,
-            }}
-          />
-          <img
-            src="/images/dastarkhwan-table.jpg"
-            alt={hotelName}
-            className="absolute inset-0 h-full w-full object-cover will-change-transform"
-            style={{
-              opacity: isMobile ? clamp01((progress / Math.max(0.08, timeline.heroEnd)) * 1.15) : 1,
-              transform: `scale(${1.0 + clamp01(progress / Math.max(0.08, timeline.heroEnd)) * 0.08})`,
-            }}
-          />
+          {/* Background Image Slideshow */}
+          <div className="absolute inset-0 overflow-hidden">
+            <AnimatePresence mode="sync">
+              <motion.img
+                key={`${slides[slideIdx]}-${slideIdx}`}
+                src={slides[slideIdx]}
+                alt={hotelName}
+                initial={{ opacity: 0, scale: 1.06 }}
+                animate={{ opacity: 0.72, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 1.2, ease: "easeInOut" }}
+                className="absolute inset-0 h-full w-full object-cover"
+              />
+            </AnimatePresence>
+            {/* Dark warm overlay for crisp text readability */}
+            <div className="absolute inset-0 bg-gradient-to-b from-black/65 via-black/35 to-[#120d09]" />
+            {/* Iconic Live Fire Shader Base */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] opacity-85 mix-blend-screen">
+              <HeroFireBase />
+            </div>
+          </div>
 
-          {!isMobile && !videoFailed && (
-            <video
-              ref={videoRef}
-              src={videoSrc}
-              poster="/images/dastarkhwan-table.jpg"
-              muted
-              playsInline
-              controls={false}
-              disablePictureInPicture
-              disableRemotePlayback
-              preload="auto"
-              onLoadedMetadata={() => {
-                setVideoReady(true);
-                primeVideo();
-              }}
-              onLoadedData={() => setHasFrame(true)}
-              onError={() => setVideoFailed(true)}
-              className={`hero-scrub-video absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
-                hasFrame ? "opacity-100" : "opacity-0"
-              }`}
-              {...({
-                "webkit-playsinline": "true",
-                "x5-playsinline": "true",
-                "x5-video-player-type": "h5",
-              } as Record<string, string>)}
-            />
-          )}
-
-          <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/25 to-black/70" />
-
+          {/* Center Hero Content */}
           <div
-            className="absolute inset-0 flex flex-col items-center justify-center px-5 text-center will-change-[opacity,transform]"
+            className="relative z-10 flex-1 flex flex-col items-center justify-center px-5 pt-20 text-center will-change-[opacity,transform]"
             style={{
-              opacity: clamp01(1 - (progress / Math.max(0.06, timeline.heroEnd)) * 2.2),
-              transform: `translate3d(0, ${-progress * 140}px, 0)`,
-              pointerEvents: activeStage === 0 && progress < timeline.heroEnd * 0.35 ? "auto" : "none",
+              opacity: clamp01(1 - (progress / Math.max(0.05, timeline.heroEnd)) * 1.4),
+              transform: `translate3d(0, ${-progress * 90}px, 0)`,
+              pointerEvents: activeStage === 0 ? "auto" : "none",
             }}
           >
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/55 border border-amber-400/30 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/55 border border-amber-400/35 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300 backdrop-blur-sm">
               <Flame className="h-3.5 w-3.5" />
               {promisedMinutes}m On-Time Guarantee · Live Charcoal
             </span>
-            <h1 className="mt-5 font-display text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-white drop-shadow-2xl max-w-4xl leading-[1.06]">
-              Authentic Peshawari Karahi, Served Hot.
+            <h1 className="mt-5 font-display text-3xl sm:text-6xl lg:text-7xl font-black tracking-tight text-white drop-shadow-2xl max-w-4xl leading-[1.06]">
+              {heroHeadline}
             </h1>
-            <p className="mt-4 max-w-xl text-sm sm:text-lg text-amber-50/85">
-              Scroll slowly to step inside {hotelName}.
+            <p className="mt-4 max-w-xl text-sm sm:text-base text-amber-50/85 leading-relaxed">
+              {heroSubheadline}
             </p>
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
-                onClick={() => jumpTo(timeline.menuStart + (timeline.menuEnd - timeline.menuStart) * (timeline.menuHeadFrac + 0.04))}
-                className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-7 py-3.5 text-sm font-extrabold text-zinc-950 shadow-2xl transition hover:scale-105"
+                onClick={() => jumpTo(timeline.menuStart + 0.01)}
+                className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-7 py-3 text-sm font-extrabold text-zinc-950 shadow-2xl transition hover:scale-105"
               >
                 Explore Menu <ArrowRight className="h-4 w-4" />
               </button>
@@ -709,34 +650,66 @@ export default function CinematicDeckStage({
                 onClick={() =>
                   onOpenDealsDrawer
                     ? onOpenDealsDrawer()
-                    : jumpTo(timeline.dealStart + (timeline.dealEnd - timeline.dealStart) * (timeline.dealHeadFrac + 0.04))
+                    : jumpTo(timeline.dealStart + 0.01)
                 }
-                className="inline-flex items-center gap-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-6 py-3.5 text-sm font-bold text-white transition hover:scale-105"
+                className="inline-flex items-center gap-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-6 py-3 text-sm font-bold text-white backdrop-blur-sm transition hover:scale-105"
               >
                 <Sparkles className="h-4 w-4 text-amber-300" />
                 Our Deals
               </button>
             </div>
+
+            {slides.length > 1 && (
+              <div className="mt-5 flex items-center gap-2">
+                {slides.map((_, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setSlideIdx(i)}
+                    aria-label={`Slide ${i + 1}`}
+                    className={`h-1.5 rounded-full transition-all ${
+                      i === slideIdx
+                        ? "w-6 bg-amber-400"
+                        : "w-1.5 bg-white/35 hover:bg-white/70"
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Integrated Stats Strip at bottom of Hero */}
+          <div className="relative z-10 w-full px-3 sm:px-6 pb-3 sm:pb-5">
+            {settings && sla ? (
+              <div className="mx-auto max-w-5xl rounded-2xl overflow-hidden backdrop-blur-md bg-black/45 border border-amber-400/15">
+                <StatsStrip settings={settings} sla={sla} />
+              </div>
+            ) : (
+              <div className="flex justify-center pb-2 text-amber-200/70">
+                <ChevronDown className="h-5 w-5 animate-bounce" />
+              </div>
+            )}
           </div>
         </div>
 
-        {/* LAYER 1: Full Kitchen Menu */}
+        {/* LAYER 1: 01 · Full Kitchen Menu */}
         <div
           id="menu"
           className="absolute inset-0 z-10 will-change-[opacity,transform]"
           style={{
-            opacity: menuOpacity,
-            transform: `scale(${1.02 - menuIn * 0.02})`,
-            visibility: menuOpacity > 0.01 && dealIn < 0.99 ? "visible" : "hidden",
-            pointerEvents: activeStage === 1 && menuOpacity > 0.5 ? "auto" : "none",
+            opacity: menuIn,
+            transform: `translate3d(0, ${(1 - menuIn) * 28}px, 0)`,
+            visibility: menuIn > 0.01 && dealIn < 0.99 ? "visible" : "hidden",
+            pointerEvents: activeStage === 1 && menuIn > 0.5 ? "auto" : "none",
           }}
         >
           <DeckDishLayer
             active={activeStage === 1}
+            stepNumber="01"
             heading="Full Kitchen Menu"
             subtitle="Fresh mutton karahi, charcoal tikka & hand-beaten naan straight from our iron wok."
             bgImageSrc="/images/dastarkhwan-table.jpg"
-            tint="linear-gradient(135deg, rgba(16,10,6,0.52) 0%, rgba(22,14,8,0.34) 55%, rgba(12,8,5,0.58) 100%)"
+            tint="linear-gradient(135deg, rgba(16,10,6,0.56) 0%, rgba(22,14,8,0.38) 55%, rgba(12,8,5,0.62) 100%)"
             accent="#fbbf24"
             products={menuProducts}
             dishShape="circle"
@@ -749,23 +722,24 @@ export default function CinematicDeckStage({
           />
         </div>
 
-        {/* LAYER 2: Our Deals */}
+        {/* LAYER 2: 02 · Our Deals */}
         <div
           id="deals"
           className="absolute inset-0 z-20 will-change-[opacity,transform]"
           style={{
-            opacity: dealOpacity,
-            transform: `scale(${1.02 - dealIn * 0.02})`,
-            visibility: dealOpacity > 0.01 && specIn < 0.99 ? "visible" : "hidden",
-            pointerEvents: activeStage === 2 && dealOpacity > 0.5 ? "auto" : "none",
+            opacity: dealIn,
+            transform: `translate3d(0, ${(1 - dealIn) * 28}px, 0)`,
+            visibility: dealIn > 0.01 && specIn < 0.99 ? "visible" : "hidden",
+            pointerEvents: activeStage === 2 && dealIn > 0.5 ? "auto" : "none",
           }}
         >
           <DeckDishLayer
             active={activeStage === 2}
+            stepNumber="02"
             heading="Our Deals"
             subtitle="Complete Shinwari combo platters, karahi packages & cold drink bundles."
             bgImageSrc="/images/bg-deals-stage.jpg"
-            tint="linear-gradient(135deg, rgba(20,10,6,0.50) 0%, rgba(30,14,8,0.32) 55%, rgba(14,8,5,0.58) 100%)"
+            tint="linear-gradient(135deg, rgba(20,10,6,0.54) 0%, rgba(30,14,8,0.36) 55%, rgba(14,8,5,0.62) 100%)"
             accent="#fb923c"
             products={dealProducts}
             dishShape="rounded"
@@ -778,23 +752,24 @@ export default function CinematicDeckStage({
           />
         </div>
 
-        {/* LAYER 3: Chef's Signature Cuts */}
+        {/* LAYER 3: 03 · Chef's Signature Cuts */}
         <div
           id="specialties"
           className="absolute inset-0 z-30 will-change-[opacity,transform]"
           style={{
-            opacity: specOpacity,
-            transform: `scale(${1.02 - specIn * 0.02})`,
-            visibility: specOpacity > 0.01 ? "visible" : "hidden",
-            pointerEvents: activeStage === 3 && specOpacity > 0.5 ? "auto" : "none",
+            opacity: specIn,
+            transform: `translate3d(0, ${(1 - specIn) * 28}px, 0)`,
+            visibility: specIn > 0.01 ? "visible" : "hidden",
+            pointerEvents: activeStage === 3 && specIn > 0.5 ? "auto" : "none",
           }}
         >
           <DeckDishLayer
             active={activeStage === 3}
+            stepNumber="03"
             heading={specialTitle}
             subtitle={specialSubtitle}
             bgImageSrc="/images/bg-charcoal-stage.jpg"
-            tint="linear-gradient(135deg, rgba(16,8,6,0.52) 0%, rgba(28,12,8,0.34) 55%, rgba(12,6,5,0.58) 100%)"
+            tint="linear-gradient(135deg, rgba(16,8,6,0.56) 0%, rgba(28,12,8,0.38) 55%, rgba(12,6,5,0.62) 100%)"
             accent="#f87171"
             products={specialProducts}
             dishShape="rounded"
@@ -809,9 +784,9 @@ export default function CinematicDeckStage({
         <div className="hidden sm:flex fixed right-4 top-1/2 -translate-y-1/2 z-40 flex-col items-end gap-2.5">
           {[
             { label: "Home", p: 0, s: 0 },
-            { label: "Menu", p: timeline.menuStart + 0.02, s: 1 },
-            { label: "Our Deals", p: timeline.dealStart + 0.02, s: 2 },
-            { label: "Specials", p: timeline.specStart + 0.02, s: 3 },
+            { label: "Menu", p: timeline.menuStart + 0.015, s: 1 },
+            { label: "Our Deals", p: timeline.dealStart + 0.015, s: 2 },
+            { label: "Specials", p: timeline.specStart + 0.015, s: 3 },
           ].map((item) => {
             const isAct = activeStage === item.s;
             return (

@@ -190,7 +190,7 @@ export default function UnifiedCommandCenter({
   const [adminUnlockError, setAdminUnlockError] = useState("");
 
   const [tab, setTab] = useState<SidebarTab>("live_orders");
-  const [brandSubTab, setBrandSubTab] = useState<"story" | "exterior" | "videos" | "reviews" | "faq" | "mission">("story");
+  const [brandSubTab, setBrandSubTab] = useState<"hero" | "story" | "exterior" | "videos" | "reviews" | "faq" | "mission">("hero");
 
   // Reception Live Orders / POS / Paid Bills State
   const [activeOrderTab, setActiveOrderTab] = useState<string>("pending");
@@ -5530,12 +5530,9 @@ export default function UnifiedCommandCenter({
                 />
               </div>
 
-              <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-xs text-amber-100 leading-relaxed">
-                <strong className="text-amber-300">Hero Video Locked:</strong> Homepage ka cinematic waiter-walkin hero video aur scroll deck ab fixed hai (Admin se Hero Slides/Video editing hata di gayi hai). Neeche se apne hotel ki Story, Owner, Exterior, Top Videos, Reviews, FAQs aur Mission edit karein.
-              </div>
-
               <div className="flex flex-wrap gap-2">
                 {([
+                  { id: "hero", label: "Hero & Slides" },
                   { id: "story", label: "Story & Owner" },
                   { id: "exterior", label: "Exterior & Location" },
                   { id: "videos", label: "Top Videos" },
@@ -5557,6 +5554,135 @@ export default function UnifiedCommandCenter({
                   </button>
                 ))}
               </div>
+
+              {/* Hero Fire Slideshow & Headline Editor */}
+              {brandSubTab === "hero" && (
+              <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
+                <div className="text-xs font-bold text-goldSoft uppercase tracking-wider">
+                  Hero Slideshow Images &amp; Headline (Mobile + Desktop Identical)
+                </div>
+                <input
+                  value={settings.sections.hero.headline}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      sections: {
+                        ...settings.sections,
+                        hero: { ...settings.sections.hero, headline: e.target.value },
+                      },
+                    })
+                  }
+                  placeholder="Hero Headline (e.g. Authentic Peshawari Karahi, Served Hot.)"
+                  className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                />
+                <textarea
+                  rows={2}
+                  value={settings.sections.hero.subheadline}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      sections: {
+                        ...settings.sections,
+                        hero: { ...settings.sections.hero, subheadline: e.target.value },
+                      },
+                    })
+                  }
+                  placeholder="Hero Subtitle"
+                  className="w-full rounded-xl bg-white/10 border border-white/15 px-3.5 py-2.5 text-xs"
+                />
+                <div className="flex flex-wrap gap-2 items-center pt-1">
+                  <label className="inline-flex items-center gap-2 rounded-xl bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-bold text-zinc-950 cursor-pointer">
+                    <ImageIcon className="h-4 w-4" />
+                    {uploadingHeroImg ? "Uploading..." : "Upload Hero Image"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        try {
+                          setUploadingHeroImg(true);
+                          const url = await uploadToCloudinary(f);
+                          const updated: SiteSettings = {
+                            ...settings,
+                            sections: {
+                              ...settings.sections,
+                              hero: {
+                                ...settings.sections.hero,
+                                images: [...settings.sections.hero.images, url],
+                              },
+                            },
+                          };
+                          setSettings(updated);
+                          await saveCmsSettings(updated);
+                        } catch (err: unknown) {
+                          showToast(err instanceof Error ? err.message : "Image upload failed");
+                        } finally {
+                          setUploadingHeroImg(false);
+                        }
+                      }}
+                    />
+                  </label>
+                  <input
+                    value={newHeroImgUrl}
+                    onChange={(e) => setNewHeroImgUrl(e.target.value)}
+                    placeholder="Or paste Hero Image URL"
+                    className="flex-1 min-w-[180px] rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!newHeroImgUrl.trim()) return;
+                      setSettings({
+                        ...settings,
+                        sections: {
+                          ...settings.sections,
+                          hero: {
+                            ...settings.sections.hero,
+                            images: [
+                              ...settings.sections.hero.images,
+                              newHeroImgUrl.trim(),
+                            ],
+                          },
+                        },
+                      });
+                      setNewHeroImgUrl("");
+                    }}
+                    className="rounded-xl !bg-sky-600 hover:!bg-sky-700 px-4 py-2 text-xs font-extrabold !text-white"
+                  >
+                    Add URL
+                  </button>
+                </div>
+
+                {settings.sections.hero.images.length > 0 && (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
+                    {settings.sections.hero.images.map((imgUrl, idx) => (
+                      <div key={`${imgUrl}-${idx}`} className="relative rounded-xl overflow-hidden border border-white/15 h-24 bg-zinc-900">
+                        <img src={imgUrl} alt={`Hero ${idx + 1}`} className="h-full w-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextImgs = settings.sections.hero.images.filter((_, i) => i !== idx);
+                            setSettings({
+                              ...settings,
+                              sections: {
+                                ...settings.sections,
+                                hero: { ...settings.sections.hero, images: nextImgs },
+                              },
+                            });
+                          }}
+                          className="absolute top-1.5 right-1.5 rounded-lg !bg-red-600 p-1 !text-white hover:!bg-red-500"
+                          title="Remove Hero Image"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              )}
 
               {/* Story ("The Shinwari Fire") & Owner Profile */}
               {brandSubTab === "story" && (
