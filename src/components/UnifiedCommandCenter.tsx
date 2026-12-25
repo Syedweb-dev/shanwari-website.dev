@@ -5896,14 +5896,16 @@ export default function UnifiedCommandCenter({
                         try {
                           setUploadingExteriorImg(true);
                           const url = await uploadToCloudinary(f);
-                          setSettings({
+                          const updated: SiteSettings = {
                             ...settings,
                             sections: {
                               ...settings.sections,
                               exterior: { ...(settings.sections.exterior || {}), image_url: url },
                             },
-                          });
-                          showToast("Exterior photo uploaded — Save Changes dabayein!");
+                          };
+                          setSettings(updated);
+                          await saveCmsSettings(updated);
+                          showToast("Exterior photo uploaded & live saved!");
                         } catch (err: unknown) {
                           showToast(err instanceof Error ? err.message : "Upload failed");
                         } finally {

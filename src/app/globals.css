@@ -308,15 +308,13 @@ button, a, [role="button"] {
   }
 }
 
-/* v80 Distinct Restaurant Atmospheric Section Bands */
+/* v97 Royal Desi Multi-Color Contrast Gradient Shading (Pomegranate + Saffron + Cardamom Emerald) */
 .shinwari-band-deals {
   position: relative;
   background:
-    radial-gradient(ellipse 72% 55% at 50% 0%, rgba(217, 119, 6, 0.22), transparent 72%),
-    radial-gradient(ellipse 60% 50% at 88% 85%, rgba(180, 83, 9, 0.16), transparent 65%),
-    linear-gradient(180deg, #1b120b 0%, #24160e 52%, #140f0c 100%);
-  background-image: radial-gradient(ellipse 72% 55% at 50% 0%, rgba(217, 119, 6, 0.24), transparent 72%), radial-gradient(ellipse 60% 50% at 88% 85%, rgba(180, 83, 9, 0.16), transparent 65%), radial-gradient(rgba(251, 191, 36, 0.06) 1px, transparent 1px), linear-gradient(180deg, #1b120b 0%, #24160e 52%, #140f0c 100%);
-  background-size: auto, auto, 32px 32px, auto;
+    radial-gradient(ellipse 70% 55% at 20% 10%, rgba(245, 158, 11, 0.28), transparent 65%),
+    radial-gradient(ellipse 65% 55% at 85% 90%, rgba(190, 24, 93, 0.20), transparent 65%),
+    linear-gradient(135deg, #2b141a 0%, #1d1918 48%, #102a22 100%);
 }
 
 .shinwari-band-specials {
@@ -341,8 +339,10 @@ button, a, [role="button"] {
 .shinwari-band-about {
   position: relative;
   background:
-    radial-gradient(circle at 20% 25%, rgba(220, 38, 38, 0.12), transparent 40%),
-    radial-gradient(circle at 80% 75%, rgba(217, 119, 6, 0.1), transparent 42%),
+    radial-gradient(ellipse 65% 55% at 15% 20%, rgba(225, 29, 72, 0.22), transparent 55%),
+    radial-gradient(ellipse 65% 55% at 88% 80%, rgba(245, 158, 11, 0.24), transparent 55%),
+    radial-gradient(ellipse 50% 45% at 50% 50%, rgba(16, 185, 129, 0.14), transparent 65%),
+    linear-gradient(145deg, #2e1218 0%, #1d1716 50%, #112921 100%),
     radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
     linear-gradient(180deg, #1b1010 0%, #231312 52%, #130e10 100%);
   background-size: auto, auto, 28px 28px, auto;

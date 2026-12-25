@@ -585,7 +585,7 @@ export default function HomePage() {
   return (
     <div
       className={`min-h-screen relative overflow-x-clip transition-colors duration-300 ${
-        isDark ? "bg-[#221811] text-white" : "bg-[#F5F7FB] text-zinc-900"
+        isDark ? "bg-[radial-gradient(ellipse_at_top,rgba(245,158,11,0.12),transparent_45%),radial-gradient(ellipse_at_bottom_right,rgba(16,185,129,0.14),transparent_50%),linear-gradient(180deg,#1a1514_0%,#261318_48%,#112620_100%)] text-white" : "bg-gradient-to-br from-amber-50/70 via-[#faf7f2] to-emerald-50/60 text-zinc-900"
       }`}
     >
       {isDark && (
@@ -667,7 +667,7 @@ export default function HomePage() {
       <DeliveryGuaranteeShowcase sla={sla} theme={theme} />
 
       {/* Section 4: The Shinwari Fire — Open Full-Bleed Editorial Band (Zero Boxes) */}
-      <div className="shinwari-band-about w-full bg-[#2c1f16]">
+      <div className="shinwari-band-about w-full">
       <motion.section
         id="about"
         initial={{ opacity: 0, y: 20 }}

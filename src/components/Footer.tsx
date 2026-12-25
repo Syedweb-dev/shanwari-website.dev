@@ -118,7 +118,7 @@ export default function Footer({
         <div
           className={`rounded-3xl border p-6 sm:p-8 shadow-xl ${
             isDark
-              ? "bg-[#2e2118]/90 border-amber-400/20 text-white"
+              ? "bg-[radial-gradient(ellipse_at_top_left,rgba(245,158,11,0.16),transparent_60%),linear-gradient(135deg,rgba(46,19,26,0.92)_0%,rgba(22,38,32,0.92)_100%)] border-amber-300/25 text-white"
               : "bg-white border-zinc-200 text-zinc-900"
           }`}
         >
@@ -255,7 +255,7 @@ export default function Footer({
           <div
             className={`rounded-3xl overflow-hidden border shadow-2xl ${
               isDark
-                ? "bg-[#2e2118]/90 border-amber-400/20"
+                ? "bg-[radial-gradient(ellipse_at_top_left,rgba(245,158,11,0.16),transparent_60%),linear-gradient(135deg,rgba(46,19,26,0.92)_0%,rgba(22,38,32,0.92)_100%)] border-amber-300/25"
                 : "bg-white border-zinc-200"
             }`}
           >
@@ -334,7 +334,7 @@ export default function Footer({
       <footer
         className={`border-t transition-colors ${
           isDark
-            ? "bg-[#1f1610] border-amber-400/15 text-zinc-200"
+            ? "bg-[linear-gradient(135deg,#1f1116_0%,#181515_50%,#0f2620_100%)] border-amber-300/20 text-zinc-200"
             : "bg-white border-zinc-200 text-zinc-800"
         }`}
       >

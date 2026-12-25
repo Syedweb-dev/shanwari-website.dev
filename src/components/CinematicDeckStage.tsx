@@ -188,9 +188,9 @@ function StickyDishSection({
       id={id}
       ref={outerRef}
       style={{ height: `${totalVh}vh` }}
-      className="relative w-full bg-[#221811]"
+      className="relative w-full bg-[#191514]"
     >
-      <div className="sticky top-0 h-screen w-full overflow-hidden bg-[#221811] flex flex-col justify-center">
+      <div className="sticky top-0 h-screen w-full overflow-hidden bg-[#191514] flex flex-col justify-center">
         <img
           src={bgImageSrc}
           alt=""
@@ -489,7 +489,7 @@ export default function CinematicDeckStage({
   return (
     <>
       {/* 1. Hero Section + Full Glowing Fire Base (flush at bottom edge, visible on mobile & desktop!) */}
-      <section className="relative w-full bg-[#1f1610]">
+      <section className="relative w-full bg-[#191514]">
         <div className="relative min-h-[78vh] sm:min-h-[84vh] w-full flex flex-col justify-between overflow-hidden">
           <AnimatePresence mode="sync">
             <motion.img
@@ -578,7 +578,7 @@ export default function CinematicDeckStage({
         heading="Full Kitchen Menu"
         subtitle="Fresh mutton karahi, charcoal tikka & hand-beaten naan straight from our iron wok."
         bgImageSrc="/images/dastarkhwan-table.jpg"
-        tint="linear-gradient(135deg, rgba(34,22,14,0.62) 0%, rgba(44,28,18,0.42) 55%, rgba(28,18,12,0.66) 100%)"
+        tint="radial-gradient(ellipse at 18% 20%, rgba(16,185,129,0.28), transparent 55%), radial-gradient(ellipse at 85% 80%, rgba(245,158,11,0.32), transparent 55%), linear-gradient(135deg, rgba(16,38,31,0.70) 0%, rgba(28,24,22,0.46) 52%, rgba(44,20,24,0.68) 100%)"
         accent="#fbbf24"
         products={menuProducts}
         dishShape="circle"
@@ -594,7 +594,7 @@ export default function CinematicDeckStage({
         heading="Our Deals"
         subtitle="Complete Shinwari combo platters, karahi packages & cold drink bundles."
         bgImageSrc="/images/bg-deals-stage.jpg"
-        tint="linear-gradient(135deg, rgba(38,22,14,0.60) 0%, rgba(50,28,16,0.40) 55%, rgba(30,18,11,0.66) 100%)"
+        tint="radial-gradient(ellipse at 20% 15%, rgba(225,29,72,0.30), transparent 55%), radial-gradient(ellipse at 80% 85%, rgba(245,158,11,0.34), transparent 55%), linear-gradient(135deg, rgba(48,16,24,0.70) 0%, rgba(28,22,21,0.44) 50%, rgba(17,41,33,0.68) 100%)"
         accent="#fb923c"
         products={dealProducts}
         dishShape="rounded"
@@ -610,7 +610,7 @@ export default function CinematicDeckStage({
         heading={specialTitle}
         subtitle={specialSubtitle}
         bgImageSrc="/images/bg-charcoal-stage.jpg"
-        tint="linear-gradient(135deg, rgba(36,20,13,0.62) 0%, rgba(48,24,16,0.42) 55%, rgba(28,16,10,0.66) 100%)"
+        tint="radial-gradient(ellipse at 80% 18%, rgba(249,115,22,0.32), transparent 55%), radial-gradient(ellipse at 18% 82%, rgba(190,18,60,0.30), transparent 55%), linear-gradient(135deg, rgba(45,14,22,0.70) 0%, rgba(26,20,20,0.46) 52%, rgba(18,40,34,0.68) 100%)"
         accent="#f87171"
         products={specialProducts}
         dishShape="rounded"
