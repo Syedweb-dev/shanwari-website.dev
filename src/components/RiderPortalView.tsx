@@ -129,15 +129,12 @@ export default function RiderPortalView({
 
       streamRef.current = stream;
       setCameraActive(true);
-
-      // Attach stream once <video> mounts
-      const attachVideo = async () => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => {});
-        }
-      };
-      setTimeout(attachVideo, 60);
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.muted = true;
+        videoRef.current.playsInline = true;
+        await videoRef.current.play().catch(() => {});
+      }
 
       type BarcodeDetectorCtor = new (opts?: { formats?: string[] }) => {
         detect: (src: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
@@ -174,11 +171,32 @@ export default function RiderPortalView({
         scanLoopRef.current = requestAnimationFrame(loop);
       };
       scanLoopRef.current = requestAnimationFrame(loop);
-    } catch {
+    } catch (err) {
       setCameraActive(false);
-      setQrStatus("Camera permission denied. Tap Allow Camera below or switch to Enter OTP.");
+      const errName = (err as { name?: string })?.name || "";
+      if (errName === "NotAllowedError" || errName === "PermissionDeniedError") {
+        setQrStatus("Camera permission denied in browser settings. Allow camera for this site or use Enter OTP.");
+      } else if (errName === "NotFoundError" || errName === "DevicesNotFoundError") {
+        setQrStatus("No camera detected on this device. Please use Enter OTP.");
+      } else if (errName === "NotReadableError" || errName === "TrackStartError") {
+        setQrStatus("Camera is busy in another app. Close it and tap Allow Camera & Scan.");
+      } else {
+        setQrStatus(`Could not start camera (${errName || "error"}). Tap Allow Camera & Scan or use Enter OTP.`);
+      }
     }
   }, [stopQrCamera]);
+
+  React.useEffect(() => {
+    if (cameraActive && verifyMode === "qr" && videoRef.current && streamRef.current) {
+      const v = videoRef.current;
+      if (v.srcObject !== streamRef.current) {
+        v.srcObject = streamRef.current;
+      }
+      v.muted = true;
+      v.playsInline = true;
+      v.play().catch(() => {});
+    }
+  }, [cameraActive, verifyMode]);
 
   React.useEffect(() => {
     if (!otpModalOrder) {

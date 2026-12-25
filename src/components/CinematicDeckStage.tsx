@@ -244,6 +244,119 @@ function StickyDishSection({
           <p className="mt-4 max-w-xl text-sm sm:text-base text-zinc-100/90 leading-relaxed">
             {subtitle}
           </p>
+
+          {id === "deals" && (
+            <>
+              {/* Desktop: Balanced 2D floating food frames & combo tags around edges (auto-exit with Beat 1) */}
+              <div className="hidden lg:block pointer-events-none absolute inset-0 overflow-hidden">
+                {/* Left Top: Dumba Karahi */}
+                <div className="absolute left-[5%] top-[18%] flex items-center gap-3 rounded-2xl border border-white/20 bg-[#0d0d0f]/80 p-2 pr-4 backdrop-blur-md shadow-2xl -rotate-6">
+                  <img
+                    src="/images/dish-dumba-karahi.jpg"
+                    alt=""
+                    className="h-16 w-16 rounded-xl object-cover ring-1 ring-white/20"
+                  />
+                  <div className="text-left">
+                    <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">
+                      Iron Wok
+                    </div>
+                    <div className="text-xs font-extrabold text-white">
+                      Karahi Combos
+                    </div>
+                  </div>
+                </div>
+
+                {/* Left Bottom: BBQ Platter */}
+                <div className="absolute left-[8%] bottom-[16%] flex items-center gap-3 rounded-2xl border border-white/20 bg-[#0d0d0f]/80 p-2 pr-4 backdrop-blur-md shadow-2xl rotate-3">
+                  <img
+                    src="/images/dish-bbq-platter.jpg"
+                    alt=""
+                    className="h-20 w-20 rounded-xl object-cover ring-1 ring-white/20"
+                  />
+                  <div className="text-left">
+                    <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">
+                      Live Charcoal
+                    </div>
+                    <div className="text-xs font-extrabold text-white">
+                      BBQ Platters
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right Top: Family Deal */}
+                <div className="absolute right-[5%] top-[19%] flex items-center gap-3 rounded-2xl border border-white/20 bg-[#0d0d0f]/80 p-2 pl-4 backdrop-blur-md shadow-2xl rotate-6">
+                  <div className="text-right">
+                    <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">
+                      Value Pack
+                    </div>
+                    <div className="text-xs font-extrabold text-white">
+                      Family Deals
+                    </div>
+                  </div>
+                  <img
+                    src="/images/dish-family-deal.jpg"
+                    alt=""
+                    className="h-16 w-16 rounded-xl object-cover ring-1 ring-white/20"
+                  />
+                </div>
+
+                {/* Right Bottom: Mutton Karahi */}
+                <div className="absolute right-[8%] bottom-[16%] flex items-center gap-3 rounded-2xl border border-white/20 bg-[#0d0d0f]/80 p-2 pl-4 backdrop-blur-md shadow-2xl -rotate-3">
+                  <div className="text-right">
+                    <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">
+                      Hot &amp; Fresh
+                    </div>
+                    <div className="text-xs font-extrabold text-white">
+                      Mutton Specials
+                    </div>
+                  </div>
+                  <img
+                    src="/images/dish-mutton-karahi.jpg"
+                    alt=""
+                    className="h-20 w-20 rounded-xl object-cover ring-1 ring-white/20"
+                  />
+                </div>
+
+                {/* Subtle monochrome rings */}
+                <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[420px] w-[420px] rounded-full border border-white/[0.08]" />
+                <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[560px] w-[560px] rounded-full border border-dashed border-white/[0.06]" />
+              </div>
+
+              {/* Mobile / Tablet: Compact 3-card fan right below subtitle (auto-exits with Beat 1) */}
+              <div className="mt-8 flex lg:hidden items-center justify-center gap-3">
+                <div className="w-24 rounded-2xl border border-white/20 bg-[#0d0d0f]/85 p-1.5 backdrop-blur-md shadow-xl -rotate-6">
+                  <img
+                    src="/images/dish-dumba-karahi.jpg"
+                    alt=""
+                    className="h-20 w-full rounded-xl object-cover"
+                  />
+                  <div className="mt-1 text-[9px] font-bold uppercase tracking-wider text-zinc-200">
+                    Karahi
+                  </div>
+                </div>
+                <div className="w-28 -mt-4 rounded-2xl border border-white/30 bg-[#141416]/95 p-1.5 backdrop-blur-md shadow-2xl z-10">
+                  <img
+                    src="/images/dish-family-deal.jpg"
+                    alt=""
+                    className="h-24 w-full rounded-xl object-cover"
+                  />
+                  <div className="mt-1 text-[10px] font-extrabold uppercase tracking-wider text-white">
+                    Combos
+                  </div>
+                </div>
+                <div className="w-24 rounded-2xl border border-white/20 bg-[#0d0d0f]/85 p-1.5 backdrop-blur-md shadow-xl rotate-6">
+                  <img
+                    src="/images/dish-bbq-platter.jpg"
+                    alt=""
+                    className="h-20 w-full rounded-xl object-cover"
+                  />
+                  <div className="mt-1 text-[9px] font-bold uppercase tracking-wider text-zinc-200">
+                    Platters
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Beat 2: Sticky Dish Showcase */}
