@@ -2553,307 +2553,115 @@ export default function UnifiedCommandCenter({
                 ))}
               </div>
 
-              {/* Compact Horizontal Order Rows */}
-              <div className="space-y-2.5">
-                {filteredLiveOrders.map((o) => {
-                  const inv = Array.isArray(o.invoices) ? o.invoices[0] : o.invoices;
-                  const pickupCode = getOrderIdentityCode(o);
-                  const isVerified = verifiedOrder?.id === o.id;
-                  const assignedRider = riders.find((r) => r.id === o.rider_id);
-                  return (
-                    <div
-                      key={o.id}
-                      className={`glass-panel rounded-2xl px-4 py-3 flex flex-col gap-3 ${
-                        isVerified ? "ring-2 ring-emerald-400" : ""
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <span className="font-display text-base font-extrabold text-goldSoft shrink-0">
-                            #{o.order_number}
-                          </span>
-                          <div className="min-w-0">
-                            <div className="font-bold text-sm text-white truncate">
+              {/* Clean Data Table for Live Orders */}
+              <div className="overflow-x-auto rounded-xl border border-[#dcdcde] bg-white shadow-sm">
+                <table className="w-full text-left text-xs border-collapse min-w-[680px]">
+                  <thead className="bg-[#f6f7f7] border-b border-[#dcdcde] text-[11px] uppercase tracking-wider text-[#50575e]">
+                    <tr>
+                      <th className="py-3 px-4 font-bold">Bill #</th>
+                      <th className="py-3 px-3 font-bold">Customer</th>
+                      <th className="py-3 px-3 font-bold">Phone</th>
+                      <th className="py-3 px-3 font-bold">Type</th>
+                      <th className="py-3 px-3 font-bold text-right">Total</th>
+                      <th className="py-3 px-3 font-bold">Status / Rider</th>
+                      <th className="py-3 px-4 font-bold text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#eef0f1]">
+                    {filteredLiveOrders.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="py-10 text-center text-sm text-[#646970]">
+                          Is section mein abhi koi order nahi hai.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredLiveOrders.map((o) => {
+                        const inv = Array.isArray(o.invoices) ? o.invoices[0] : o.invoices;
+                        const isVerified = verifiedOrder?.id === o.id;
+                        const assignedRider = riders.find((r) => r.id === o.rider_id);
+                        return (
+                          <tr
+                            key={o.id}
+                            className={`transition-colors hover:bg-[#f9fafb] ${
+                              isVerified ? "bg-emerald-50 ring-1 ring-inset ring-emerald-400" : ""
+                            }`}
+                          >
+                            <td className="py-3 px-4 font-mono font-extrabold text-[#2271b1] whitespace-nowrap">
+                              #{o.order_number}
+                            </td>
+                            <td className="py-3 px-3 font-bold text-[#1d2327] max-w-[160px] truncate">
                               {o.customer_name}
-                              <span className="ml-2 text-xs font-normal text-slate-600">
-                                {o.customer_phone}
-                              </span>
-                            </div>
-                            <div className="text-[11px] text-slate-600 flex flex-wrap items-center gap-2">
-                              <span className="uppercase font-semibold text-slate-700">{o.order_type}</span>
-                              <span>•</span>
-                              <span className="font-bold text-amber-700">{formatRs(inv?.grand_total || 0)}</span>
-                              {assignedRider && (
-                                <>
-                                  <span>•</span>
-                                  <span className="text-emerald-700 font-semibold">
-                                    Rider: {assignedRider.name}
-                                  </span>
-                                </>
-                              )}
                               {o.cooking_notes && (
-                                <span className="text-amber-700 font-semibold">• Has Note</span>
+                                <span className="ml-1.5 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                                  Note
+                                </span>
                               )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => setViewOrderModal(o)}
-                            className="inline-flex items-center gap-1 rounded-xl !bg-slate-800 hover:!bg-slate-900 !border !border-slate-700 px-3 py-1.5 text-xs font-bold !text-white shadow-sm"
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                            View
-                          </button>
-                          {o.order_type === "delivery" && o.status !== "delivered" && o.status !== "cancelled" && (
-                            <button
-                              type="button"
-                              onClick={() => setAssignDrawerOrder(o)}
-                              className="inline-flex items-center gap-1 rounded-xl !bg-sky-600 hover:!bg-sky-700 !border !border-sky-700 px-3 py-1.5 text-xs font-bold !text-white shadow-sm"
-                            >
-                              <Bike className="h-3.5 w-3.5" />
-                              {assignedRider ? "Change Rider" : "Assign Rider"}
-                            </button>
-                          )}
-                          {o.status === "pending" && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                updateOrderStatus(o.id, "cooking", {
-                                  accepted_at: new Date().toISOString(),
-                                })
-                              }
-                              className="rounded-xl !bg-emerald-600 hover:!bg-emerald-700 !border !border-emerald-700 px-3.5 py-1.5 text-xs font-extrabold !text-white shadow-sm"
-                            >
-                              Accept
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      <details className="hidden">
-                        <summary>Legacy details</summary>
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-display text-lg font-extrabold text-goldSoft">
-                            #{o.order_number}
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            {o.order_type === "takeaway" && o.status !== "delivered" && (
-                              <span className="rounded-full bg-amber-500/20 border border-amber-400/40 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
-                                OTP Required
+                            </td>
+                            <td className="py-3 px-3 font-mono text-[#50575e] whitespace-nowrap">
+                              {o.customer_phone}
+                            </td>
+                            <td className="py-3 px-3 whitespace-nowrap">
+                              <span className="rounded-full bg-[#f0f0f1] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#2c3338]">
+                                {o.order_type}
                               </span>
-                            )}
-                            <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold uppercase">
-                              {o.order_type}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="text-xs space-y-1 text-slate-300">
-                          <div className="font-bold text-white text-sm">{o.customer_name}</div>
-                          <div>{o.customer_phone}</div>
-                          <div className="text-slate-400">{o.delivery_address}</div>
-                        </div>
-
-                        <div className="border-t border-white/10 pt-2.5 space-y-1 text-xs">
-                          {inv?.items_snapshot?.map((it, i) => (
-                            <div key={i} className="flex justify-between">
-                              <span>
-                                {it.quantity}x {it.name}
-                              </span>
-                              <span className="font-bold">{formatRs(it.line_total)}</span>
-                            </div>
-                          ))}
-                          <div className="flex justify-between pt-2 border-t border-white/10 font-extrabold text-goldSoft text-sm">
-                            <span>Total</span>
-                            <span>{formatRs(inv?.grand_total || 0)}</span>
-                          </div>
-                        </div>
-
-                        {o.cooking_notes && (
-                          <div className="rounded-xl bg-amber-500/15 border border-amber-400/30 p-2.5 text-xs text-amber-200">
-                            Note: {o.cooking_notes}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="space-y-2 pt-2 border-t border-white/10">
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPrintData({ mode: "kot", order: o });
-                              setTimeout(() => window.print(), 150);
-                            }}
-                            className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-white/10 py-2 text-xs font-bold"
-                          >
-                            <Printer className="h-3.5 w-3.5" />
-                            Print KOT
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPrintData({ mode: "bill", order: o });
-                              setTimeout(() => window.print(), 150);
-                            }}
-                            className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-white/10 py-2 text-xs font-bold"
-                          >
-                            <Printer className="h-3.5 w-3.5" />
-                            Print Bill
-                          </button>
-                        </div>
-
-                        {o.status === "pending" && o.order_type === "delivery" && (
-                          <div className="space-y-2">
-                            <select
-                              value={selectedRiders[o.id] || ""}
-                              onChange={(e) =>
-                                setSelectedRiders({ ...selectedRiders, [o.id]: e.target.value })
-                              }
-                              className="w-full rounded-xl bg-zinc-900 border border-white/15 px-3 py-2 text-xs"
-                            >
-                              <option value="">Select Rider...</option>
-                              {riders
-                                .filter((r) => r.is_active)
-                                .map((r) => (
-                                  <option key={r.id} value={r.id}>
-                                    {r.name} ({r.phone})
-                                  </option>
-                                ))}
-                            </select>
-                            <button
-                              type="button"
-                              disabled={!selectedRiders[o.id]}
-                              onClick={() =>
-                                updateOrderStatus(o.id, "out_for_delivery", {
-                                  rider_id: selectedRiders[o.id],
-                                  accepted_at: new Date().toISOString(),
-                                })
-                              }
-                              className="w-full rounded-xl bg-gold disabled:opacity-40 py-2.5 text-xs font-extrabold text-zinc-950"
-                            >
-                              Accept &amp; Send Rider
-                            </button>
-                          </div>
-                        )}
-
-                        {o.status === "pending" && o.order_type !== "delivery" && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateOrderStatus(o.id, "cooking", {
-                                accepted_at: new Date().toISOString(),
-                              })
-                            }
-                            className="w-full rounded-xl bg-gold py-2.5 text-xs font-extrabold text-zinc-950"
-                          >
-                            Accept &amp; Move to Takeaway
-                          </button>
-                        )}
-
-                        {(o.status === "cooking" || o.status === "ready") &&
-                          o.order_type === "takeaway" && (
-                            <div className="space-y-2 rounded-2xl bg-amber-500/10 border border-amber-400/30 p-3">
-                              <label className="block text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                                Verify Customer 5-Digit OTP / QR before Payment
-                              </label>
-                              <input
-                                value={takeawayOtpInputs[o.id] || ""}
-                                onChange={(e) => {
-                                  setTakeawayOtpInputs({
-                                    ...takeawayOtpInputs,
-                                    [o.id]: e.target.value,
-                                  });
-                                  setTakeawayOtpErrors({ ...takeawayOtpErrors, [o.id]: "" });
-                                }}
-                                placeholder="Enter 5-digit OTP or scan QR..."
-                                className="w-full rounded-xl bg-black/50 border border-white/15 px-3 py-2 font-mono text-xs text-white placeholder:text-slate-400"
-                              />
-                              {takeawayOtpErrors[o.id] && (
-                                <p className="text-[11px] font-semibold text-red-300">
-                                  {takeawayOtpErrors[o.id]}
-                                </p>
+                            </td>
+                            <td className="py-3 px-3 text-right font-mono font-extrabold text-[#1d2327] whitespace-nowrap">
+                              {formatRs(inv?.grand_total || 0)}
+                            </td>
+                            <td className="py-3 px-3 whitespace-nowrap">
+                              {assignedRider ? (
+                                <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                                  Rider: {assignedRider.name}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-amber-800">
+                                  {o.status.replace(/_/g, " ")}
+                                </span>
                               )}
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  const entered = (takeawayOtpInputs[o.id] || "")
-                                    .trim()
-                                    .toLowerCase();
-                                  const expected = pickupCode.toLowerCase();
-                                  const matched =
-                                    entered === expected ||
-                                    entered.includes(`code:${expected}`);
-                                  if (!matched) {
-                                    setTakeawayOtpErrors({
-                                      ...takeawayOtpErrors,
-                                      [o.id]:
-                                        "OTP match nahi hua — customer ka sahi 5-digit OTP ya QR code enter karein!",
-                                    });
-                                    return;
-                                  }
-                                  await supabase.rpc("staff_upsert_invoice", {
-                                    p_staff_token: getStaffToken(),
-                                    p_invoice_id: null,
-                                    p_order_id: o.id,
-                                    p_patch: { billing_status: "paid" },
-                                  });
-                                  await updateOrderStatus(o.id, "delivered", {
-                                    delivered_at: new Date().toISOString(),
-                                  });
-                                }}
-                                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 py-2.5 text-xs font-extrabold text-zinc-950 transition"
-                              >
-                                <CheckCircle2 className="h-4 w-4" />
-                                Verify OTP &amp; Complete Payment
-                              </button>
-                            </div>
-                          )}
-
-                        {(o.status === "cooking" || o.status === "ready") &&
-                          o.order_type !== "takeaway" && (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                const checkTime = o.arrived_at ? new Date(o.arrived_at) : new Date();
-                                const isLate = Boolean(
-                                  o.sla_eligible &&
-                                    o.deadline_at &&
-                                    checkTime.getTime() > new Date(o.deadline_at).getTime()
-                                );
-                                const isFreeReward =
-                                  isLate && (sla.reward_type || "free_order") === "free_order";
-                                await supabase.rpc("staff_upsert_invoice", {
-                                  p_staff_token: getStaffToken(),
-                                  p_invoice_id: null,
-                                  p_order_id: o.id,
-                                  p_patch: {
-                                    billing_status: isFreeReward ? "free_late_guarantee" : "paid",
-                                  },
-                                });
-                                await updateOrderStatus(o.id, "delivered", {
-                                  delivered_at: new Date().toISOString(),
-                                  late_guarantee_triggered: isLate,
-                                });
-                                if (isFreeReward) {
-                                  showToast(
-                                    `Order #${o.order_number} 35m SLA se late tha — Free Late Guarantee apply ho gaya (Rs. 0).`
-                                  );
-                                }
-                              }}
-                              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 py-2.5 text-xs font-bold text-emerald-300"
-                            >
-                              <CheckCircle2 className="h-4 w-4" />
-                              Payment Received &amp; Complete
-                            </button>
-                          )}
-                      </div>
-                      </details>
-                    </div>
-                  );
-                })}
+                            </td>
+                            <td className="py-3 px-4 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setViewOrderModal(o)}
+                                  className="inline-flex items-center gap-1 rounded-lg !bg-slate-800 hover:!bg-slate-900 px-2.5 py-1.5 text-[11px] font-bold !text-white"
+                                >
+                                  <Eye className="h-3 w-3" />
+                                  View
+                                </button>
+                                {o.order_type === "delivery" &&
+                                  o.status !== "delivered" &&
+                                  o.status !== "cancelled" && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setAssignDrawerOrder(o)}
+                                      className="inline-flex items-center gap-1 rounded-lg !bg-sky-600 hover:!bg-sky-700 px-2.5 py-1.5 text-[11px] font-bold !text-white"
+                                    >
+                                      <Bike className="h-3 w-3" />
+                                      {assignedRider ? "Change Rider" : "Assign Rider"}
+                                    </button>
+                                  )}
+                                {o.status === "pending" && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateOrderStatus(o.id, "cooking", {
+                                        accepted_at: new Date().toISOString(),
+                                      })
+                                    }
+                                    className="rounded-lg !bg-emerald-600 hover:!bg-emerald-700 px-3 py-1.5 text-[11px] font-extrabold !text-white"
+                                  >
+                                    Accept
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
               </div>
               {viewOrderModal && (() => {
                 const vo = viewOrderModal;

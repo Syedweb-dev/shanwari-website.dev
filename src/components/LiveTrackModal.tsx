@@ -329,8 +329,20 @@ export default function LiveTrackModal({
     return `${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
   };
 
-  const progressPct =
-    status === "delivered" ? 100 : status === "arrived" ? 72 : 34;
+  const ringRadius = 64;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const remainingSec = Math.max(0, diffSec);
+  const ringRatio = isLate
+    ? 1
+    : status === "delivered" || status === "arrived"
+    ? 1
+    : Math.max(0.04, Math.min(1, remainingSec / totalSec));
+  const ringDashOffset = ringCircumference * (1 - ringRatio);
+  const ringColor = isLate
+    ? "#f87171"
+    : status === "delivered" || status === "arrived"
+    ? "#34d399"
+    : "#fbbf24";
 
   return (
     <div
@@ -339,11 +351,11 @@ export default function LiveTrackModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-[400px] rounded-3xl border border-amber-400/20 bg-[#14100d] text-white shadow-[0_32px_90px_rgba(0,0,0,0.85)] overflow-hidden"
+        className="relative w-full max-w-[380px] rounded-[28px] border border-amber-300/20 bg-[radial-gradient(ellipse_at_top,rgba(245,158,11,0.12),transparent_60%),linear-gradient(180deg,#1a1411_0%,#120f0e_100%)] text-white shadow-[0_36px_100px_rgba(0,0,0,0.88)] overflow-hidden"
       >
-        {/* Top bar */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08]">
-          <div className="flex items-center gap-2.5">
+        {/* Seamless Header */}
+        <div className="flex items-center justify-between px-6 pt-5 pb-4">
+          <div className="flex items-center gap-2">
             <span
               className={`h-2 w-2 rounded-full ${
                 status === "delivered" || status === "arrived"
@@ -353,17 +365,17 @@ export default function LiveTrackModal({
                   : "bg-amber-400 animate-pulse"
               }`}
             />
-            <span className="font-mono text-sm font-bold tracking-tight text-white">
+            <span className="font-mono text-sm font-bold tracking-tight text-amber-50">
               {activeItem ? `Order #${orderNumber}` : "Live Track"}
             </span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={syncOrders}
               disabled={loading}
               aria-label="Refresh"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-amber-100/70 hover:text-white hover:bg-white/[0.08] transition-colors"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-amber-100/65 hover:text-white hover:bg-white/10 transition"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             </button>
@@ -371,16 +383,16 @@ export default function LiveTrackModal({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-xl text-amber-100/70 hover:text-white hover:bg-white/[0.08] transition-colors"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-amber-100/65 hover:text-white hover:bg-white/10 transition"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        {/* Clean non-overlapping multi-order pills */}
+        {/* Multi-Order Pill Switcher */}
         {storedOrders.length > 1 && (
-          <div className="flex items-center gap-2 overflow-x-auto px-5 pt-3.5 pb-1">
+          <div className="flex items-center gap-2 overflow-x-auto px-6 pb-3">
             {storedOrders.map((ord) => {
               const isSelected = ord.orderId === activeItem?.orderId;
               return (
@@ -388,10 +400,10 @@ export default function LiveTrackModal({
                   key={ord.orderId}
                   type="button"
                   onClick={() => setSelectedId(ord.orderId)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-mono font-bold whitespace-nowrap shrink-0 transition-all ${
+                  className={`rounded-full px-3.5 py-1 text-xs font-mono font-bold whitespace-nowrap shrink-0 transition ${
                     isSelected
-                      ? "bg-amber-400 text-zinc-950 shadow-sm"
-                      : "bg-white/[0.06] text-amber-100/75 hover:bg-white/[0.12] border border-white/10"
+                      ? "bg-amber-400 text-zinc-950"
+                      : "bg-white/[0.07] text-amber-100/75 hover:bg-white/15"
                   }`}
                 >
                   #{ord.orderNumber || "Order"}
@@ -401,55 +413,73 @@ export default function LiveTrackModal({
           </div>
         )}
 
-        {/* Tight Gen-Z Bento Body */}
-        <div className="p-5 space-y-3.5">
-          {!activeItem ? (
-            <div className="py-10 text-center text-sm text-amber-100/60">
-              No active orders right now.
-            </div>
-          ) : (
-            <>
-              {/* Bento 1: OTP + QR Card */}
-              <div className="otp-protected select-none flex items-center justify-between gap-4 rounded-2xl bg-white/[0.04] border border-white/[0.08] p-4">
-                <div className="space-y-1 min-w-0">
-                  <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300/80">
-                    Verification OTP
-                  </div>
-                  {otpProtectedMask ? (
-                    <div className="font-mono text-3xl font-extrabold tracking-[0.22em] text-white/30 blur-[3px]">
-                      •••••
-                    </div>
-                  ) : (
-                    <div className="font-mono text-3xl font-extrabold tracking-[0.16em] text-amber-300">
-                      {otpCode || "—"}
-                    </div>
-                  )}
-                  <div className="text-[11px] text-white/50 truncate">
-                    {isTakeaway ? "Show at counter" : "Share with rider at gate"}
-                  </div>
+        {!activeItem ? (
+          <div className="px-6 py-16 text-center text-sm text-amber-100/60">
+            No active orders right now.
+          </div>
+        ) : (
+          <>
+            {/* Section 1: Clean OTP + QR (NO inner box) */}
+            <div className="otp-protected select-none flex items-center justify-between gap-4 px-6 pb-5 border-b border-white/[0.08]">
+              <div className="space-y-1 min-w-0">
+                <div className="text-[10px] font-bold uppercase tracking-[0.24em] text-amber-300/80">
+                  Verification OTP
                 </div>
-
-                {!otpProtectedMask && otpCode ? (
-                  <div className="rounded-xl bg-white p-1.5 shrink-0 shadow-md">
-                    <LocalQrCode
-                      value={`SHINWARI-${orderNumber}-${otpCode}`}
-                      size={74}
-                      alt={`QR #${orderNumber}`}
-                      className="block rounded-sm"
-                    />
+                {otpProtectedMask ? (
+                  <div className="font-mono text-3xl font-extrabold tracking-[0.22em] text-white/30 blur-[3px]">
+                    •••••
                   </div>
-                ) : null}
+                ) : (
+                  <div className="font-mono text-[34px] leading-none font-black tracking-[0.14em] text-amber-300">
+                    {otpCode || "—"}
+                  </div>
+                )}
+                <div className="text-[11px] text-white/50 pt-0.5">
+                  {isTakeaway ? "Show at counter" : "Give to rider at gate"}
+                </div>
               </div>
 
-              {/* Bento 2: Live Status + Horizontal Progress Bar + Compact Timer Pill */}
-              <div className="rounded-2xl bg-white/[0.04] border border-white/[0.08] p-4 space-y-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">
-                      Live Status
-                    </div>
-                    <div
-                      className={`text-sm font-extrabold mt-0.5 ${
+              {!otpProtectedMask && otpCode ? (
+                <div className="rounded-xl bg-white p-1.5 shrink-0 shadow-lg">
+                  <LocalQrCode
+                    value={`SHINWARI-${orderNumber}-${otpCode}`}
+                    size={72}
+                    alt={`QR #${orderNumber}`}
+                    className="block rounded-sm"
+                  />
+                </div>
+              ) : null}
+            </div>
+
+            {/* Section 2: Hero Live Countdown Circle Ring */}
+            <div className="px-6 py-7 flex flex-col items-center text-center space-y-4">
+              {showSlaTimer ? (
+                <div className="relative h-44 w-44 flex items-center justify-center">
+                  <svg className="h-44 w-44 -rotate-90" viewBox="0 0 156 156">
+                    <circle
+                      cx="78"
+                      cy="78"
+                      r={ringRadius}
+                      fill="none"
+                      stroke="rgba(255,255,255,0.08)"
+                      strokeWidth="9"
+                    />
+                    <circle
+                      cx="78"
+                      cy="78"
+                      r={ringRadius}
+                      fill="none"
+                      stroke={ringColor}
+                      strokeWidth="9"
+                      strokeLinecap="round"
+                      strokeDasharray={ringCircumference}
+                      strokeDashoffset={ringDashOffset}
+                      className="transition-all duration-700"
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center px-3">
+                    <span
+                      className={`font-mono text-3xl font-black tracking-tight leading-none ${
                         isLate
                           ? "text-red-400"
                           : status === "delivered" || status === "arrived"
@@ -457,87 +487,91 @@ export default function LiveTrackModal({
                           : "text-white"
                       }`}
                     >
-                      {stageLabel}
-                    </div>
-                  </div>
-
-                  {showSlaTimer && (
-                    <span
-                      className={`inline-flex items-center rounded-full px-3 py-1 font-mono text-xs font-bold border ${
-                        isLate
-                          ? "bg-red-500/15 border-red-400/30 text-red-300"
-                          : status === "delivered" || status === "arrived"
-                          ? "bg-emerald-500/15 border-emerald-400/30 text-emerald-300"
-                          : "bg-amber-400/15 border-amber-400/30 text-amber-200"
-                      }`}
-                    >
-                      {isLate
-                        ? `+${fmtMMSS(diffSec)} late`
-                        : `${fmtMMSS(elapsedSec)} / ${effectivePromisedMins}m`}
+                      {status === "delivered" || status === "arrived"
+                        ? "✓"
+                        : isLate
+                        ? `+${fmtMMSS(diffSec)}`
+                        : fmtMMSS(remainingSec)}
                     </span>
-                  )}
+                    <span className="mt-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-white/55">
+                      {status === "delivered"
+                        ? "Done"
+                        : status === "arrived"
+                        ? "Arrived"
+                        : isLate
+                        ? "Late"
+                        : "Remaining"}
+                    </span>
+                  </div>
                 </div>
-
-                {/* Progress Track */}
-                <div className="relative h-2 w-full rounded-full bg-white/[0.08] overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ${
-                      isLate
-                        ? "bg-gradient-to-r from-amber-400 to-red-500"
-                        : status === "delivered" || status === "arrived"
-                        ? "bg-emerald-400"
-                        : "bg-gradient-to-r from-amber-500 to-amber-300"
-                    }`}
-                    style={{ width: `${progressPct}%` }}
-                  />
-                </div>
-
-                {/* 3 Step Labels */}
-                <div className="flex items-center justify-between text-[11px]">
+              ) : (
+                <div className="py-2 flex items-center gap-3">
                   {simpleSteps.map((s, idx) => {
                     const isActive = idx === activeStepIdx;
                     const isDone = idx < activeStepIdx || status === "delivered";
                     return (
-                      <span
-                        key={s.key}
-                        className={`font-semibold whitespace-nowrap ${
-                          isActive
-                            ? "text-amber-300"
-                            : isDone
-                            ? "text-emerald-300"
-                            : "text-white/40"
-                        }`}
-                      >
-                        {s.label}
-                      </span>
+                      <React.Fragment key={s.key}>
+                        <span
+                          className={`text-xs font-bold ${
+                            isActive
+                              ? "text-amber-300"
+                              : isDone
+                              ? "text-emerald-300"
+                              : "text-white/35"
+                          }`}
+                        >
+                          {s.label}
+                        </span>
+                        {idx < simpleSteps.length - 1 && (
+                          <span className="h-px w-6 bg-white/15" />
+                        )}
+                      </React.Fragment>
                     );
                   })}
                 </div>
+              )}
 
-                {!isTakeaway && !guaranteeEnabled && (
-                  <div className="overflow-hidden rounded-xl bg-amber-400/[0.08] px-3 py-1.5 text-[11px] text-amber-200/90 text-center">
-                    {offBannerMessage || "On-time guarantee is currently paused."}
+              <div className="space-y-1">
+                <span
+                  className={`inline-flex items-center rounded-full px-3.5 py-1 text-xs font-bold ${
+                    isLate
+                      ? "bg-red-500/15 text-red-300"
+                      : status === "delivered" || status === "arrived"
+                      ? "bg-emerald-500/15 text-emerald-300"
+                      : "bg-amber-400/15 text-amber-200"
+                  }`}
+                >
+                  {stageLabel}
+                </span>
+                {showSlaTimer && (
+                  <div className="font-mono text-[11px] text-white/45 pt-0.5">
+                    {fmtMMSS(elapsedSec)} elapsed · {effectivePromisedMins}m promise
                   </div>
                 )}
               </div>
 
-              {/* Bento 3: Order Summary Trigger */}
-              <button
-                type="button"
-                onClick={() => setShowInvoicePopup(true)}
-                className="w-full flex items-center justify-between rounded-2xl border border-amber-400/20 hover:border-amber-400/45 bg-white/[0.04] hover:bg-white/[0.08] px-4 py-3.5 text-sm transition-all"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-white">Order Summary</span>
-                  <span className="text-[11px] text-amber-200/70">View →</span>
+              {!isTakeaway && !guaranteeEnabled && (
+                <div className="text-[11px] text-amber-200/80">
+                  {offBannerMessage || "On-time guarantee is currently paused."}
                 </div>
-                <span className="font-mono font-extrabold text-amber-300">
-                  Rs. {totalAmount.toLocaleString("en-PK")}
-                </span>
-              </button>
-            </>
-          )}
-        </div>
+              )}
+            </div>
+
+            {/* Section 3: Minimal Hairline Order Summary Trigger */}
+            <button
+              type="button"
+              onClick={() => setShowInvoicePopup(true)}
+              className="w-full flex items-center justify-between border-t border-white/[0.08] hover:bg-white/[0.04] px-6 py-4 text-sm transition"
+            >
+              <span className="text-amber-100/80 font-semibold">
+                Order Summary <span className="text-amber-300/70 text-xs ml-1">→</span>
+              </span>
+              <span className="font-mono font-extrabold text-amber-300">
+                Rs. {totalAmount.toLocaleString("en-PK")}
+              </span>
+            </button>
+          </>
+        )}
 
         {/* Clean Invoice Overlay */}
         {showInvoicePopup && activeItem && (
@@ -547,7 +581,7 @@ export default function LiveTrackModal({
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full rounded-2xl border border-amber-400/20 bg-[#18120e] overflow-hidden shadow-2xl"
+              className="w-full rounded-2xl border border-amber-400/20 bg-[#1a1411] overflow-hidden shadow-2xl"
             >
               <div className="flex items-center justify-between px-4 py-3.5 border-b border-white/[0.08]">
                 <span className="font-mono text-sm font-bold text-white">
