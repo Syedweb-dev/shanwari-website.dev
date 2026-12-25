@@ -337,7 +337,7 @@ export default function Navbar({
         )}
       </header>
 
-      {/* Draggable Floating Confirm Order Pill (only visible when cart has unconfirmed items) */}
+      {/* 3D Continuously Floating & Draggable "Confirm Order" Pill (Cart icon + text only) */}
       <AnimatePresence>
         {cartCount > 0 && (
           <motion.div
@@ -352,43 +352,30 @@ export default function Navbar({
                 draggedRef.current = false;
               }, 120);
             }}
-            initial={{ opacity: 0, y: 28, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 24, scale: 0.9 }}
-            transition={{ type: "spring", stiffness: 360, damping: 28 }}
-            className="fixed bottom-5 right-4 sm:right-6 z-50 touch-none select-none cursor-grab active:cursor-grabbing"
+            initial={{ opacity: 0, scale: 0.78, y: 36 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.78, y: 28 }}
+            transition={{ type: "spring", stiffness: 320, damping: 24 }}
+            className="fixed bottom-9 right-6 sm:bottom-12 sm:right-9 z-50 touch-none select-none cursor-grab active:cursor-grabbing"
           >
-            <button
+            <motion.button
               ref={cartIconRef}
               type="button"
               onClick={() => {
                 if (draggedRef.current) return;
                 onOpenCart();
               }}
-              className="group flex items-center gap-3 rounded-2xl bg-[#161311]/95 backdrop-blur-xl border border-amber-400/55 hover:border-amber-300 pl-2.5 pr-4 py-2.5 text-left shadow-[0_20px_55px_rgba(0,0,0,0.72),0_0_24px_rgba(245,158,11,0.18)] transition-all active:scale-95"
+              animate={{ y: [0, -11, 0] }}
+              transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut" }}
+              whileHover={{ scale: 1.07 }}
+              whileTap={{ scale: 0.93 }}
+              className="btn-super relative flex items-center gap-3.5 rounded-full bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 px-6 sm:px-7 py-4 sm:py-4.5 text-zinc-950 font-black tracking-wide border-t border-white/60 border-b-[5px] border-b-amber-700 shadow-[0_22px_45px_rgba(0,0,0,0.68),0_10px_28px_rgba(245,158,11,0.42),inset_0_2px_0_rgba(255,255,255,0.65)]"
             >
-              <span className="text-amber-300/60 group-hover:text-amber-300 transition-colors shrink-0">
-                <GripVertical className="h-4 w-4" />
+              <ShoppingBag className="h-6 w-6 shrink-0 stroke-[2.6]" />
+              <span className="text-sm sm:text-base whitespace-nowrap">
+                Confirm Order
               </span>
-              <span className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-amber-400 text-zinc-950 shrink-0 shadow-md">
-                <ShoppingBag className="h-4.5 w-4.5" />
-                <span className="absolute -top-1.5 -right-1.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-zinc-950 border border-amber-400/70 px-1 text-[10px] font-black text-amber-300">
-                  {cartCount}
-                </span>
-              </span>
-              <div className="min-w-0 pr-1">
-                <div className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse shrink-0" />
-                  <span className="text-xs sm:text-sm font-extrabold text-[#faf7f2] whitespace-nowrap">
-                    Confirm Order
-                  </span>
-                </div>
-                <div className="text-[10px] sm:text-[11px] text-amber-200/80 whitespace-nowrap">
-                  {cartCount} {cartCount === 1 ? "item" : "items"} • Not confirmed yet
-                </div>
-              </div>
-              <ArrowRight className="h-4 w-4 text-amber-300 shrink-0 group-hover:translate-x-0.5 transition-transform" />
-            </button>
+            </motion.button>
           </motion.div>
         )}
       </AnimatePresence>

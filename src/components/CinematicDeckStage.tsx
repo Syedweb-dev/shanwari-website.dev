@@ -131,10 +131,14 @@ function StickyDishSection({
     };
   }, []);
 
-  // Beat 1: Editorial heading splash (0 -> headFrac)
-  // Beat 2: Items appear strictly starting at #01 -> #N
-  const introOnly = 1 - clamp01((progress - headFrac * 0.58) / (headFrac * 0.42));
-  const itemsReveal = clamp01((progress - headFrac * 0.72) / 0.08);
+  // Beat 1: Smooth editorial heading splash that glides clearly UP and away
+  // Beat 2: Dish showcase slides cleanly UP into place with zero abrupt cut
+  const rawIntroOut = clamp01((progress - headFrac * 0.45) / (headFrac * 0.55));
+  const easedIntroOut = rawIntroOut * rawIntroOut * (3 - 2 * rawIntroOut);
+  const introOnly = 1 - easedIntroOut;
+
+  const rawItemsIn = clamp01((progress - headFrac * 0.58) / Math.max(0.16, headFrac * 0.52));
+  const itemsReveal = rawItemsIn * rawItemsIn * (3 - 2 * rawItemsIn);
   const itemsSpan = Math.max(0.15, 1 - headFrac - holdFrac);
   const itemScrollProgress = clamp01((progress - headFrac) / itemsSpan);
 
@@ -208,7 +212,7 @@ function StickyDishSection({
           className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center px-6 text-center will-change-[opacity,transform]"
           style={{
             opacity: introOnly,
-            transform: `translate3d(0, ${(1 - introOnly) * -14}px, 0) scale(${0.97 + introOnly * 0.03})`,
+            transform: `translate3d(0, ${(1 - introOnly) * -96}px, 0) scale(${0.90 + introOnly * 0.10})`,
             visibility: introOnly > 0.01 ? "visible" : "hidden",
           }}
         >
@@ -237,7 +241,7 @@ function StickyDishSection({
           className="relative z-10 mx-auto w-full max-w-6xl px-5 sm:px-8 pt-16 sm:pt-20 pb-8 flex flex-col justify-center will-change-[opacity,transform]"
           style={{
             opacity: itemsReveal,
-            transform: `translate3d(0, ${(1 - itemsReveal) * 20}px, 0)`,
+            transform: `translate3d(0, ${(1 - itemsReveal) * 72}px, 0) scale(${0.94 + itemsReveal * 0.06})`,
             visibility: itemsReveal > 0.01 ? "visible" : "hidden",
             pointerEvents: itemsReveal > 0.5 ? "auto" : "none",
           }}
