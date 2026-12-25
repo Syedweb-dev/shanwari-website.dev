@@ -211,7 +211,7 @@ export default function HeroFireBase() {
     <div
       ref={containerRef}
       aria-hidden="true"
-      className="relative w-full h-14 sm:h-16 -mt-14 sm:-mt-16 bg-transparent overflow-hidden pointer-events-none select-none z-20"
+      className="relative w-full h-24 sm:h-28 bg-transparent overflow-hidden pointer-events-none select-none z-20"
     >
       <div
         className="absolute inset-x-0 bottom-0 h-12"
