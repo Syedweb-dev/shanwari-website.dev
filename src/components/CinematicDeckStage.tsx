@@ -188,6 +188,20 @@ function StickyDishSection({
   );
 
   const safeIdx = Math.min(idx, Math.max(0, visibleProducts.length - 1));
+
+  // Preload next & previous dish images in background for instant zero-lag transitions
+  useEffect(() => {
+    if (visibleProducts.length <= 1) return;
+    const nextP = visibleProducts[(safeIdx + 1) % visibleProducts.length];
+    const prevP = visibleProducts[(safeIdx - 1 + visibleProducts.length) % visibleProducts.length];
+    [nextP, prevP].forEach((p) => {
+      if (p?.image_url) {
+        const img = new window.Image();
+        img.decoding = "async";
+        img.src = p.image_url;
+      }
+    });
+  }, [safeIdx, visibleProducts]);
   const current = visibleProducts[safeIdx] || null;
   const shapeClass =
     dishShape === "circle"
@@ -209,7 +223,7 @@ function StickyDishSection({
           src={bgImageSrc}
           alt=""
           aria-hidden="true"
-          className="pointer-events-none select-none absolute inset-0 h-full w-full object-cover opacity-90"
+          loading="eager" decoding="async" className="pointer-events-none select-none absolute inset-0 h-full w-full object-cover opacity-90"
         />
         <div
           aria-hidden="true"
@@ -246,71 +260,51 @@ function StickyDishSection({
           </p>
 
           {(() => {
-            const fallbackMap: Record<string, Array<{ name: string; img: string }>> = {
+            const categoryPreviews: Record<string, Array<{ name: string; img: string }>> = {
               menu: [
-                { name: "Mutton Karahi", img: "/images/dish-mutton-karahi.jpg" },
-                { name: "Dumba Karahi", img: "/images/dish-dumba-karahi.jpg" },
-                { name: "BBQ Platter", img: "/images/dish-bbq-platter.jpg" },
-                { name: "Chicken Karahi", img: "/images/hero-chicken-karahi.jpg" },
+                { name: "Iron Wok", img: "/images/hero-karahi.jpg" },
+                { name: "Live Charcoal", img: "/images/hero-bbq.jpg" },
+                { name: "Hot Spread", img: "/images/hero-spread.jpg" },
+                { name: "Wok Specials", img: "/images/hero-chicken-karahi.jpg" },
               ],
               deals: [
-                { name: "Family Deal", img: "/images/dish-family-deal.jpg" },
+                { name: "Family Feast", img: "/images/dish-family-deal.jpg" },
                 { name: "BBQ Platter", img: "/images/dish-bbq-platter.jpg" },
-                { name: "Dumba Karahi", img: "/images/dish-dumba-karahi.jpg" },
-                { name: "Mutton Combo", img: "/images/dish-mutton-karahi.jpg" },
+                { name: "Karahi Combo", img: "/images/dish-dumba-karahi.jpg" },
+                { name: "Dastarkhwan", img: "/images/dastarkhwan-table.jpg" },
               ],
               specialties: [
-                { name: "Dumba Karahi", img: "/images/dish-dumba-karahi.jpg" },
-                { name: "Mutton Karahi", img: "/images/dish-mutton-karahi.jpg" },
-                { name: "BBQ Platter", img: "/images/dish-bbq-platter.jpg" },
-                { name: "Chef Special", img: "/images/hero-karahi.jpg" },
+                { name: "Peshawari Cut", img: "/images/dish-mutton-karahi.jpg" },
+                { name: "Charcoal Grill", img: "/images/bg-charcoal-stage.jpg" },
+                { name: "Kitchen Pass", img: "/images/kitchen-pass.jpg" },
+                { name: "Dumba Special", img: "/images/dish-dumba-karahi.jpg" },
               ],
             };
-            const fb = fallbackMap[id] || fallbackMap.menu;
-            const realItems = products
-              .filter((p) => p.image_url)
-              .slice(0, 4)
-              .map((p) => ({ name: p.name, img: p.image_url as string }));
-            const previews = realItems.length >= 2
-              ? realItems
-              : [
-                  ...realItems,
-                  ...fb.filter((f) => !realItems.some((r) => r.img === f.img)),
-                ].slice(0, 4);
+            const previews = categoryPreviews[id] || categoryPreviews.menu;
 
-            const desktopPositions =
-              previews.length === 2
-                ? [
-                    "left-[8%] top-1/2 -translate-y-1/2 -rotate-3",
-                    "right-[8%] top-1/2 -translate-y-1/2 rotate-3",
-                  ]
-                : previews.length === 3
-                ? [
-                    "left-[7%] top-[24%] -rotate-3",
-                    "right-[7%] top-[24%] rotate-3",
-                    "left-1/2 -translate-x-1/2 bottom-[8%]",
-                  ]
-                : [
-                    "left-[6%] top-[18%] -rotate-3",
-                    "left-[9%] bottom-[15%] rotate-2",
-                    "right-[6%] top-[18%] rotate-3",
-                    "right-[9%] bottom-[15%] -rotate-2",
-                  ];
+            const desktopPositions = [
+              "left-[6%] top-[18%] -rotate-3",
+              "left-[9%] bottom-[15%] rotate-2",
+              "right-[6%] top-[18%] rotate-3",
+              "right-[9%] bottom-[15%] -rotate-2",
+            ];
 
             const imgShape = dishShape === "circle" ? "rounded-full" : "rounded-2xl";
 
             return (
               <>
-                {/* Desktop: Pure images + tiny name only (NO cards, NO borders, auto-exits on scroll) */}
+                {/* Desktop: Static category-themed pure images + tiny name (NO cards, NO borders) */}
                 <div className="hidden lg:block pointer-events-none absolute inset-0 overflow-hidden">
                   {previews.map((item, i) => (
                     <div
                       key={`${id}-desk-${i}`}
-                      className={`absolute flex flex-col items-center gap-2 ${desktopPositions[i] || ""}`}
+                      className={`absolute flex flex-col items-center gap-2 ${desktopPositions[i]}`}
                     >
                       <img
                         src={item.img}
                         alt={item.name}
+                        loading="eager"
+                        decoding="async"
                         className={`h-24 w-24 xl:h-28 xl:w-28 object-cover shadow-[0_18px_45px_rgba(0,0,0,0.75)] ring-1 ring-white/25 ${imgShape}`}
                       />
                       <span className="max-w-[112px] truncate text-[11px] font-semibold tracking-wide text-zinc-200 drop-shadow">
@@ -321,9 +315,9 @@ function StickyDishSection({
                   <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[390px] w-[390px] rounded-full border border-white/[0.07]" />
                 </div>
 
-                {/* Mobile/Tablet: Tight horizontal row of pure images + tiny name underneath */}
+                {/* Mobile/Tablet: Tight row of static category images + tiny name */}
                 <div className="mt-7 flex lg:hidden items-start justify-center gap-3 sm:gap-5 px-2">
-                  {previews.slice(0, 4).map((item, i) => (
+                  {previews.map((item, i) => (
                     <div
                       key={`${id}-mob-${i}`}
                       className="flex flex-col items-center gap-1.5 min-w-0"
@@ -331,6 +325,8 @@ function StickyDishSection({
                       <img
                         src={item.img}
                         alt={item.name}
+                        loading="eager"
+                        decoding="async"
                         className={`h-16 w-16 sm:h-20 sm:w-20 object-cover shadow-[0_12px_28px_rgba(0,0,0,0.75)] ring-1 ring-white/25 ${imgShape}`}
                       />
                       <span className="max-w-[68px] sm:max-w-[84px] truncate text-[10px] font-semibold text-zinc-200">
@@ -616,7 +612,7 @@ export default function CinematicDeckStage({
               animate={{ opacity: 0.78, scale: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 1.1, ease: "easeInOut" }}
-              className="absolute inset-0 h-full w-full object-cover"
+              loading="eager" decoding="async" fetchPriority={slideIdx === 0 ? "high" : "auto"} className="absolute inset-0 h-full w-full object-cover"
             />
           </AnimatePresence>
 
