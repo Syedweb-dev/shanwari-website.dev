@@ -133,7 +133,7 @@ export default function StatsStrip({ settings, sla }: StatsStripProps) {
     <section
       ref={sectionRef}
       aria-label="Shinwari Hotel Highlights"
-      className="relative z-20 w-full bg-[#181512] text-[#faf7f2] border-t border-white/10 border-b border-white/10 shadow-[0_14px_36px_rgba(0,0,0,0.45)]"
+      className="relative z-20 w-full bg-[#141417] text-[#faf7f2] border-t border-white/10 border-b border-white/10 shadow-[0_14px_36px_rgba(0,0,0,0.45)]"
     >
       {/* Subtle warm charcoal glow right under the fire bed */}
       <div
@@ -141,7 +141,7 @@ export default function StatsStrip({ settings, sla }: StatsStripProps) {
         className="pointer-events-none absolute inset-x-0 top-0 h-14"
         style={{
           background:
-            "linear-gradient(to bottom, rgba(212,168,67,0.08) 0%, rgba(20,18,16,0) 100%)",
+            "linear-gradient(to bottom, rgba(255,255,255,0.06) 0%, rgba(20,18,16,0) 100%)",
         }}
       />
 
@@ -176,11 +176,11 @@ export default function StatsStrip({ settings, sla }: StatsStripProps) {
                     : ""
                 }`}
               >
-                <div className="mb-2 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-amber-500/20 to-orange-600/15 border border-amber-400/35 text-amber-300">
+                <div className="mb-2 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-amber-500/20 to-orange-600/15 border border-white/20 text-white">
                   <Icon className="h-4 w-4" />
                 </div>
 
-                <div className="font-display text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-amber-300 drop-shadow-[0_2px_10px_rgba(245,158,11,0.22)]">
+                <div className="font-display text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(245,158,11,0.22)]">
                   <AnimatedNumber
                     target={liveVal}
                     decimals={decimals}

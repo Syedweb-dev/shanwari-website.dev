@@ -51,7 +51,7 @@ export default function HotelSections({
     <>
       {/* Hotel Exterior & Ambiance Showcase */}
       <section className="relative z-10 py-16 px-4 sm:px-6 mx-auto max-w-7xl">
-        <div className={`rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-center border shadow-[0_28px_70px_-18px_rgba(0,0,0,0.55)] ${isDark ? "border-white/10 bg-[#1b1815]" : "border-zinc-200 bg-white"}`}>
+        <div className={`rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-center border shadow-[0_28px_70px_-18px_rgba(0,0,0,0.55)] ${isDark ? "border-white/10 bg-[#17171a]" : "border-zinc-200 bg-white"}`}>
           <div className="lg:col-span-6 h-72 sm:h-96 bg-zinc-900 relative overflow-hidden">
             <img
               src={exterior?.image_url?.trim() || "/images/kitchen-pass.jpg"}
@@ -90,7 +90,7 @@ export default function HotelSections({
                 href={settings.sections.footer.map_link}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-5 py-2.5 text-xs font-extrabold text-zinc-950 shadow-md"
+                className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-zinc-200 px-5 py-2.5 text-xs font-extrabold text-zinc-950 shadow-md"
               >
                 <MapPin className="h-3.5 w-3.5" />
                 Get Directions on Google Maps
@@ -134,7 +134,7 @@ export default function HotelSections({
                 href={reviewsCfg.google_review_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-5 py-2.5 text-xs font-extrabold text-zinc-950 shadow-md self-start sm:self-auto"
+                className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-zinc-200 px-5 py-2.5 text-xs font-extrabold text-zinc-950 shadow-md self-start sm:self-auto"
               >
                 <Star className="h-3.5 w-3.5 fill-current" />
                 View / Write Google Review

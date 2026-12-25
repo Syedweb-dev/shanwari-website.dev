@@ -299,7 +299,7 @@ export default function DishStageShowcase({
                 className="relative cursor-pointer group"
               >
                 <div
-                  className={`relative overflow-hidden shadow-[0_36px_80px_-14px_rgba(0,0,0,0.88)] ring-4 ring-white/12 transition-transform duration-300 group-hover:scale-[1.03] ${shapeClass}`}
+                  className={`relative overflow-hidden shadow-[0_36px_80px_-14px_rgba(0,0,0,0.88)] ring-4 ring-white/[0.12] transition-transform duration-300 group-hover:scale-[1.03] ${shapeClass}`}
                 >
                   {current.image_url ? (
                     <img

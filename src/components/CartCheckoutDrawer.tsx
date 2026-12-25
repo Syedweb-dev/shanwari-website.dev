@@ -289,7 +289,7 @@ export default function CartCheckoutDrawer({
             exit={{ x: "100%" }}
             transition={{ type: "spring", stiffness: 360, damping: 36, mass: 0.9 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-full sm:max-w-md h-full flex flex-col bg-[#141210] text-[#faf7f2] border-l border-white/10 shadow-2xl overflow-x-hidden"
+            className="w-full max-w-full sm:max-w-md h-full flex flex-col bg-[#0c0c0e] text-[#faf7f2] border-l border-white/10 shadow-2xl overflow-x-hidden"
           >
             {/* Header */}
             <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-white/10 flex items-center justify-between gap-3">
@@ -331,8 +331,8 @@ export default function CartCheckoutDrawer({
                     </div>
                   </div>
 
-                  <div className="rounded-2xl bg-gradient-to-br from-amber-500/15 via-white/[0.04] to-amber-500/10 border border-amber-400/35 p-5 text-center space-y-3">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-300">
+                  <div className="rounded-2xl bg-gradient-to-br from-amber-500/15 via-white/[0.04] to-amber-500/10 border border-white/20 p-5 text-center space-y-3">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white">
                       <KeyRound className="h-4 w-4" />
                       Your 5-Digit Security OTP
                     </div>
@@ -348,7 +348,7 @@ export default function CartCheckoutDrawer({
                       />
                     </div>
                     <p className="text-[11px] text-slate-300 flex items-center justify-center gap-1">
-                      <QrCode className="h-3.5 w-3.5 text-amber-300" />
+                      <QrCode className="h-3.5 w-3.5 text-white" />
                       You can view this pass anytime from the Track button in the header.
                     </p>
                   </div>
@@ -356,7 +356,7 @@ export default function CartCheckoutDrawer({
                   <button
                     type="button"
                     onClick={handleClose}
-                    className="w-full rounded-2xl bg-amber-400 hover:bg-amber-300 py-3.5 text-sm font-extrabold text-zinc-950"
+                    className="w-full rounded-2xl bg-white hover:bg-zinc-200 py-3.5 text-sm font-extrabold text-zinc-950"
                   >
                     Done &amp; Continue
                   </button>
@@ -463,8 +463,8 @@ export default function CartCheckoutDrawer({
                             }
                             className={`rounded-xl py-3 px-3 flex items-center justify-center gap-2 border text-xs font-bold transition-all ${
                               active
-                                ? "border-amber-400/70 bg-amber-400/12 text-amber-200"
-                                : "border-white/10 bg-[#1b1815] text-zinc-400 hover:text-white hover:border-white/20"
+                                ? "border-white/50 bg-white/[0.12] text-zinc-200"
+                                : "border-white/10 bg-[#17171a] text-zinc-400 hover:text-white hover:border-white/20"
                             }`}
                           >
                             <Icon className="h-4 w-4" />
@@ -488,7 +488,7 @@ export default function CartCheckoutDrawer({
                           placeholder="Enter name"
                           value={name}
                           onChange={(e) => setName(e.target.value)}
-                          className="w-full rounded-xl bg-[#1b1815] border border-white/10 px-4 pr-10 py-3 text-sm text-[#faf7f2] placeholder-zinc-500 focus:outline-none focus:border-amber-400/60 transition-colors"
+                          className="w-full rounded-xl bg-[#17171a] border border-white/10 px-4 pr-10 py-3 text-sm text-[#faf7f2] placeholder-zinc-500 focus:outline-none focus:border-white/45 transition-colors"
                         />
                         {name.trim().length >= 2 && (
                           <span className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
@@ -514,7 +514,7 @@ export default function CartCheckoutDrawer({
                               setPhone(res.normalized);
                             }
                           }}
-                          className="w-full rounded-xl bg-[#1b1815] border border-white/10 px-4 pr-10 py-3 text-sm text-[#faf7f2] placeholder-zinc-500 focus:outline-none focus:border-amber-400/60 transition-colors"
+                          className="w-full rounded-xl bg-[#17171a] border border-white/10 px-4 pr-10 py-3 text-sm text-[#faf7f2] placeholder-zinc-500 focus:outline-none focus:border-white/45 transition-colors"
                         />
                         {validateAndNormalizePkPhone(phone).valid && (
                           <span className="absolute right-3 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
@@ -537,7 +537,7 @@ export default function CartCheckoutDrawer({
                               placeholder="House, street, sector/area"
                               value={address}
                               onChange={(e) => setAddress(e.target.value)}
-                              className="w-full rounded-xl bg-[#1b1815] border border-white/10 px-4 pr-10 py-3 text-sm text-[#faf7f2] placeholder-zinc-500 focus:outline-none focus:border-amber-400/60 transition-colors"
+                              className="w-full rounded-xl bg-[#17171a] border border-white/10 px-4 pr-10 py-3 text-sm text-[#faf7f2] placeholder-zinc-500 focus:outline-none focus:border-white/45 transition-colors"
                             />
                             {address.trim().length >= 8 && (
                               <span className="absolute right-3 top-3 inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
@@ -564,7 +564,7 @@ export default function CartCheckoutDrawer({
                         placeholder="Optional instructions"
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
-                        className="w-full rounded-xl bg-[#1b1815] border border-white/10 px-4 py-3 text-sm text-[#faf7f2] placeholder-zinc-500 focus:outline-none focus:border-amber-400/60 transition-colors"
+                        className="w-full rounded-xl bg-[#17171a] border border-white/10 px-4 py-3 text-sm text-[#faf7f2] placeholder-zinc-500 focus:outline-none focus:border-white/45 transition-colors"
                       />
                     </div>
 
@@ -593,7 +593,7 @@ export default function CartCheckoutDrawer({
                   </form>
 
                   {/* Summary */}
-                  <div className="rounded-2xl bg-[#1b1815] border border-white/10 p-4 space-y-2.5 text-sm">
+                  <div className="rounded-2xl bg-[#17171a] border border-white/10 p-4 space-y-2.5 text-sm">
                     <div className="flex justify-between text-zinc-400">
                       <span>Subtotal</span>
                       <span>{formatRs(subtotal)}</span>
@@ -638,7 +638,7 @@ export default function CartCheckoutDrawer({
                   className={`w-full rounded-2xl disabled:opacity-90 font-extrabold py-4 flex items-center justify-center gap-2 transition-all shadow-lg ${
                     sentSuccess
                       ? "bg-emerald-500 text-zinc-950 shadow-emerald-500/25"
-                      : "bg-amber-400 hover:bg-amber-300 text-zinc-950 shadow-amber-400/15"
+                      : "bg-white hover:bg-zinc-200 text-zinc-950 shadow-white/10"
                   }`}
                 >
                   {sentSuccess ? (
@@ -687,7 +687,7 @@ export default function CartCheckoutDrawer({
                     type="button"
                     disabled={locatingGps}
                     onClick={requestNativeGps}
-                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-70 py-3 text-sm font-bold text-zinc-950 transition-transform duration-150 active:scale-95"
+                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-white hover:bg-zinc-200 disabled:opacity-70 py-3 text-sm font-bold text-zinc-950 transition-transform duration-150 active:scale-95"
                   >
                     {locatingGps ? (
                       <>

@@ -171,7 +171,7 @@ export default function Navbar({
               <div className="font-display text-sm sm:text-base font-extrabold tracking-wide text-white truncate">
                 {settings.hotel_name}
               </div>
-              <div className="hidden sm:block text-[10px] font-semibold tracking-widest uppercase text-amber-200/80 truncate">
+              <div className="hidden sm:block text-[10px] font-semibold tracking-widest uppercase text-zinc-200/80 truncate">
                 {settings.location_label}
               </div>
             </div>
@@ -370,7 +370,7 @@ export default function Navbar({
               transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut" }}
               whileHover={{ scale: 1.07 }}
               whileTap={{ scale: 0.93 }}
-              className="btn-super relative flex items-center gap-3.5 rounded-full bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 px-6 sm:px-7 py-4 sm:py-4.5 text-zinc-950 font-black tracking-wide border-t border-white/60 border-b-[5px] border-b-amber-700 shadow-[0_22px_45px_rgba(0,0,0,0.68),0_10px_28px_rgba(245,158,11,0.42),inset_0_2px_0_rgba(255,255,255,0.65)]"
+              className="btn-super relative flex items-center gap-3.5 rounded-full bg-gradient-to-b from-white via-zinc-100 to-zinc-300 px-6 sm:px-7 py-4 sm:py-4.5 text-zinc-950 font-black tracking-wide border-t border-white/60 border-b-[5px] border-b-zinc-500 shadow-[0_22px_45px_rgba(0,0,0,0.68),0_10px_28px_rgba(255,255,255,0.22),inset_0_2px_0_rgba(255,255,255,0.65)]"
             >
               <ShoppingBag className="h-6 w-6 shrink-0 stroke-[2.6]" />
               <span className="text-sm sm:text-base whitespace-nowrap">

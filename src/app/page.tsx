@@ -572,7 +572,7 @@ export default function HomePage() {
                   e.stopPropagation();
                   openItem();
                 }}
-                className="inline-flex items-center gap-1 rounded-full bg-gold hover:bg-amber-300 px-3.5 py-2 text-[11px] font-extrabold text-zinc-950 transition-all active:scale-95 shadow-md"
+                className="inline-flex items-center gap-1 rounded-full bg-gold hover:bg-zinc-200 px-3.5 py-2 text-[11px] font-extrabold text-zinc-950 transition-all active:scale-95 shadow-md"
               >
                 <Plus className="h-3 w-3" />
                 Order
@@ -587,7 +587,7 @@ export default function HomePage() {
   return (
     <div
       className={`min-h-screen relative overflow-x-clip transition-colors duration-300 ${
-        isDark ? "bg-[#141210] text-[#faf7f2]" : "bg-[#f7f5f0] text-zinc-900"
+        isDark ? "bg-[#0c0c0e] text-[#faf7f2]" : "bg-[#f7f5f0] text-zinc-900"
       }`}
     >
       {isDark && (
@@ -685,7 +685,7 @@ export default function HomePage() {
           transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
           className="space-y-4"
         >
-          <span className="inline-flex items-center gap-2 rounded-full bg-amber-500/15 border border-amber-400/30 px-4 py-1 text-[11px] font-bold uppercase tracking-[0.22em] text-amber-300">
+          <span className="inline-flex items-center gap-2 rounded-full bg-amber-500/15 border border-white/20 px-4 py-1 text-[11px] font-bold uppercase tracking-[0.22em] text-white">
             Our Heritage
           </span>
           <h2
@@ -706,7 +706,7 @@ export default function HomePage() {
           </p>
         </motion.div>
 
-        <motion.div initial={{ opacity: 0, scale: 0.96 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true, amount: 0.3 }} transition={{ duration: 0.45, delay: 0.1 }} className="grid grid-cols-3 gap-6 max-w-2xl mx-auto py-5 border-y border-amber-300/20">
+        <motion.div initial={{ opacity: 0, scale: 0.96 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true, amount: 0.3 }} transition={{ duration: 0.45, delay: 0.1 }} className="grid grid-cols-3 gap-6 max-w-2xl mx-auto py-5 border-y border-white/40/20">
           <div>
             <div className="text-2xl sm:text-3xl font-black text-goldSoft"><CountUpStat target={100} suffix="%" /></div>
             <div className="mt-1 text-xs opacity-75">Fresh Halal Mutton</div>
@@ -745,7 +745,7 @@ export default function HomePage() {
         <div className="pt-1 flex flex-wrap items-center justify-center gap-3">
           <Link
             href="/about"
-            className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-6 py-3 text-xs font-extrabold text-zinc-950 shadow-lg transition-transform hover:scale-105"
+            className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-zinc-200 px-6 py-3 text-xs font-extrabold text-zinc-950 shadow-lg transition-transform hover:scale-105"
           >
             {settings.sections.about.cta_label || "Read Our Story & About"}
             <ArrowRight className="h-4 w-4" />

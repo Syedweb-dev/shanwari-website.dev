@@ -153,7 +153,7 @@ function TrackOrderContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#141210] text-white flex items-center justify-center p-6">
+      <div className="min-h-screen bg-[#0c0c0e] text-white flex items-center justify-center p-6">
         <div className="glass-panel rounded-3xl p-8 text-center">
           <Flame className="h-8 w-8 text-goldSoft mx-auto mb-3 animate-pulse" />
           <p className="text-sm text-slate-300">Loading your live order...</p>
@@ -164,7 +164,7 @@ function TrackOrderContent() {
 
   if (!order) {
     return (
-      <div className="min-h-screen bg-[#141210] text-white flex items-center justify-center p-6">
+      <div className="min-h-screen bg-[#0c0c0e] text-white flex items-center justify-center p-6">
         <div className="glass-panel rounded-3xl p-8 max-w-md w-full text-center space-y-4">
           <Truck className="h-10 w-10 text-goldSoft mx-auto" />
           <h1 className="font-display text-2xl font-bold">No Active Order Found</h1>
@@ -173,7 +173,7 @@ function TrackOrderContent() {
           </p>
           <Link
             href="/"
-            className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-6 py-2.5 text-xs font-extrabold text-zinc-950"
+            className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-zinc-200 px-6 py-2.5 text-xs font-extrabold text-zinc-950"
           >
             <ArrowLeft className="h-4 w-4" />
             Return to Menu
@@ -229,7 +229,7 @@ function TrackOrderContent() {
   void tick;
 
   return (
-    <div className="min-h-screen bg-[#141210] text-white py-10 px-4 sm:px-6 relative overflow-hidden">
+    <div className="min-h-screen bg-[#0c0c0e] text-white py-10 px-4 sm:px-6 relative overflow-hidden">
       <div
         className="fixed inset-0 bg-cover bg-center opacity-20 pointer-events-none"
         style={{ backgroundImage: "url('/images/dashboard-bg.jpg')" }}
@@ -270,8 +270,8 @@ function TrackOrderContent() {
             </div>
 
             {countdown && (
-              <div className="rounded-2xl bg-amber-400/15 border border-amber-300/30 px-4 py-3 text-right">
-                <div className="text-[10px] font-bold uppercase tracking-widest text-amber-200 flex items-center justify-end gap-1">
+              <div className="rounded-2xl bg-white/15 border border-white/40/30 px-4 py-3 text-right">
+                <div className="text-[10px] font-bold uppercase tracking-widest text-zinc-200 flex items-center justify-end gap-1">
                   <Clock className="h-3 w-3" />
                   SLA Guarantee ({order.sla_promised_minutes}m)
                 </div>
@@ -312,13 +312,13 @@ function TrackOrderContent() {
           {order.order_type === "delivery" &&
             order.status !== "delivered" &&
             order.delivery_otp && (
-              <div className="rounded-2xl bg-amber-400/10 border border-gold/40 p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="rounded-2xl bg-white/10 border border-gold/40 p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <div className="h-11 w-11 rounded-2xl bg-gold/20 flex items-center justify-center text-goldSoft">
                     <KeyRound className="h-6 w-6" />
                   </div>
                   <div>
-                    <div className="text-xs font-bold uppercase tracking-widest text-amber-200">
+                    <div className="text-xs font-bold uppercase tracking-widest text-zinc-200">
                       Your 5-Digit Private Delivery OTP
                     </div>
                     <p className="text-xs text-slate-300">
@@ -336,9 +336,9 @@ function TrackOrderContent() {
           {isPickupOrDineIn &&
             order.status !== "delivered" &&
             order.status !== "cancelled" && (
-              <div className="rounded-3xl bg-[#1b1815] border border-gold/45 p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-6">
+              <div className="rounded-3xl bg-[#17171a] border border-gold/45 p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-6">
                 <div className="space-y-3 flex-1">
-                  <div className="inline-flex items-center gap-2 rounded-full bg-gold/20 border border-gold/40 px-3 py-1 text-[11px] font-extrabold uppercase tracking-widest text-amber-200">
+                  <div className="inline-flex items-center gap-2 rounded-full bg-gold/20 border border-gold/40 px-3 py-1 text-[11px] font-extrabold uppercase tracking-widest text-zinc-200">
                     <QrCode className="h-3.5 w-3.5" />
                     {order.order_type === "takeaway"
                       ? "Takeaway Pickup Identity Pass"
@@ -476,7 +476,7 @@ export default function TrackOrderPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#141210] text-white flex items-center justify-center">
+        <div className="min-h-screen bg-[#0c0c0e] text-white flex items-center justify-center">
           Loading...
         </div>
       }

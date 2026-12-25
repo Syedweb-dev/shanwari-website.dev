@@ -118,13 +118,13 @@ export default function Footer({
         <div
           className={`rounded-3xl border p-6 sm:p-8 shadow-xl ${
             isDark
-              ? "bg-[#1b1815] border-white/10 text-white"
+              ? "bg-[#17171a] border-white/10 text-white"
               : "bg-white border-zinc-200 text-zinc-900"
           }`}
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-5 space-y-3">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 border border-amber-400/35 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-goldSoft">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 border border-white/20 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-goldSoft">
                 <AlertCircle className="h-3.5 w-3.5" />
                 Direct Management Desk
               </span>
@@ -225,7 +225,7 @@ export default function Footer({
                     <button
                       type="submit"
                       disabled={compSubmitting}
-                      className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-5 py-2.5 text-xs font-extrabold text-zinc-950 shadow-md transition disabled:opacity-50"
+                      className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-zinc-200 px-5 py-2.5 text-xs font-extrabold text-zinc-950 shadow-md transition disabled:opacity-50"
                     >
                       <Send className="h-3.5 w-3.5" />
                       {compSubmitting ? "Submitting..." : "Submit Complaint"}
@@ -255,7 +255,7 @@ export default function Footer({
           <div
             className={`rounded-3xl overflow-hidden border shadow-2xl ${
               isDark
-                ? "bg-[#1b1815] border-white/10"
+                ? "bg-[#17171a] border-white/10"
                 : "bg-white border-zinc-200"
             }`}
           >
@@ -295,7 +295,7 @@ export default function Footer({
                     href={directMapUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-5 py-2.5 text-xs font-extrabold text-zinc-950 shadow-lg transition-all"
+                    className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-zinc-200 px-5 py-2.5 text-xs font-extrabold text-zinc-950 shadow-lg transition-all"
                   >
                     <MapPin className="h-3.5 w-3.5" />
                     <span>Open in Google Maps</span>
@@ -334,7 +334,7 @@ export default function Footer({
       <footer
         className={`border-t transition-colors ${
           isDark
-            ? "bg-[#161311] border-white/10 text-zinc-200"
+            ? "bg-[#111113] border-white/10 text-zinc-200"
             : "bg-white border-zinc-200 text-zinc-800"
         }`}
       >

@@ -45,8 +45,8 @@ export default function ColdDrinkPicker({
         onClick={() => setOpen((v) => !v)}
         className={`w-full flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold border transition ${
           isDark
-            ? "bg-amber-500/15 border-amber-400/35 text-amber-200 hover:bg-amber-500/25"
-            : "bg-amber-50 border-amber-300 text-amber-950 hover:bg-amber-100"
+            ? "bg-amber-500/15 border-white/20 text-zinc-200 hover:bg-white/15"
+            : "bg-amber-50 border-white/40 text-amber-950 hover:bg-amber-100"
         }`}
       >
         <span className="inline-flex items-center gap-2 min-w-0">
@@ -63,7 +63,7 @@ export default function ColdDrinkPicker({
         <div
           className={`rounded-xl border overflow-hidden w-full ${
             isDark
-              ? "bg-[#1c1614] border-amber-400/20 text-white"
+              ? "bg-[#1c1614] border-white/15 text-white"
               : "bg-white border-amber-200 text-zinc-900 shadow-sm"
           }`}
         >
@@ -71,7 +71,7 @@ export default function ColdDrinkPicker({
             <table className="w-full text-left text-xs border-collapse">
               <thead
                 className={`text-[10px] uppercase tracking-wider ${
-                  isDark ? "bg-white/5 text-amber-200/70" : "bg-amber-50 text-zinc-600"
+                  isDark ? "bg-white/5 text-zinc-200/70" : "bg-amber-50 text-zinc-600"
                 }`}
               >
                 <tr>
@@ -116,8 +116,8 @@ export default function ColdDrinkPicker({
                             <div
                               className={`h-7 w-7 rounded-md shrink-0 flex items-center justify-center border ${
                                 isDark
-                                  ? "bg-amber-500/15 border-amber-400/30 text-amber-300"
-                                  : "bg-amber-50 border-amber-200 text-amber-700"
+                                  ? "bg-amber-500/15 border-white/20 text-white"
+                                  : "bg-amber-50 border-amber-200 text-zinc-600"
                               }`}
                             >
                               <CupSoda className="h-3.5 w-3.5" />
@@ -127,7 +127,7 @@ export default function ColdDrinkPicker({
                             <div className="font-semibold truncate max-w-[90px] sm:max-w-[125px]">
                               {drink.name}
                             </div>
-                            <div className="text-[10px] text-amber-300 font-bold">
+                            <div className="text-[10px] text-white font-bold">
                               {formatRs(unitPrice * qty)}
                             </div>
                           </div>
@@ -146,7 +146,7 @@ export default function ColdDrinkPicker({
                             }
                             className={`rounded-lg px-1.5 py-1 text-[11px] font-medium border max-w-[82px] ${
                               isDark
-                                ? "bg-[#291e1a] border-amber-400/20 text-white"
+                                ? "bg-[#291e1a] border-white/15 text-white"
                                 : "bg-white border-zinc-300 text-zinc-900"
                             }`}
                           >
@@ -201,7 +201,7 @@ export default function ColdDrinkPicker({
                           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold transition active:scale-95 ${
                             isAdded
                               ? "bg-emerald-500 text-white"
-                              : "bg-gold hover:bg-amber-300 text-zinc-950"
+                              : "bg-gold hover:bg-zinc-200 text-zinc-950"
                           }`}
                         >
                           {isAdded ? (

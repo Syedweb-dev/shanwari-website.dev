@@ -246,7 +246,7 @@ export default function AllDealsPage() {
             href="/"
             className={`inline-flex items-center gap-1.5 text-xs font-semibold transition ${
               isDark
-                ? "text-amber-200/80 hover:text-amber-200"
+                ? "text-zinc-200/80 hover:text-zinc-200"
                 : "text-zinc-600 hover:text-zinc-900"
             }`}
           >
@@ -262,7 +262,7 @@ export default function AllDealsPage() {
           </h1>
           <p
             className={`max-w-xl text-sm sm:text-base ${
-              isDark ? "text-amber-100/80" : "text-zinc-700"
+              isDark ? "text-zinc-300/80" : "text-zinc-700"
             }`}
           >
             Every active combo platter, karahi package, and live kitchen special — updated in real time.
@@ -368,7 +368,7 @@ export default function AllDealsPage() {
                         onClick={() =>
                           handleAddToCart(d, "Combo Deal", d.base_price, [], 1)
                         }
-                        className="inline-flex items-center gap-1 rounded-full bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-extrabold text-zinc-950 shadow-md"
+                        className="inline-flex items-center gap-1 rounded-full bg-gold hover:bg-zinc-200 px-4 py-2 text-xs font-extrabold text-zinc-950 shadow-md"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         <span>Order</span>

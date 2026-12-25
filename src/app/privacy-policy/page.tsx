@@ -67,7 +67,7 @@ export default function PrivacyPolicyPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#141210] text-white flex flex-col">
+    <div className="min-h-screen bg-[#0c0c0e] text-white flex flex-col">
       <Navbar
         settings={settings}
         cartCount={cart.reduce((s, i) => s + i.quantity, 0)}
@@ -77,7 +77,7 @@ export default function PrivacyPolicyPage() {
       <main className="flex-1 pt-28 pb-16 px-4 sm:px-6 mx-auto max-w-4xl w-full space-y-8">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-xs font-bold text-amber-300 hover:text-amber-200"
+          className="inline-flex items-center gap-2 text-xs font-bold text-white hover:text-zinc-200"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to Home
@@ -148,7 +148,7 @@ export default function PrivacyPolicyPage() {
               </h2>
               <p>
                 For any questions or to request removal of your order contact details, reach us at{" "}
-                <a href={`tel:${settings.phone_number}`} className="text-amber-300 font-bold hover:underline">
+                <a href={`tel:${settings.phone_number}`} className="text-white font-bold hover:underline">
                   {settings.phone_number}
                 </a>{" "}
                 or visit us at {settings.sections.footer.address}.

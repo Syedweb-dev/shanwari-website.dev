@@ -202,9 +202,9 @@ function StickyDishSection({
       id={id}
       ref={outerRef}
       style={{ height: `${totalVh}vh` }}
-      className="relative w-full bg-[#191514]"
+      className="relative w-full bg-[#0d0d0f]"
     >
-      <div className="sticky top-0 h-screen w-full overflow-hidden bg-[#191514] flex flex-col justify-center">
+      <div className="sticky top-0 h-screen w-full overflow-hidden bg-[#0d0d0f] flex flex-col justify-center">
         <img
           src={bgImageSrc}
           alt=""
@@ -241,7 +241,7 @@ function StickyDishSection({
             className="mt-4 h-[2px] w-20 rounded-full opacity-95"
             style={{ backgroundColor: accent }}
           />
-          <p className="mt-4 max-w-xl text-sm sm:text-base text-amber-50/90 leading-relaxed">
+          <p className="mt-4 max-w-xl text-sm sm:text-base text-zinc-100/90 leading-relaxed">
             {subtitle}
           </p>
         </div>
@@ -279,13 +279,13 @@ function StickyDishSection({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-10 items-center">
               <div className="lg:col-span-5 order-2 lg:order-1 text-center lg:text-left space-y-2.5">
                 <div className="flex flex-col items-center lg:items-start gap-1.5">
-                  <div className="inline-flex items-center gap-2 rounded-full bg-[#1a110b]/70 border border-white/15 px-3 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-amber-200">
+                  <div className="inline-flex items-center gap-2 rounded-full bg-[#1a110b]/70 border border-white/15 px-3 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-200">
                     <span>
                       {String(safeIdx + 1).padStart(2, "0")} /{" "}
                       {String(visibleProducts.length).padStart(2, "0")}
                     </span>
                     {current.deal_badge ? (
-                      <span className="text-amber-300">· {current.deal_badge}</span>
+                      <span className="text-white">· {current.deal_badge}</span>
                     ) : null}
                   </div>
 
@@ -334,7 +334,7 @@ function StickyDishSection({
                     </h3>
 
                     {current.description && (
-                      <div className="max-h-20 sm:max-h-24 overflow-y-auto pr-1 text-xs sm:text-sm text-amber-50/90 leading-relaxed max-w-md mx-auto lg:mx-0">
+                      <div className="max-h-20 sm:max-h-24 overflow-y-auto pr-1 text-xs sm:text-sm text-zinc-100/90 leading-relaxed max-w-md mx-auto lg:mx-0">
                         {current.description}
                       </div>
                     )}
@@ -344,13 +344,13 @@ function StickyDishSection({
                         {variations.slice(0, 4).map((v) => (
                           <span
                             key={v.label}
-                            className="rounded-full bg-[#1a110b]/60 border border-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-amber-100"
+                            className="rounded-full bg-[#1a110b]/60 border border-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-300"
                           >
                             {v.label}
                           </span>
                         ))}
                         {addons.length > 0 && (
-                          <span className="rounded-full bg-amber-500/25 border border-amber-400/35 px-2.5 py-0.5 text-[10px] font-bold text-amber-200">
+                          <span className="rounded-full bg-white/15 border border-white/20 px-2.5 py-0.5 text-[10px] font-bold text-zinc-200">
                             +{addons.length} Extra Add-on{addons.length > 1 ? "s" : ""}
                           </span>
                         )}
@@ -368,7 +368,7 @@ function StickyDishSection({
                       <button
                         type="button"
                         onClick={() => onOrder(current)}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-amber-300 px-6 py-2.5 text-xs sm:text-sm font-extrabold text-zinc-950 shadow-lg transition hover:scale-105 active:scale-95"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-zinc-200 px-6 py-2.5 text-xs sm:text-sm font-extrabold text-zinc-950 shadow-lg transition hover:scale-105 active:scale-95"
                       >
                         <Plus className="h-4 w-4" />
                         Order Now
@@ -408,7 +408,7 @@ function StickyDishSection({
                         setIdx(0);
                       }}
                       placeholder="Search..."
-                      className="w-full rounded-full bg-[#1a110b]/70 border border-white/20 pl-8 pr-7 py-2 text-xs text-white placeholder-white/55 focus:outline-none focus:border-amber-400/60"
+                      className="w-full rounded-full bg-[#1a110b]/70 border border-white/20 pl-8 pr-7 py-2 text-xs text-white placeholder-white/55 focus:outline-none focus:border-white/45"
                     />
                     {query && (
                       <button
@@ -427,7 +427,7 @@ function StickyDishSection({
                   <div>
                     <Link
                       href={actionHref}
-                      className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-[0.14em] text-amber-300 hover:text-amber-200 underline underline-offset-4"
+                      className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-[0.14em] text-white hover:text-zinc-200 underline underline-offset-4"
                     >
                       {actionLabel} →
                     </Link>
@@ -457,6 +457,192 @@ function StickyDishSection({
             </div>
           )}
         </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Brand-new normal-flow editorial section for Chef's Signature Cuts.
+ * Built from zero — zero sticky scroll delay, full search bar visible, crisp monochrome luxury cards.
+ */
+function ChefSignatureSection({
+  heading,
+  subtitle,
+  products,
+  onOrder,
+}: {
+  heading: string;
+  subtitle: string;
+  products: Product[];
+  onOrder: (product: Product) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return products;
+    return products.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        (p.description || "").toLowerCase().includes(q)
+    );
+  }, [products, query]);
+
+  if (!products || products.length === 0) return null;
+
+  return (
+    <section
+      id="specialties"
+      className="relative w-full overflow-hidden bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.08),transparent_60%),linear-gradient(180deg,#0c0c0e_0%,#151518_52%,#0c0c0e_100%)] py-20 sm:py-28 px-4 sm:px-6 border-t border-white/10"
+    >
+      <div className="mx-auto max-w-6xl space-y-10">
+        {/* Clean Editorial Header */}
+        <div className="text-center space-y-3">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/[0.06] px-4 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.24em] text-zinc-200">
+            <span>03</span>
+            <span className="h-1 w-1 rounded-full bg-white/50" />
+            <span>Signature</span>
+          </div>
+          <h2 className="font-display text-3xl sm:text-5xl font-black tracking-tight text-white">
+            {heading}
+          </h2>
+          <p className="mx-auto max-w-xl text-xs sm:text-base text-zinc-400 leading-relaxed">
+            {subtitle}
+          </p>
+
+          {/* Full-width Search Bar (only shown if 2+ items so single item stays ultra-clean) */}
+          {products.length > 1 && (
+            <div className="mx-auto max-w-sm pt-2 relative">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 mt-1 h-4 w-4 text-zinc-400 pointer-events-none" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search signature cuts..."
+                className="w-full rounded-full bg-white/[0.07] border border-white/15 pl-11 pr-9 py-2.5 text-sm text-white placeholder-zinc-400 focus:outline-none focus:border-white/45 transition-colors"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear search"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 mt-1 text-zinc-400 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Featured Card(s) Grid */}
+        {visible.length === 0 ? (
+          <div className="text-center py-10 space-y-3">
+            <p className="text-sm text-zinc-400">
+              No signature dish matched &ldquo;{query}&rdquo;.
+            </p>
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              className="rounded-full bg-white px-5 py-2 text-xs font-extrabold text-zinc-950"
+            >
+              Clear Search
+            </button>
+          </div>
+        ) : (
+          <div
+            className={`grid gap-6 ${
+              visible.length === 1
+                ? "grid-cols-1 max-w-4xl mx-auto"
+                : "grid-cols-1 md:grid-cols-2"
+            }`}
+          >
+            {visible.map((item) => {
+              const vars = Array.isArray(item.variations) ? item.variations : [];
+              const adds = Array.isArray(item.addons) ? item.addons : [];
+              return (
+                <motion.div
+                  key={item.id}
+                  initial={{ opacity: 0, y: 24 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                  className={`group rounded-3xl overflow-hidden border border-white/15 bg-gradient-to-br from-[#19191d] via-[#121215] to-[#0b0b0d] shadow-[0_28px_70px_rgba(0,0,0,0.65)] ${
+                    visible.length === 1
+                      ? "grid grid-cols-1 md:grid-cols-12 items-stretch"
+                      : "flex flex-col"
+                  }`}
+                >
+                  <div
+                    className={`relative overflow-hidden bg-zinc-900 ${
+                      visible.length === 1
+                        ? "md:col-span-6 aspect-[4/3] md:aspect-auto md:min-h-[320px]"
+                        : "aspect-[16/10]"
+                    }`}
+                  >
+                    <img
+                      src={item.image_url || "/images/dish-dumba-karahi.jpg"}
+                      alt={item.name}
+                      className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+                  </div>
+
+                  <div
+                    className={`p-6 sm:p-8 flex flex-col justify-between gap-5 ${
+                      visible.length === 1 ? "md:col-span-6" : "flex-1"
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      <span className="inline-flex items-center rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-200">
+                        Chef&apos;s Pick
+                      </span>
+                      <h3 className="font-display text-2xl sm:text-3xl font-black text-white leading-tight">
+                        {item.name}
+                      </h3>
+                      {item.description && (
+                        <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                          {item.description}
+                        </p>
+                      )}
+                      {(vars.length > 0 || adds.length > 0) && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {vars.slice(0, 4).map((v) => (
+                            <span
+                              key={v.label}
+                              className="rounded-full bg-white/[0.06] border border-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-200"
+                            >
+                              {v.label}
+                            </span>
+                          ))}
+                          {adds.length > 0 && (
+                            <span className="rounded-full bg-white/15 border border-white/25 px-2.5 py-0.5 text-[10px] font-bold text-white">
+                              +{adds.length} Add-on{adds.length > 1 ? "s" : ""}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-white/10">
+                      <div className="font-mono text-2xl sm:text-3xl font-black text-white">
+                        {formatRs(item.base_price)}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onOrder(item)}
+                        className="btn-super inline-flex items-center gap-2 rounded-full bg-white hover:bg-zinc-200 px-6 py-3 text-xs sm:text-sm font-black text-zinc-950 shadow-xl"
+                      >
+                        <Plus className="h-4 w-4" />
+                        Order Now
+                      </button>
+                    </div>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </section>
   );
@@ -503,7 +689,7 @@ export default function CinematicDeckStage({
   return (
     <>
       {/* 1. Hero Section + Full Glowing Fire Base (flush at bottom edge, visible on mobile & desktop!) */}
-      <section className="relative w-full bg-[#191514]">
+      <section className="relative w-full bg-[#0d0d0f]">
         <div className="relative min-h-[80vh] sm:min-h-[86vh] w-full flex flex-col justify-between overflow-hidden">
           <AnimatePresence mode="sync">
             <motion.img
@@ -522,21 +708,21 @@ export default function CinematicDeckStage({
 
           {/* Hero Text Content (cleanly anchored higher on mobile with single-line badge) */}
           <div className="relative z-20 flex-1 flex flex-col items-center justify-start sm:justify-center mx-auto max-w-4xl px-4 sm:px-6 pt-24 sm:pt-28 pb-24 sm:pb-16 text-center">
-            <span className="inline-flex w-fit max-w-[92vw] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#1a110b]/80 border border-amber-400/40 px-3.5 py-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.13em] sm:tracking-[0.2em] text-amber-300 backdrop-blur-md shadow-lg">
+            <span className="inline-flex w-fit max-w-[92vw] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#1a110b]/80 border border-white/25 px-3.5 py-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.13em] sm:tracking-[0.2em] text-white backdrop-blur-md shadow-lg">
               <Flame className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
               <span>{promisedMinutes}m Guarantee · Live Charcoal</span>
             </span>
             <h1 className="mt-4 sm:mt-5 font-display text-[33px] sm:text-6xl lg:text-7xl font-black tracking-tight text-white drop-shadow-2xl leading-[1.08]">
               {heroHeadline}
             </h1>
-            <p className="mt-3 sm:mt-4 max-w-md sm:max-w-xl mx-auto text-xs sm:text-base text-amber-50/90 leading-relaxed">
+            <p className="mt-3 sm:mt-4 max-w-md sm:max-w-xl mx-auto text-xs sm:text-base text-zinc-100/90 leading-relaxed">
               {heroSubheadline}
             </p>
             <div className="mt-8 sm:mt-9 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => scrollToId("menu")}
-                className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-7 py-3 text-sm font-extrabold text-zinc-950 shadow-2xl transition hover:scale-105"
+                className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-zinc-200 px-7 py-3 text-sm font-extrabold text-zinc-950 shadow-2xl transition hover:scale-105"
               >
                 Explore Menu <ArrowRight className="h-4 w-4" />
               </button>
@@ -547,7 +733,7 @@ export default function CinematicDeckStage({
                 }
                 className="inline-flex items-center gap-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-6 py-3 text-sm font-bold text-white backdrop-blur-sm transition hover:scale-105"
               >
-                <Sparkles className="h-4 w-4 text-amber-300" />
+                <Sparkles className="h-4 w-4 text-white" />
                 Our Deals
               </button>
             </div>
@@ -562,7 +748,7 @@ export default function CinematicDeckStage({
                     aria-label={`Slide ${i + 1}`}
                     className={`h-1.5 rounded-full transition-all ${
                       i === slideIdx
-                        ? "w-7 bg-amber-400"
+                        ? "w-7 bg-white"
                         : "w-1.5 bg-white/40 hover:bg-white/75"
                     }`}
                   />
@@ -592,8 +778,8 @@ export default function CinematicDeckStage({
         heading="Full Kitchen Menu"
         subtitle="Fresh mutton karahi, charcoal tikka & hand-beaten naan straight from our iron wok."
         bgImageSrc="/images/dastarkhwan-table.jpg"
-        tint="linear-gradient(180deg, rgba(20,18,16,0.72) 0%, rgba(20,18,16,0.46) 50%, rgba(20,18,16,0.78) 100%)"
-        accent="#fbbf24"
+        tint="linear-gradient(180deg, rgba(10,10,12,0.76) 0%, rgba(10,10,12,0.48) 50%, rgba(10,10,12,0.82) 100%)"
+        accent="#ffffff"
         products={menuProducts}
         dishShape="circle"
         actionHref="/menu"
@@ -608,8 +794,8 @@ export default function CinematicDeckStage({
         heading="Our Deals"
         subtitle="Complete Shinwari combo platters, karahi packages & cold drink bundles."
         bgImageSrc="/images/bg-deals-stage.jpg"
-        tint="linear-gradient(180deg, rgba(22,19,16,0.72) 0%, rgba(22,19,16,0.46) 50%, rgba(22,19,16,0.78) 100%)"
-        accent="#fb923c"
+        tint="linear-gradient(180deg, rgba(12,12,14,0.76) 0%, rgba(12,12,14,0.48) 50%, rgba(12,12,14,0.82) 100%)"
+        accent="#e4e4e7"
         products={dealProducts}
         dishShape="rounded"
         actionHref="/deals"
@@ -617,17 +803,11 @@ export default function CinematicDeckStage({
         onOrder={onOrder}
       />
 
-      {/* 5. Independent Sticky Section: Chef's Signature Cuts */}
-      <StickyDishSection
-        id="specialties"
-        stepNumber="03"
+      {/* 5. Brand-New Editorial Section: Chef's Signature Cuts (zero scroll-lag!) */}
+      <ChefSignatureSection
         heading={specialTitle}
         subtitle={specialSubtitle}
-        bgImageSrc="/images/bg-charcoal-stage.jpg"
-        tint="linear-gradient(180deg, rgba(18,16,14,0.74) 0%, rgba(18,16,14,0.48) 50%, rgba(18,16,14,0.80) 100%)"
-        accent="#f87171"
         products={specialProducts}
-        dishShape="rounded"
         onOrder={onOrder}
       />
     </>

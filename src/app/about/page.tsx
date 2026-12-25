@@ -74,7 +74,7 @@ export default function AboutPage() {
     "To be Rawalpindi's most trusted name for traditional Shinwari hospitality, transparent kitchen standards, and punctual 35-minute home delivery.";
 
   return (
-    <div className="min-h-screen bg-[#141210] text-white flex flex-col">
+    <div className="min-h-screen bg-[#0c0c0e] text-white flex flex-col">
       <Navbar
         settings={settings}
         cartCount={cart.reduce((s, i) => s + i.quantity, 0)}
@@ -86,7 +86,7 @@ export default function AboutPage() {
         <section className="space-y-6">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-xs font-bold text-amber-300 hover:text-amber-200"
+            className="inline-flex items-center gap-2 text-xs font-bold text-white hover:text-zinc-200"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Home
@@ -106,7 +106,7 @@ export default function AboutPage() {
             <div className="flex flex-wrap gap-3 pt-2">
               <Link
                 href="/menu"
-                className="rounded-full bg-gold hover:bg-amber-300 px-6 py-3 text-xs font-extrabold text-zinc-950 transition"
+                className="rounded-full bg-gold hover:bg-zinc-200 px-6 py-3 text-xs font-extrabold text-zinc-950 transition"
               >
                 Explore Full Menu
               </Link>
@@ -130,7 +130,7 @@ export default function AboutPage() {
                 onError={(e) => {
                   (e.currentTarget as HTMLImageElement).style.display = "none";
                 }}
-                className="h-56 w-56 rounded-3xl object-cover border border-amber-400/30 shadow-2xl"
+                className="h-56 w-56 rounded-3xl object-cover border border-white/20 shadow-2xl"
               />
             </div>
           )}
@@ -165,7 +165,7 @@ export default function AboutPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="glass-panel rounded-3xl p-7 border border-white/10 space-y-3">
-              <div className="h-10 w-10 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-400">
+              <div className="h-10 w-10 rounded-2xl bg-amber-500/15 border border-white/20 flex items-center justify-center text-amber-400">
                 <Compass className="h-5 w-5" />
               </div>
               <h3 className="font-display text-2xl font-bold">Our Mission</h3>
@@ -204,7 +204,7 @@ export default function AboutPage() {
                 href={settings.sections.footer.map_link}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-amber-300 px-5 py-2.5 text-xs font-extrabold text-zinc-950"
+                className="inline-flex items-center gap-2 rounded-full bg-gold hover:bg-zinc-200 px-5 py-2.5 text-xs font-extrabold text-zinc-950"
               >
                 <MapPin className="h-3.5 w-3.5" />
                 Get Directions on Google Maps

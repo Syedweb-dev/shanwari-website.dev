@@ -400,7 +400,7 @@ export default function LiveTrackModal({
           {/* Header Row */}
           <div className="flex items-center justify-between gap-2 pb-4 border-b border-dashed border-stone-300">
             <div className="min-w-0">
-              <div className="text-[9px] font-black uppercase tracking-[0.28em] text-amber-700">
+              <div className="text-[9px] font-black uppercase tracking-[0.28em] text-zinc-600">
                 Shinwari Hotel • Pass
               </div>
               <div className="flex items-center gap-2 mt-0.5">
@@ -451,7 +451,7 @@ export default function LiveTrackModal({
                     onClick={() => setSelectedId(ord.orderId)}
                     className={`rounded-full px-3 py-1 text-[11px] font-mono font-bold whitespace-nowrap shrink-0 transition ${
                       isSelected
-                        ? "bg-[#181512] text-amber-300"
+                        ? "bg-[#141417] text-white"
                         : "bg-stone-200/80 text-stone-700 hover:bg-stone-300"
                     }`}
                   >
@@ -472,7 +472,7 @@ export default function LiveTrackModal({
                     onClick={() => setPassView("otp")}
                     className={`rounded-lg py-1.5 text-[11px] font-extrabold transition ${
                       passView === "otp"
-                        ? "bg-[#181512] text-amber-300 shadow-sm"
+                        ? "bg-[#141417] text-white shadow-sm"
                         : "text-stone-600 hover:text-stone-900"
                     }`}
                   >
@@ -483,7 +483,7 @@ export default function LiveTrackModal({
                     onClick={() => setPassView("qr")}
                     className={`rounded-lg py-1.5 text-[11px] font-extrabold transition ${
                       passView === "qr"
-                        ? "bg-[#181512] text-amber-300 shadow-sm"
+                        ? "bg-[#141417] text-white shadow-sm"
                         : "text-stone-600 hover:text-stone-900"
                     }`}
                   >
@@ -561,17 +561,17 @@ export default function LiveTrackModal({
               {!isTakeaway && assignedRider && (
                 <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-stone-900 text-[#faf7f2] px-3.5 py-2.5 shadow-sm">
                   <div className="min-w-0">
-                    <div className="text-[9px] font-bold uppercase tracking-[0.2em] text-amber-300">
+                    <div className="text-[9px] font-bold uppercase tracking-[0.2em] text-white">
                       Assigned Rider
                     </div>
                     <div className="text-xs font-bold truncate">
                       {assignedRider.name} ·{" "}
-                      <span className="font-mono text-amber-200">{assignedRider.phone}</span>
+                      <span className="font-mono text-zinc-200">{assignedRider.phone}</span>
                     </div>
                   </div>
                   <a
                     href={`tel:${assignedRider.phone}`}
-                    className="shrink-0 rounded-lg bg-amber-400 hover:bg-amber-300 text-zinc-950 px-3 py-1.5 text-[11px] font-black transition"
+                    className="shrink-0 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 px-3 py-1.5 text-[11px] font-black transition"
                   >
                     Call
                   </a>
@@ -586,7 +586,7 @@ export default function LiveTrackModal({
         </div>
 
         {/* ═══ PERFORATED TICKET TEAR LINE (Semis + Dashed Seam) ═══ */}
-        <div className="relative flex items-center bg-[#141210] h-5">
+        <div className="relative flex items-center bg-[#0c0c0e] h-5">
           <span className="absolute -left-2.5 h-5 w-5 rounded-full bg-black/90" />
           <div className="w-full border-t-2 border-dashed border-white/15 mx-4" />
           <span className="absolute -right-2.5 h-5 w-5 rounded-full bg-black/90" />
@@ -594,7 +594,7 @@ export default function LiveTrackModal({
 
         {/* ═══ LOWER STAGE: Deep Smoky Obsidian Live Timer ═══ */}
         {activeItem && (
-          <div className="bg-[#141210] text-[#faf7f2]">
+          <div className="bg-[#0c0c0e] text-[#faf7f2]">
             <div className="px-6 py-6 flex flex-col items-center text-center space-y-3.5">
               {showSlaTimer ? (
                 <div className="relative h-44 w-44 flex items-center justify-center">
@@ -662,7 +662,7 @@ export default function LiveTrackModal({
                         <span
                           className={`text-xs font-bold ${
                             isActive
-                              ? "text-amber-300"
+                              ? "text-white"
                               : isDone
                               ? "text-emerald-300"
                               : "text-white/35"
@@ -686,7 +686,7 @@ export default function LiveTrackModal({
                       ? "bg-red-500/20 text-red-300 border border-red-400/30"
                       : status === "delivered" || status === "arrived"
                       ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
-                      : "bg-amber-400/20 text-amber-200 border border-amber-400/30"
+                      : "bg-white/20 text-zinc-200 border border-white/20"
                   }`}
                 >
                   {stageLabel}
@@ -699,7 +699,7 @@ export default function LiveTrackModal({
               </div>
 
               {!isTakeaway && !guaranteeEnabled && (
-                <div className="text-[11px] text-amber-200/80">
+                <div className="text-[11px] text-zinc-200/80">
                   {offBannerMessage || "On-time guarantee is currently paused."}
                 </div>
               )}
@@ -713,9 +713,9 @@ export default function LiveTrackModal({
             >
               <span className="text-[#faf7f2] font-bold flex items-center gap-2">
                 View Receipt
-                <span className="text-amber-300 text-xs">→</span>
+                <span className="text-white text-xs">→</span>
               </span>
-              <span className="font-mono text-base font-black text-amber-300">
+              <span className="font-mono text-base font-black text-white">
                 Rs. {totalAmount.toLocaleString("en-PK")}
               </span>
             </button>
@@ -742,7 +742,7 @@ export default function LiveTrackModal({
                 >
                   <X className="h-4 w-4" />
                 </button>
-                <div className="text-[10px] font-black uppercase tracking-[0.26em] text-amber-700">
+                <div className="text-[10px] font-black uppercase tracking-[0.26em] text-zinc-600">
                   Shinwari Hotel
                 </div>
                 <div className="font-mono text-lg font-black text-[#181512] mt-0.5">
@@ -762,7 +762,7 @@ export default function LiveTrackModal({
                       className="flex items-start justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded bg-[#181512] px-1 font-mono text-[10px] font-bold text-amber-300 mr-2">
+                        <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded bg-[#141417] px-1 font-mono text-[10px] font-bold text-white mr-2">
                           {it.quantity}×
                         </span>
                         <span className="font-bold text-[#181512]">{it.name}</span>
@@ -801,11 +801,11 @@ export default function LiveTrackModal({
                   </div>
                 ) : null}
 
-                <div className="mt-2 rounded-xl bg-[#181512] text-[#faf7f2] px-4 py-3 flex items-center justify-between">
-                  <span className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-amber-200">
+                <div className="mt-2 rounded-xl bg-[#141417] text-[#faf7f2] px-4 py-3 flex items-center justify-between">
+                  <span className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-zinc-200">
                     Total Payable
                   </span>
-                  <span className="font-mono text-base font-black text-amber-300">
+                  <span className="font-mono text-base font-black text-white">
                     {invoice?.billing_status === "free_late_guarantee"
                       ? "Rs. 0"
                       : `Rs. ${totalAmount.toLocaleString("en-PK")}`}
@@ -824,7 +824,7 @@ export default function LiveTrackModal({
                   <button
                     type="button"
                     onClick={() => setShowInvoicePopup(false)}
-                    className="flex-1 rounded-xl bg-amber-400 text-zinc-950 hover:bg-amber-300 py-2.5 text-xs font-black"
+                    className="flex-1 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 py-2.5 text-xs font-black"
                   >
                     Done
                   </button>

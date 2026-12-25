@@ -307,7 +307,7 @@ export default function FullMenuPage() {
   return (
     <div
       className={`min-h-screen transition-colors duration-300 ${
-        isDark ? "bg-[#141210] text-[#faf7f2]" : "bg-[#F7F5F0] text-zinc-900"
+        isDark ? "bg-[#0c0c0e] text-[#faf7f2]" : "bg-[#F7F5F0] text-zinc-900"
       }`}
     >
       <SeoStructuredData settings={settings} sla={sla} products={products} categories={categories} pageType="menu" />
@@ -374,7 +374,7 @@ export default function FullMenuPage() {
                 target="_blank"
                 rel="noopener noreferrer"
                 download
-                className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-amber-300 px-4 py-2.5 text-xs font-bold text-zinc-950 shadow-sm"
+                className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-zinc-200 px-4 py-2.5 text-xs font-bold text-zinc-950 shadow-sm"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>Download Menu Card</span>
@@ -421,7 +421,7 @@ export default function FullMenuPage() {
                     <motion.span
                       layoutId="menu-category-pill"
                       transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 rounded-full bg-amber-400 shadow-md"
+                      className="absolute inset-0 rounded-full bg-white shadow-md"
                     />
                   ) : (
                     <span
@@ -528,7 +528,7 @@ export default function FullMenuPage() {
                         e.stopPropagation();
                         setSelectedProduct(item);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-amber-300 px-4 py-2 text-xs font-bold text-zinc-950 transition-all active:scale-95 shadow-md"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-zinc-200 px-4 py-2 text-xs font-bold text-zinc-950 transition-all active:scale-95 shadow-md"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Order

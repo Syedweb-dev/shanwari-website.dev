@@ -86,7 +86,7 @@ export default function DeliveryGuaranteeShowcase({
     <section
       ref={outerRef}
       className={`relative w-full h-[185vh] sm:h-[210vh] ${
-        isDark ? "bg-[#161311]" : "bg-[#f5f2ec]"
+        isDark ? "bg-[#111113]" : "bg-[#f5f2ec]"
       }`}
       aria-label="From our charcoal to your table"
     >
@@ -113,7 +113,7 @@ export default function DeliveryGuaranteeShowcase({
           {/* Right: Synced Heading, Copy & Progress Indicator */}
           <div className="lg:col-span-6 text-center lg:text-left space-y-5">
             {!sla.guarantee_enabled && (
-              <div className="rounded-2xl bg-amber-500/15 border border-amber-400/40 px-4 py-2 text-xs font-semibold text-amber-200">
+              <div className="rounded-2xl bg-amber-500/15 border border-white/25 px-4 py-2 text-xs font-semibold text-zinc-200">
                 {sla.off_banner_message?.trim() ||
                   "Standard live kitchen delivery timing applies right now."}
               </div>
@@ -143,7 +143,7 @@ export default function DeliveryGuaranteeShowcase({
 
                 <p
                   className={`text-sm sm:text-base leading-relaxed max-w-lg mx-auto lg:mx-0 ${
-                    isDark ? "text-amber-100/85" : "text-zinc-600"
+                    isDark ? "text-zinc-300/85" : "text-zinc-600"
                   }`}
                 >
                   {current.description}
@@ -165,7 +165,7 @@ export default function DeliveryGuaranteeShowcase({
                     className="relative h-1.5 w-16 rounded-full bg-white/20 overflow-hidden"
                   >
                     <div
-                      className="absolute inset-y-0 left-0 rounded-full bg-amber-400 transition-[width] duration-150"
+                      className="absolute inset-y-0 left-0 rounded-full bg-white transition-[width] duration-150"
                       style={{
                         width: isDone ? "100%" : isCurr ? `${Math.max(20, localFill)}%` : "0%",
                       }}
@@ -175,7 +175,7 @@ export default function DeliveryGuaranteeShowcase({
               })}
               <span
                 className={`ml-2 font-mono text-xs font-bold ${
-                  isDark ? "text-amber-300" : "text-zinc-700"
+                  isDark ? "text-white" : "text-zinc-700"
                 }`}
               >
                 {current.num} / 03

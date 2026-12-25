@@ -9,12 +9,12 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        obsidian: "#090B0E",
-        charcoal: "#12161C",
+        obsidian: "#0A0A0B",
+        charcoal: "#141416",
         ember: "#D93829",
         emberHover: "#B92B1E",
-        gold: "#D4AF37",
-        goldSoft: "#E8CB6B",
+        gold: "#F4F4F5",
+        goldSoft: "#D4D4D8",
       },
       fontFamily: {
         display: ["var(--font-display)", "Georgia", "serif"],
