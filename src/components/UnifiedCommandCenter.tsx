@@ -1,5 +1,16 @@
 "use client";
 
+import {
+  savePosCache,
+  loadPosCache,
+  saveOfflineBill,
+  getAllOfflineBills,
+  getPendingOfflineBills,
+  markOfflineBillSynced,
+  nextLocalOfflineSeq,
+  OfflineWalkInBill,
+} from "@/lib/offlinePosDb";
+
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -252,6 +263,13 @@ export default function UnifiedCommandCenter({
     }>;
   }>>([]);
   const [syncingOffline, setSyncingOffline] = useState<boolean>(false);
+  const [offlineHistory, setOfflineHistory] = useState<OfflineWalkInBill[]>([]);
+  const [installPromptEvent, setInstallPromptEvent] = useState<{
+    prompt: () => Promise<void>;
+    userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+  } | null>(null);
+  const [isPwaInstalled, setIsPwaInstalled] = useState<boolean>(false);
+  const [swReady, setSwReady] = useState<boolean>(false);
 
   const OFFLINE_QUEUE_KEY = "shinwari_offline_walkin_queue_v1";
   const POS_CACHE_KEY = "shinwari_pos_menu_cache_v1";
@@ -274,11 +292,16 @@ export default function UnifiedCommandCenter({
     }
   };
 
+  const refreshOfflineBills = async () => {
+    const all = await getAllOfflineBills();
+    setOfflineHistory(all.slice(0, 20));
+    setOfflineQueue(all.filter((b) => !b.synced));
+  };
+
   const syncOfflineWalkInBills = async () => {
-    const queue = readOfflineQueue();
+    const queue = await getPendingOfflineBills();
     if (!queue.length || !navigator.onLine || syncingOffline) return;
     setSyncingOffline(true);
-    const remaining: typeof offlineQueue = [];
     let syncedCount = 0;
 
     for (const bill of queue) {
@@ -294,17 +317,14 @@ export default function UnifiedCommandCenter({
           p_cooking_notes: bill.cooking_notes
             ? `${bill.cooking_notes} [${bill.local_bill_no}]`
             : `[Offline Sync ${bill.local_bill_no}]`,
-          p_items: bill.items.map((item: { product_id: string; variation_label: string; quantity: number }) => ({
+          p_items: bill.items.map((item) => ({
             product_id: item.product_id,
             variation_label: item.variation_label,
             addons: [],
             quantity: item.quantity,
           })),
         });
-        if (error) {
-          remaining.push(bill);
-          continue;
-        }
+        if (error) continue;
         const createdId = data?.order_id || data?.id;
         if (createdId) {
           if (bill.discount > 0) {
@@ -328,17 +348,16 @@ export default function UnifiedCommandCenter({
               p_patch: { billing_status: "paid" },
             });
           }
+          await markOfflineBillSynced(bill.idempotency_key, data?.order_number ?? null);
           broadcastOrderPulse("new_order", { order_id: createdId });
           syncedCount += 1;
-        } else {
-          remaining.push(bill);
         }
       } catch {
-        remaining.push(bill);
+        // leave in IndexedDB for next retry
       }
     }
 
-    writeOfflineQueue(remaining);
+    await refreshOfflineBills();
     setSyncingOffline(false);
     if (syncedCount > 0) {
       setPosToast(`${syncedCount} offline bill(s) cloud database par sync ho gaye!`);
@@ -349,7 +368,32 @@ export default function UnifiedCommandCenter({
 
   useEffect(() => {
     setIsPosOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
-    setOfflineQueue(readOfflineQueue());
+    refreshOfflineBills();
+    const standalone =
+      typeof window !== "undefined" &&
+      (window.matchMedia("(display-mode: standalone)").matches ||
+        (window.navigator as unknown as { standalone?: boolean }).standalone === true);
+    setIsPwaInstalled(Boolean(standalone));
+    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.ready.then(() => setSwReady(true)).catch(() => {});
+    }
+    const onBeforeInstall = (ev: Event) => {
+      ev.preventDefault();
+      setInstallPromptEvent(
+        ev as unknown as {
+          prompt: () => Promise<void>;
+          userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+        }
+      );
+    };
+    const onAppInstalled = () => {
+      setIsPwaInstalled(true);
+      setInstallPromptEvent(null);
+      setPosToast("Shinwari Desk app successfully install ho gaya! Ab yeh offline bhi khulega.");
+      setTimeout(() => setPosToast(""), 5000);
+    };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onAppInstalled);
     const onOnline = () => {
       setIsPosOnline(true);
       syncOfflineWalkInBills();
@@ -360,6 +404,8 @@ export default function UnifiedCommandCenter({
     return () => {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onAppInstalled);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -385,23 +431,30 @@ export default function UnifiedCommandCenter({
   // Cache menu items locally so Walk-In POS still works offline after page reload
   useEffect(() => {
     if (products.length > 0) {
+      savePosCache({ products, settings, sla }).catch(() => {});
       try {
         localStorage.setItem(POS_CACHE_KEY, JSON.stringify(products));
       } catch {
         // ignore quota
       }
     } else {
-      try {
-        const cached = localStorage.getItem(POS_CACHE_KEY);
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setProducts(parsed);
-          }
+      loadPosCache().then((snap) => {
+        if (snap && Array.isArray(snap.products) && snap.products.length > 0) {
+          setProducts(snap.products as Product[]);
+          return;
         }
-      } catch {
-        // ignore
-      }
+        try {
+          const cached = localStorage.getItem(POS_CACHE_KEY);
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setProducts(parsed);
+            }
+          }
+        } catch {
+          // ignore
+        }
+      });
     }
   }, [products]);
   const [riders, setRiders] = useState<Rider[]>([]);
@@ -1283,13 +1336,13 @@ export default function UnifiedCommandCenter({
       quantity: it.quantity,
     }));
 
-    const saveOfflineAndPrint = (reasonMsg: string) => {
-      const existing = readOfflineQueue();
-      const seq = 9001 + existing.length;
+    const saveOfflineAndPrint = async (reasonMsg: string) => {
+      const seq = nextLocalOfflineSeq();
       const localBillNo = `OFF-${seq}`;
-      const offlineEntry = {
+      const offlineEntry: OfflineWalkInBill = {
         idempotency_key: idempKey,
         local_bill_no: localBillNo,
+        seq_number: seq,
         created_at: nowIso,
         customer_name: custName,
         customer_phone: custPhone,
@@ -1300,8 +1353,11 @@ export default function UnifiedCommandCenter({
         grand_total: posGrandTotal,
         paid: posPaid,
         items: cartSnapshot,
+        synced: false,
+        synced_at: null,
       };
-      writeOfflineQueue([...existing, offlineEntry]);
+      await saveOfflineBill(offlineEntry);
+      await refreshOfflineBills();
 
       const builtOffline: OrderRecord = {
         id: idempKey,
@@ -2596,6 +2652,47 @@ export default function UnifiedCommandCenter({
           </button>
         </div>
         <div className="flex items-center gap-2 sm:gap-3">
+          <span
+            className={`hidden sm:inline-flex items-center gap-1.5 rounded px-2 py-1 text-[11px] font-semibold ${
+              isPosOnline
+                ? "bg-[#007017]/80 text-white"
+                : "bg-amber-600 text-white"
+            }`}
+            title={swReady ? "Offline Service Worker active" : "Online"}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                isPosOnline ? "bg-emerald-200" : "bg-white animate-pulse"
+              }`}
+            />
+            {isPosOnline ? "Online" : "Offline"}
+          </span>
+          {!isPwaInstalled && (
+            <button
+              type="button"
+              onClick={async () => {
+                if (installPromptEvent) {
+                  await installPromptEvent.prompt();
+                  const choice = await installPromptEvent.userChoice;
+                  if (choice.outcome === "accepted") {
+                    setInstallPromptEvent(null);
+                    setIsPwaInstalled(true);
+                  }
+                } else {
+                  setToastModal({
+                    kind: "info",
+                    title: "Install Shinwari Desk App",
+                    message:
+                      "Chrome / Edge (Windows & Mac): Address bar ke right side Install icon par click karein. Safari (Mac): Menu > File > Add to Dock. iPad / Android: Menu > Add to Home Screen.",
+                  });
+                }
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#2271b1] hover:bg-[#135e96] text-white text-[11px] font-bold transition"
+            >
+              <Download className="h-3 w-3" />
+              <span className="hidden sm:inline">Install Desk App</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setSoundEnabled((s) => !s)}

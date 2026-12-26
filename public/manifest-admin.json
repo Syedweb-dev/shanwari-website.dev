@@ -1,0 +1,25 @@
+{
+  "name": "Shinwari Hotel Desk",
+  "short_name": "Shinwari Desk",
+  "description": "Offline-Ready Reception, Walk-In POS & Billing Desk for Shinwari Hotel",
+  "start_url": "/control/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0a0a0b",
+  "theme_color": "#0a0a0b",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/images/pwa-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/images/pwa-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
