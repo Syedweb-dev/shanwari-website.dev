@@ -6,7 +6,8 @@
   "scripts": {
     "start": "electron .",
     "dist:win": "electron-builder --win --x64",
-    "dist:mac": "electron-builder --mac"
+    "dist:mac": "electron-builder --mac zip --arm64 --x64 -c.mac.identity=null -c.mac.hardenedRuntime=false -c.mac.gatekeeperAssess=false",
+    "dist:mac:dmg": "electron-builder --mac dmg --arm64 -c.mac.identity=null -c.mac.hardenedRuntime=false -c.mac.gatekeeperAssess=false"
   },
   "build": {
     "appId": "com.shinwarihotel.desk",
@@ -24,9 +25,14 @@
       "icon": "icon.png"
     },
     "mac": {
-      "target": ["dmg", "zip"],
+      "target": [
+        "zip",
+        "dmg"
+      ],
       "icon": "icon.png",
       "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
       "category": "public.app-category.business"
     }
   },

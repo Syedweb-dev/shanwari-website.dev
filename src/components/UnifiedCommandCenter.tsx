@@ -230,6 +230,139 @@ export default function UnifiedCommandCenter({
   const [posPaid, setPosPaid] = useState(true);
   const [posToast, setPosToast] = useState("");
   const [lastWalkInOrder, setLastWalkInOrder] = useState<OrderRecord | null>(null);
+  const [isPosOnline, setIsPosOnline] = useState<boolean>(true);
+  const [offlineQueue, setOfflineQueue] = useState<Array<{
+    idempotency_key: string;
+    local_bill_no: string;
+    created_at: string;
+    customer_name: string;
+    customer_phone: string;
+    cooking_notes: string;
+    discount: number;
+    subtotal: number;
+    tax_amount: number;
+    grand_total: number;
+    paid: boolean;
+    items: Array<{
+      product_id: string;
+      name: string;
+      variation_label: string;
+      unit_price: number;
+      quantity: number;
+    }>;
+  }>>([]);
+  const [syncingOffline, setSyncingOffline] = useState<boolean>(false);
+
+  const OFFLINE_QUEUE_KEY = "shinwari_offline_walkin_queue_v1";
+  const POS_CACHE_KEY = "shinwari_pos_menu_cache_v1";
+
+  const readOfflineQueue = () => {
+    try {
+      const raw = localStorage.getItem(OFFLINE_QUEUE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const writeOfflineQueue = (q: typeof offlineQueue) => {
+    setOfflineQueue(q);
+    try {
+      localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(q));
+    } catch {
+      // ignore storage quota errors
+    }
+  };
+
+  const syncOfflineWalkInBills = async () => {
+    const queue = readOfflineQueue();
+    if (!queue.length || !navigator.onLine || syncingOffline) return;
+    setSyncingOffline(true);
+    const remaining: typeof offlineQueue = [];
+    let syncedCount = 0;
+
+    for (const bill of queue) {
+      try {
+        const { data, error } = await supabase.rpc("create_order", {
+          p_idempotency_key: bill.idempotency_key,
+          p_order_type: "walk_in",
+          p_customer_name: bill.customer_name,
+          p_customer_phone: bill.customer_phone,
+          p_delivery_address: "Walk-In Counter",
+          p_delivery_lat: null,
+          p_delivery_lng: null,
+          p_cooking_notes: bill.cooking_notes
+            ? `${bill.cooking_notes} [${bill.local_bill_no}]`
+            : `[Offline Sync ${bill.local_bill_no}]`,
+          p_items: bill.items.map((item: { product_id: string; variation_label: string; quantity: number }) => ({
+            product_id: item.product_id,
+            variation_label: item.variation_label,
+            addons: [],
+            quantity: item.quantity,
+          })),
+        });
+        if (error) {
+          remaining.push(bill);
+          continue;
+        }
+        const createdId = data?.order_id || data?.id;
+        if (createdId) {
+          if (bill.discount > 0) {
+            await supabase.rpc("staff_upsert_invoice", {
+              p_staff_token: getStaffToken(),
+              p_invoice_id: null,
+              p_order_id: createdId,
+              p_patch: { discount_amount: bill.discount, grand_total: bill.grand_total },
+            });
+          }
+          if (bill.paid) {
+            await supabase.rpc("staff_update_order", {
+              p_staff_token: getStaffToken(),
+              p_order_id: createdId,
+              p_patch: { status: "delivered", delivered_at: bill.created_at },
+            });
+            await supabase.rpc("staff_upsert_invoice", {
+              p_staff_token: getStaffToken(),
+              p_invoice_id: null,
+              p_order_id: createdId,
+              p_patch: { billing_status: "paid" },
+            });
+          }
+          broadcastOrderPulse("new_order", { order_id: createdId });
+          syncedCount += 1;
+        } else {
+          remaining.push(bill);
+        }
+      } catch {
+        remaining.push(bill);
+      }
+    }
+
+    writeOfflineQueue(remaining);
+    setSyncingOffline(false);
+    if (syncedCount > 0) {
+      setPosToast(`${syncedCount} offline bill(s) cloud database par sync ho gaye!`);
+      setTimeout(() => setPosToast(""), 4500);
+      loadAll();
+    }
+  };
+
+  useEffect(() => {
+    setIsPosOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
+    setOfflineQueue(readOfflineQueue());
+    const onOnline = () => {
+      setIsPosOnline(true);
+      syncOfflineWalkInBills();
+    };
+    const onOffline = () => setIsPosOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [complaints, setComplaints] = useState<ComplaintRecord[]>([]);
   const [complaintsTableMissing, setComplaintsTableMissing] = useState(false);
   const [menuSubTab, setMenuSubTab] = useState<MenuSubTab>("dishes");
@@ -248,6 +381,29 @@ export default function UnifiedCommandCenter({
   const [sla, setSla] = useState<SlaSettings>(DEFAULT_SLA_SETTINGS);
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+
+  // Cache menu items locally so Walk-In POS still works offline after page reload
+  useEffect(() => {
+    if (products.length > 0) {
+      try {
+        localStorage.setItem(POS_CACHE_KEY, JSON.stringify(products));
+      } catch {
+        // ignore quota
+      }
+    } else {
+      try {
+        const cached = localStorage.getItem(POS_CACHE_KEY);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setProducts(parsed);
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }, [products]);
   const [riders, setRiders] = useState<Rider[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
 
@@ -1114,75 +1270,61 @@ export default function UnifiedCommandCenter({
       return;
     }
     setPosSubmitting(true);
-    const { data, error } = await supabase.rpc("create_order", {
-      p_idempotency_key: `walkin-${Date.now()}`,
-      p_order_type: "walk_in",
-      p_customer_name: posName.trim() || "Walk-In Customer",
-      p_customer_phone: posPhone.trim() || "03000000000",
-      p_delivery_address: "Walk-In Counter",
-      p_delivery_lat: null,
-      p_delivery_lng: null,
-      p_cooking_notes: posNotes.trim(),
-      p_items: posCart.map((item) => ({
-        product_id: item.product.id,
-        variation_label: item.variationLabel,
-        addons: [],
-        quantity: item.quantity,
-      })),
-    });
-    if (error) {
-      setPosToast(`Error: ${error.message}`);
-      setPosSubmitting(false);
-      return;
-    }
-    const createdId = data?.order_id || data?.id;
-    if (createdId) {
-      if (posDiscount > 0) {
-        await supabase.rpc("staff_upsert_invoice", {
-          p_staff_token: getStaffToken(),
-          p_invoice_id: null,
-          p_order_id: createdId,
-          p_patch: { discount_amount: posDiscount, grand_total: posGrandTotal },
-        });
-      }
-      broadcastOrderPulse("new_order", { order_id: createdId });
-      if (posPaid) {
-        await supabase.rpc("staff_update_order", {
-          p_staff_token: getStaffToken(),
-          p_order_id: createdId,
-          p_patch: { status: "delivered", delivered_at: new Date().toISOString() },
-        });
-        await supabase.rpc("staff_upsert_invoice", {
-          p_staff_token: getStaffToken(),
-          p_invoice_id: null,
-          p_order_id: createdId,
-          p_patch: { billing_status: "paid" },
-        });
-      }
-    }
-    if (createdId) {
-      const builtOrder: OrderRecord = {
-        id: String(createdId),
-        order_number: Number(data?.order_number || 0),
+    const idempKey = `walkin-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const nowIso = new Date().toISOString();
+    const custName = posName.trim() || "Walk-In Customer";
+    const custPhone = posPhone.trim() || "03000000000";
+    const notes = posNotes.trim();
+    const cartSnapshot = posCart.map((it) => ({
+      product_id: it.product.id,
+      name: it.product.name,
+      variation_label: it.variationLabel,
+      unit_price: it.unitPrice,
+      quantity: it.quantity,
+    }));
+
+    const saveOfflineAndPrint = (reasonMsg: string) => {
+      const existing = readOfflineQueue();
+      const seq = 9001 + existing.length;
+      const localBillNo = `OFF-${seq}`;
+      const offlineEntry = {
+        idempotency_key: idempKey,
+        local_bill_no: localBillNo,
+        created_at: nowIso,
+        customer_name: custName,
+        customer_phone: custPhone,
+        cooking_notes: notes,
+        discount: posDiscount || 0,
+        subtotal: posSubtotal,
+        tax_amount: posTaxAmount,
+        grand_total: posGrandTotal,
+        paid: posPaid,
+        items: cartSnapshot,
+      };
+      writeOfflineQueue([...existing, offlineEntry]);
+
+      const builtOffline: OrderRecord = {
+        id: idempKey,
+        order_number: seq,
         order_type: "walk_in",
         status: posPaid ? "delivered" : "cooking",
-        customer_name: posName.trim() || "Walk-In Customer",
-        customer_phone: posPhone.trim() || "03000000000",
-        delivery_address: "Walk-In Counter",
-        cooking_notes: posNotes.trim(),
+        customer_name: custName,
+        customer_phone: custPhone,
+        delivery_address: "Walk-In Counter (Offline)",
+        cooking_notes: notes,
         sla_eligible: false,
         sla_promised_minutes: sla.promised_minutes,
         late_guarantee_triggered: false,
-        ordered_at: new Date().toISOString(),
+        ordered_at: nowIso,
         invoices: {
-          invoice_number: String(data?.invoice_number || `INV-${data?.order_number || ""}`),
-          items_snapshot: posCart.map((it) => ({
-            name: it.product.name,
-            variation: it.variationLabel,
+          invoice_number: localBillNo,
+          items_snapshot: cartSnapshot.map((it) => ({
+            name: it.name,
+            variation: it.variation_label,
             addons: [],
-            unit_price: it.unitPrice,
+            unit_price: it.unit_price,
             quantity: it.quantity,
-            line_total: it.unitPrice * it.quantity,
+            line_total: it.unit_price * it.quantity,
           })),
           subtotal: posSubtotal,
           delivery_fee: 0,
@@ -1190,18 +1332,118 @@ export default function UnifiedCommandCenter({
           discount_amount: posDiscount || 0,
           grand_total: posGrandTotal,
           billing_status: posPaid ? "paid" : "unpaid",
-          created_at: new Date().toISOString(),
+          created_at: nowIso,
         },
       };
-      setLastWalkInOrder(builtOrder);
+      setLastWalkInOrder(builtOffline);
+      setPosCart([]);
+      setPosNotes("");
+      setPosDiscount(0);
+      setPosSubmitting(false);
+      setPosToast(`${localBillNo} (${formatRs(posGrandTotal)}) offline save ho gaya — Print ready! ${reasonMsg}`);
+      setTimeout(() => setPosToast(""), 6000);
+    };
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      saveOfflineAndPrint("Internet wapas aate hi auto-sync hoga.");
+      return;
     }
-    setPosCart([]);
-    setPosNotes("");
-    setPosDiscount(0);
-    setPosSubmitting(false);
-    setPosToast(`Walk-In Order #${data?.order_number || ""} (${formatRs(posGrandTotal)}) ban gaya!`);
-    setTimeout(() => setPosToast(""), 4000);
-    loadAll();
+
+    try {
+      const { data, error } = await supabase.rpc("create_order", {
+        p_idempotency_key: idempKey,
+        p_order_type: "walk_in",
+        p_customer_name: custName,
+        p_customer_phone: custPhone,
+        p_delivery_address: "Walk-In Counter",
+        p_delivery_lat: null,
+        p_delivery_lng: null,
+        p_cooking_notes: notes,
+        p_items: cartSnapshot.map((item) => ({
+          product_id: item.product_id,
+          variation_label: item.variation_label,
+          addons: [],
+          quantity: item.quantity,
+        })),
+      });
+      if (error) {
+        const msg = (error.message || "").toLowerCase();
+        if (msg.includes("fetch") || msg.includes("network") || msg.includes("timeout") || msg.includes("connection")) {
+          saveOfflineAndPrint("Network issue ki wajah se offline queue mein rakha hai.");
+          return;
+        }
+        setPosToast(`Error: ${error.message}`);
+        setPosSubmitting(false);
+        return;
+      }
+      const createdId = data?.order_id || data?.id;
+      if (createdId) {
+        if (posDiscount > 0) {
+          await supabase.rpc("staff_upsert_invoice", {
+            p_staff_token: getStaffToken(),
+            p_invoice_id: null,
+            p_order_id: createdId,
+            p_patch: { discount_amount: posDiscount, grand_total: posGrandTotal },
+          });
+        }
+        broadcastOrderPulse("new_order", { order_id: createdId });
+        if (posPaid) {
+          await supabase.rpc("staff_update_order", {
+            p_staff_token: getStaffToken(),
+            p_order_id: createdId,
+            p_patch: { status: "delivered", delivered_at: nowIso },
+          });
+          await supabase.rpc("staff_upsert_invoice", {
+            p_staff_token: getStaffToken(),
+            p_invoice_id: null,
+            p_order_id: createdId,
+            p_patch: { billing_status: "paid" },
+          });
+        }
+        const builtOrder: OrderRecord = {
+          id: String(createdId),
+          order_number: Number(data?.order_number || 0),
+          order_type: "walk_in",
+          status: posPaid ? "delivered" : "cooking",
+          customer_name: custName,
+          customer_phone: custPhone,
+          delivery_address: "Walk-In Counter",
+          cooking_notes: notes,
+          sla_eligible: false,
+          sla_promised_minutes: sla.promised_minutes,
+          late_guarantee_triggered: false,
+          ordered_at: nowIso,
+          invoices: {
+            invoice_number: String(data?.invoice_number || `INV-${data?.order_number || ""}`),
+            items_snapshot: cartSnapshot.map((it) => ({
+              name: it.name,
+              variation: it.variation_label,
+              addons: [],
+              unit_price: it.unit_price,
+              quantity: it.quantity,
+              line_total: it.unit_price * it.quantity,
+            })),
+            subtotal: posSubtotal,
+            delivery_fee: 0,
+            tax_amount: posTaxAmount,
+            discount_amount: posDiscount || 0,
+            grand_total: posGrandTotal,
+            billing_status: posPaid ? "paid" : "unpaid",
+            created_at: nowIso,
+          },
+        };
+        setLastWalkInOrder(builtOrder);
+      }
+      setPosCart([]);
+      setPosNotes("");
+      setPosDiscount(0);
+      setPosSubmitting(false);
+      setPosToast(`Walk-In Order #${data?.order_number || ""} (${formatRs(posGrandTotal)}) ban gaya!`);
+      setTimeout(() => setPosToast(""), 4000);
+      loadAll();
+    } catch {
+      saveOfflineAndPrint("Server reachable nahi tha — offline save & print ready hai.");
+    }
   };
 
   const saveCmsSettings = async (overrideSettings?: SiteSettings) => {
@@ -2891,15 +3133,43 @@ export default function UnifiedCommandCenter({
                       Dishes, cold drinks aur deals multiple quantities mein bill mein add karein — live total khud calculate hoga.
                     </p>
                   </div>
-                  {posCart.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setPosCart([])}
-                      className="rounded-xl bg-red-500/15 border border-red-400/30 px-3 py-1.5 text-xs font-bold text-red-300 hover:bg-red-500/25"
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold border ${
+                        isPosOnline
+                          ? "bg-emerald-500/15 border-emerald-400/35 text-emerald-300"
+                          : "bg-amber-500/20 border-amber-400/45 text-amber-200"
+                      }`}
                     >
-                      Clear Bill ({posCart.reduce((s, i) => s + i.quantity, 0)} items)
-                    </button>
-                  )}
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          isPosOnline ? "bg-emerald-400" : "bg-amber-400 animate-pulse"
+                        }`}
+                      />
+                      {isPosOnline ? "Online" : "Offline Billing Active"}
+                    </span>
+                    {offlineQueue.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={!isPosOnline || syncingOffline}
+                        onClick={syncOfflineWalkInBills}
+                        className="rounded-full bg-white hover:bg-zinc-200 disabled:opacity-50 px-3 py-1 text-[11px] font-extrabold text-zinc-950 transition"
+                      >
+                        {syncingOffline
+                          ? "Syncing..."
+                          : `Sync Now (${offlineQueue.length})`}
+                      </button>
+                    )}
+                    {posCart.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setPosCart([])}
+                        className="rounded-xl bg-red-500/15 border border-red-400/30 px-3 py-1.5 text-xs font-bold text-red-300 hover:bg-red-500/25"
+                      >
+                        Clear Bill ({posCart.reduce((s, i) => s + i.quantity, 0)} items)
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {posToast && (
