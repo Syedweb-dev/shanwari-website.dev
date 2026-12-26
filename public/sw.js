@@ -1,11 +1,12 @@
-/* Shinwari Hotel Desk — Offline-First Service Worker (v116)
- * Guarantees /control Admin Panel & Walk-In POS launch and print with ZERO internet!
- * - Precaches core app shell & icons
- * - Cache-First for /_next/static/* (JS/CSS/fonts) and /images/*
- * - Network-First with offline cached shell fallback for HTML navigations
+/* Shinwari Hotel Desk — Offline-First Service Worker (v117)
+ * Guarantees /control Admin Panel & Walk-In POS launch WITH FULL CSS + JS + DATA offline!
+ * - On install AND on CACHE_CONTROL_SHELL message, parses /control/ HTML and caches
+ *   EVERY /_next/static/* CSS & JS chunk referenced inside it.
+ * - Cache-First for /_next/static/*, /images/*, icons, and fonts
+ * - Network-First with cached shell fallback for HTML navigations
  * - Strictly bypasses Supabase / external APIs & non-GET requests
  */
-const CACHE_NAME = "shinwari-pos-pwa-v116";
+const CACHE_NAME = "shinwari-pos-pwa-v117";
 const CORE_ASSETS = [
   "/control/",
   "/control",
@@ -18,18 +19,56 @@ const CORE_ASSETS = [
   "/images/pwa-icon-512.png",
 ];
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      for (const url of CORE_ASSETS) {
+async function cacheControlShellAndAssets(extraUrls = []) {
+  const cache = await caches.open(CACHE_NAME);
+  let cachedCount = 0;
+
+  // 1. Fetch & cache /control/ HTML and extract EVERY /_next/static/* CSS & JS asset
+  try {
+    const res = await fetch("/control/", { cache: "no-store" });
+    if (res && res.ok) {
+      await cache.put("/control/", res.clone());
+      await cache.put("/control", res.clone());
+      cachedCount++;
+      const html = await res.text();
+      const matches = html.match(/\/_next\/static\/[^"'\\)\s>]+/g) || [];
+      const unique = Array.from(new Set([...matches, ...extraUrls]));
+      for (const assetUrl of unique) {
         try {
-          await cache.add(url);
+          const existing = await cache.match(assetUrl);
+          if (!existing) {
+            const aRes = await fetch(assetUrl);
+            if (aRes && aRes.ok) {
+              await cache.put(assetUrl, aRes);
+              cachedCount++;
+            }
+          }
         } catch {
-          // ignore individual asset miss during install
+          // ignore individual asset miss
         }
       }
-    })
-  );
+    }
+  } catch {
+    // offline during install/refresh — keep existing cache untouched
+  }
+
+  // 2. Also ensure core icons & manifests are cached
+  for (const url of CORE_ASSETS) {
+    try {
+      const existing = await cache.match(url);
+      if (!existing) {
+        await cache.add(url);
+        cachedCount++;
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return cachedCount;
+}
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(cacheControlShellAndAssets());
   self.skipWaiting();
 });
 
@@ -62,13 +101,17 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 1. Static Next.js chunks & CSS: Cache-First (ultra-fast & offline safe)
+  // 1. Static Next.js chunks, CSS, images, fonts: Cache-First (zero unstyled offline flash!)
   if (
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/images/") ||
+    url.pathname.endsWith(".css") ||
+    url.pathname.endsWith(".js") ||
     url.pathname.endsWith(".png") ||
     url.pathname.endsWith(".jpg") ||
+    url.pathname.endsWith(".jpeg") ||
     url.pathname.endsWith(".svg") ||
+    url.pathname.endsWith(".webp") ||
     url.pathname.endsWith(".woff2") ||
     url.pathname.endsWith(".ico")
   ) {
@@ -89,7 +132,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 2. HTML Navigation requests: Network-First, fall back to cached page or /control/
+  // 2. HTML Navigation requests: Network-First, fall back to cached /control/ shell
   if (req.mode === "navigate" || req.headers.get("accept")?.includes("text/html")) {
     event.respondWith(
       fetch(req)
@@ -118,7 +161,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 3. Other same-origin GETs (manifests, version.json): Network-First with cache fallback
+  // 3. Other same-origin GETs (manifests, etc.)
   event.respondWith(
     fetch(req)
       .then((res) => {
@@ -133,7 +176,18 @@ self.addEventListener("fetch", (event) => {
 });
 
 self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "SKIP_WAITING") {
+  if (!event.data) return;
+  if (event.data.type === "SKIP_WAITING") {
     self.skipWaiting();
+  }
+  if (event.data.type === "CACHE_CONTROL_SHELL") {
+    const extraUrls = Array.isArray(event.data.urls) ? event.data.urls : [];
+    event.waitUntil(
+      cacheControlShellAndAssets(extraUrls).then((count) => {
+        if (event.source && "postMessage" in event.source) {
+          event.source.postMessage({ type: "CACHE_CONTROL_DONE", count });
+        }
+      })
+    );
   }
 });

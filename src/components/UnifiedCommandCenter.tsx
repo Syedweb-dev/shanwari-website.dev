@@ -270,6 +270,8 @@ export default function UnifiedCommandCenter({
   } | null>(null);
   const [isPwaInstalled, setIsPwaInstalled] = useState<boolean>(false);
   const [swReady, setSwReady] = useState<boolean>(false);
+  const [savingOfflinePack, setSavingOfflinePack] = useState<boolean>(false);
+  const [offlinePackSavedAt, setOfflinePackSavedAt] = useState<string>("");
 
   const OFFLINE_QUEUE_KEY = "shinwari_offline_walkin_queue_v1";
   const POS_CACHE_KEY = "shinwari_pos_menu_cache_v1";
@@ -369,13 +371,33 @@ export default function UnifiedCommandCenter({
   useEffect(() => {
     setIsPosOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
     refreshOfflineBills();
-    const standalone =
-      typeof window !== "undefined" &&
-      (window.matchMedia("(display-mode: standalone)").matches ||
-        (window.navigator as unknown as { standalone?: boolean }).standalone === true);
-    setIsPwaInstalled(Boolean(standalone));
+    const checkInstalled = () => {
+      if (typeof window === "undefined") return false;
+      const modes = ["standalone", "window-controls-overlay", "minimal-ui"];
+      const byMedia = modes.some((m) => window.matchMedia(`(display-mode: ${m})`).matches);
+      const byIos = (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+      const byFlag = localStorage.getItem("shinwari_desk_pwa_installed") === "1";
+      return Boolean(byMedia || byIos || byFlag);
+    };
+    setIsPwaInstalled(checkInstalled());
     if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
-      navigator.serviceWorker.ready.then(() => setSwReady(true)).catch(() => {});
+      navigator.serviceWorker.ready
+        .then((reg) => {
+          setSwReady(true);
+          if (navigator.onLine) {
+            const domAssets: string[] = [];
+            document.querySelectorAll('link[rel="stylesheet"]').forEach((el) => {
+              const href = (el as HTMLLinkElement).getAttribute("href");
+              if (href && href.startsWith("/")) domAssets.push(href);
+            });
+            document.querySelectorAll('script[src]').forEach((el) => {
+              const src = (el as HTMLScriptElement).getAttribute("src");
+              if (src && src.startsWith("/")) domAssets.push(src);
+            });
+            reg.active?.postMessage({ type: "CACHE_CONTROL_SHELL", urls: domAssets });
+          }
+        })
+        .catch(() => {});
     }
     const onBeforeInstall = (ev: Event) => {
       ev.preventDefault();
@@ -387,6 +409,7 @@ export default function UnifiedCommandCenter({
       );
     };
     const onAppInstalled = () => {
+      try { localStorage.setItem("shinwari_desk_pwa_installed", "1"); } catch {}
       setIsPwaInstalled(true);
       setInstallPromptEvent(null);
       setPosToast("Shinwari Desk app successfully install ho gaya! Ab yeh offline bhi khulega.");
@@ -637,13 +660,19 @@ export default function UnifiedCommandCenter({
     if (slaRes.data) setSla(slaRes.data as SlaSettings);
     if (cRes.data) setCategories(cRes.data as Category[]);
     if (pRes.data) setProducts(pRes.data as Product[]);
-    if (!dashRes.error && dashRes.data) {
-      const d = dashRes.data as { riders?: Rider[]; orders?: OrderRecord[]; complaints?: ComplaintRecord[] };
-      if (Array.isArray(d.riders)) setRiders(d.riders);
-      if (Array.isArray(d.orders)) setOrders(d.orders);
-      if (Array.isArray(d.complaints)) {
+    let gotFresh = false;
+    if (sRes.data || pRes.data || cRes.data) gotFresh = true;
+    const dObj = (!dashRes.error && dashRes.data
+      ? (dashRes.data as { riders?: Rider[]; orders?: OrderRecord[]; complaints?: ComplaintRecord[] })
+      : null);
+
+    if (dObj) {
+      gotFresh = true;
+      if (Array.isArray(dObj.riders)) setRiders(dObj.riders);
+      if (Array.isArray(dObj.orders)) setOrders(dObj.orders);
+      if (Array.isArray(dObj.complaints)) {
         setComplaintsTableMissing(false);
-        setComplaints(d.complaints);
+        setComplaints(dObj.complaints);
       }
     } else if (dashRes.error && dashRes.error.message.toLowerCase().includes("unauthorized")) {
       localStorage.removeItem("shinwari_reception_unlocked");
@@ -651,6 +680,37 @@ export default function UnifiedCommandCenter({
       localStorage.removeItem("shinwari_staff_label");
       setUserEmail(null);
       setIsAdminUnlocked(true);
+      return;
+    }
+
+    if (gotFresh) {
+      // Automatically persist full DB snapshot into IndexedDB for offline use
+      savePosCache({
+        products: (pRes.data as Product[]) || [],
+        categories: (cRes.data as Category[]) || [],
+        settings: (sRes.data as SiteSettings) || undefined,
+        sla: (slaRes.data as SlaSettings) || undefined,
+        riders: dObj?.riders || [],
+        orders: dObj?.orders || [],
+        complaints: dObj?.complaints || [],
+      })
+        .then(() => setOfflinePackSavedAt(new Date().toLocaleTimeString("en-PK", { hour: "2-digit", minute: "2-digit" })))
+        .catch(() => {});
+    } else {
+      // Offline / network error: hydrate EVERYTHING from IndexedDB so full Admin & POS work offline!
+      const snap = await loadPosCache();
+      if (snap) {
+        if (snap.settings) setSettings(snap.settings as SiteSettings);
+        if (snap.sla) setSla(snap.sla as SlaSettings);
+        if (Array.isArray(snap.categories) && snap.categories.length) setCategories(snap.categories as Category[]);
+        if (Array.isArray(snap.products) && snap.products.length) setProducts(snap.products as Product[]);
+        if (Array.isArray(snap.riders) && snap.riders.length) setRiders(snap.riders as Rider[]);
+        if (Array.isArray(snap.orders) && snap.orders.length) setOrders(snap.orders as OrderRecord[]);
+        if (Array.isArray(snap.complaints)) setComplaints(snap.complaints as ComplaintRecord[]);
+        if (snap.updated_at) {
+          setOfflinePackSavedAt(new Date(snap.updated_at).toLocaleTimeString("en-PK", { hour: "2-digit", minute: "2-digit" }));
+        }
+      }
     }
   }, []);
 
@@ -671,16 +731,27 @@ export default function UnifiedCommandCenter({
       // ignore
     }
 
-    const savedRec = localStorage.getItem("shinwari_reception_unlocked") === "true" && Boolean(localStorage.getItem("shinwari_staff_token"));
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user?.email) {
-        setUserEmail(data.user.email);
-        loadAll();
-      } else if (savedRec) {
-        setUserEmail(localStorage.getItem("shinwari_staff_label") || "Reception Desk");
-        loadAll();
-      }
-    });
+    const savedRec =
+      localStorage.getItem("shinwari_reception_unlocked") === "true" &&
+      Boolean(localStorage.getItem("shinwari_staff_token"));
+
+    // Instant offline-safe login restore: NEVER kick receptionist back to login when Wi-Fi is off!
+    if (savedRec) {
+      setUserEmail(localStorage.getItem("shinwari_staff_label") || "Reception Desk");
+      loadAll();
+    } else if (typeof navigator !== "undefined" && navigator.onLine) {
+      supabase.auth
+        .getUser()
+        .then(({ data }) => {
+          if (data.user?.email) {
+            setUserEmail(data.user.email);
+            loadAll();
+          }
+        })
+        .catch(() => {
+          // ignore network error
+        });
+    }
   }, [loadAll]);
 
   useEffect(() => {
@@ -710,8 +781,9 @@ export default function UnifiedCommandCenter({
     const verifyActiveSession = async () => {
       const token = getStaffToken();
       if (!token) return;
-      const { data } = await supabase.rpc("check_staff_session", { p_staff_token: token });
-      if (data && data.valid === false) {
+      if (typeof navigator !== "undefined" && !navigator.onLine) return;
+      const { data, error } = await supabase.rpc("check_staff_session", { p_staff_token: token });
+      if (!error && data && data.valid === false) {
         forceSingleDeviceLogout();
       }
     };
@@ -2667,24 +2739,67 @@ export default function UnifiedCommandCenter({
             />
             {isPosOnline ? "Online" : "Offline"}
           </span>
-          {!isPwaInstalled && (
+          <button
+            type="button"
+            disabled={!isPosOnline || savingOfflinePack}
+            onClick={async () => {
+              setSavingOfflinePack(true);
+              try {
+                // 1. Fresh full DB snapshot into IndexedDB
+                await loadAll();
+                // 2. Collect ALL currently loaded CSS & JS URLs from DOM so SW caches 100% of styling!
+                const domAssets: string[] = [];
+                document.querySelectorAll('link[rel="stylesheet"]').forEach((el) => {
+                  const href = (el as HTMLLinkElement).getAttribute("href");
+                  if (href && href.startsWith("/")) domAssets.push(href);
+                });
+                document.querySelectorAll('script[src]').forEach((el) => {
+                  const src = (el as HTMLScriptElement).getAttribute("src");
+                  if (src && src.startsWith("/")) domAssets.push(src);
+                });
+                if ("serviceWorker" in navigator) {
+                  const reg = await navigator.serviceWorker.ready;
+                  reg.active?.postMessage({ type: "CACHE_CONTROL_SHELL", urls: domAssets });
+                }
+                const snap = await loadPosCache();
+                setToastModal({
+                  kind: "success",
+                  title: "Offline Data Saved ✓",
+                  message: `Is device par poora offline pack save ho gaya hai! Dishes: ${(snap?.products || []).length}, Orders: ${(snap?.orders || []).length}, Riders: ${(snap?.riders || []).length}, plus saari CSS & JS files. Ab Wi-Fi band kar ke bhi bilkul clean khulega.`,
+                });
+              } catch {
+                setToastModal({
+                  kind: "error",
+                  title: "Offline Pack Failed",
+                  message: "Internet check karein aur dobara Save Offline Data click karein.",
+                });
+              } finally {
+                setSavingOfflinePack(false);
+              }
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#2c3338] hover:bg-[#3c434a] disabled:opacity-50 text-[#f0f0f1] text-[11px] font-semibold transition border border-white/10"
+            title={offlinePackSavedAt ? `Last saved: ${offlinePackSavedAt}` : "Download full database & UI for offline use"}
+          >
+            <Save className="h-3 w-3" />
+            <span className="hidden md:inline">
+              {savingOfflinePack
+                ? "Saving..."
+                : offlinePackSavedAt
+                ? `Offline Saved (${offlinePackSavedAt})`
+                : "Save Offline Data"}
+            </span>
+          </button>
+          {!isPwaInstalled && Boolean(installPromptEvent) && (
             <button
               type="button"
               onClick={async () => {
-                if (installPromptEvent) {
-                  await installPromptEvent.prompt();
-                  const choice = await installPromptEvent.userChoice;
-                  if (choice.outcome === "accepted") {
-                    setInstallPromptEvent(null);
-                    setIsPwaInstalled(true);
-                  }
-                } else {
-                  setToastModal({
-                    kind: "info",
-                    title: "Install Shinwari Desk App",
-                    message:
-                      "Chrome / Edge (Windows & Mac): Address bar ke right side Install icon par click karein. Safari (Mac): Menu > File > Add to Dock. iPad / Android: Menu > Add to Home Screen.",
-                  });
+                if (!installPromptEvent) return;
+                await installPromptEvent.prompt();
+                const choice = await installPromptEvent.userChoice;
+                if (choice.outcome === "accepted") {
+                  try { localStorage.setItem("shinwari_desk_pwa_installed", "1"); } catch {}
+                  setInstallPromptEvent(null);
+                  setIsPwaInstalled(true);
                 }
               }}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#2271b1] hover:bg-[#135e96] text-white text-[11px] font-bold transition"

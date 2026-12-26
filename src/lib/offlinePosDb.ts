@@ -37,9 +37,12 @@ export interface OfflineWalkInBill {
 export interface PosCacheSnapshot {
   key: string;
   products: unknown[];
+  categories?: unknown[];
   settings?: unknown;
   sla?: unknown;
-  categories?: unknown[];
+  riders?: unknown[];
+  orders?: unknown[];
+  complaints?: unknown[];
   updated_at: string;
 }
 
@@ -100,6 +103,9 @@ export async function savePosCache(data: Omit<PosCacheSnapshot, "key" | "updated
     settings: data.settings,
     sla: data.sla,
     categories: data.categories,
+    riders: data.riders,
+    orders: data.orders,
+    complaints: data.complaints,
     updated_at: new Date().toISOString(),
   };
   try {
