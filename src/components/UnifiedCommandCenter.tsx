@@ -2756,7 +2756,7 @@ export default function UnifiedCommandCenter({
       {/* WordPress Top Admin Bar */}
       <header className="sticky top-0 z-40 h-10 bg-[#1d2327] text-[#f0f0f1] border-b border-[#2c3338] px-3 sm:px-4 flex items-center justify-between text-xs">
         <div className="flex items-center gap-3 min-w-0">
-          <Link href="/" target="_blank" className="flex items-center gap-2 font-semibold text-white hover:text-[#72aee6] truncate">
+          <Link href="/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 font-semibold text-white hover:text-[#72aee6] truncate">
             <img
               src={settings.logo_url && settings.logo_url !== "/images/shinwari-logo.jpg" ? settings.logo_url : "/images/shinwari-logo.png"}
               alt="Logo"
