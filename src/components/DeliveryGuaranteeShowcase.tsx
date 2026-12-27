@@ -94,19 +94,23 @@ export default function DeliveryGuaranteeShowcase({
         <div className="mx-auto w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-center">
           {/* Left: Single Crisp Sticky Image that changes smoothly on scroll */}
           <div className="lg:col-span-6">
-            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-3xl shadow-[0_28px_70px_-16px_rgba(0,0,0,0.65)] ring-1 ring-amber-300/25 bg-[#1b120c]">
-              <AnimatePresence mode="wait">
-                <motion.img
-                  key={current.image}
-                  src={current.image}
-                  alt={current.title}
-                  initial={{ opacity: 0, scale: 1.04 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.98 }}
-                  transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-                  className="absolute inset-0 h-full w-full object-cover"
-                />
-              </AnimatePresence>
+            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-3xl shadow-[0_28px_70px_-16px_rgba(0,0,0,0.65)] ring-1 ring-white/20 bg-[#1b120c]">
+              <div className="relative h-full w-full">
+                {steps.map((st, sIdx) => (
+                  <img
+                    key={st.image}
+                    src={st.image}
+                    alt={st.title}
+                    loading="lazy"
+                    decoding="async"
+                    className={`absolute inset-0 h-full w-full object-cover transition-all duration-500 ease-out will-change-[opacity,transform] ${
+                      sIdx === step
+                        ? "opacity-100 scale-100"
+                        : "opacity-0 scale-105 pointer-events-none"
+                    }`}
+                  />
+                ))}
+              </div>
             </div>
           </div>
 

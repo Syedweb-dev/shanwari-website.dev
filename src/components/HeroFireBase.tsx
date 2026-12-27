@@ -206,7 +206,7 @@ export default function HeroFireBase() {
         gl.viewport(0, 0, cssW, cssH);
       }
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = window.innerWidth < 768 ? 0.65 : Math.min(window.devicePixelRatio || 1, 1.0);
       const sw = Math.max(1, Math.round(cssW * dpr));
       const sh = Math.max(1, Math.round(cssH * dpr));
       if (sparksCanvas.width !== sw || sparksCanvas.height !== sh) {
@@ -414,7 +414,7 @@ export default function HeroFireBase() {
 
       {/* Layer 4: Secondary soft optical bloom glow over the flame core */}
       <div
-        className="absolute inset-x-0 -bottom-2 h-16 sm:h-20 mix-blend-screen opacity-65 animate-pulse"
+        className="hidden sm:block absolute inset-x-0 -bottom-2 h-16 sm:h-20 mix-blend-screen opacity-60"
         style={{
           background:
             "linear-gradient(to top, rgba(255,148,42,0.52) 0%, rgba(235,76,12,0.24) 48%, transparent 100%)",

@@ -79,6 +79,7 @@ function StickyDishSection({
 }: StickyDishSectionProps) {
   const outerRef = useRef<HTMLElement>(null);
   const [progress, setProgress] = useState(0);
+  const lastProgressRef = useRef(-1);
   const [idx, setIdx] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
   const [query, setQuery] = useState("");
@@ -120,7 +121,10 @@ function StickyDishSection({
       const rect = outer.getBoundingClientRect();
       const scrollable = Math.max(1, outer.offsetHeight - window.innerHeight);
       const p = clamp01(-rect.top / scrollable);
-      setProgress(p);
+      if (Math.abs(p - lastProgressRef.current) > 0.004) {
+        lastProgressRef.current = p;
+        setProgress(p);
+      }
       if (p < 0.02 || p > 0.98) {
         manualRef.current = false;
       }
@@ -223,7 +227,7 @@ function StickyDishSection({
           src={bgImageSrc}
           alt=""
           aria-hidden="true"
-          loading="eager" decoding="async" className="pointer-events-none select-none absolute inset-0 h-full w-full object-cover opacity-90"
+          loading="lazy" decoding="async" className="pointer-events-none select-none absolute inset-0 h-full w-full object-cover opacity-90"
         />
         <div
           aria-hidden="true"
@@ -268,16 +272,16 @@ function StickyDishSection({
                 { name: "Wok Specials", img: "/images/hero-chicken-karahi.jpg" },
               ],
               deals: [
-                { name: "Family Feast", img: "/images/dish-family-deal.jpg" },
-                { name: "BBQ Platter", img: "/images/dish-bbq-platter.jpg" },
-                { name: "Karahi Combo", img: "/images/dish-dumba-karahi.jpg" },
-                { name: "Dastarkhwan", img: "/images/dastarkhwan-table.jpg" },
+                { name: "Family Feast", img: "/images/cat-deals-feast.jpg" },
+                { name: "BBQ Platter", img: "/images/cat-deals-platter.jpg" },
+                { name: "Karahi Combo", img: "/images/cat-chef-dumba.jpg" },
+                { name: "Group Deal", img: "/images/dish-family-deal.jpg" },
               ],
               specialties: [
-                { name: "Peshawari Cut", img: "/images/dish-mutton-karahi.jpg" },
-                { name: "Charcoal Grill", img: "/images/bg-charcoal-stage.jpg" },
-                { name: "Kitchen Pass", img: "/images/kitchen-pass.jpg" },
-                { name: "Dumba Special", img: "/images/dish-dumba-karahi.jpg" },
+                { name: "Dumba Karahi", img: "/images/cat-chef-dumba.jpg" },
+                { name: "Lamb Ribs", img: "/images/cat-chef-tikka.jpg" },
+                { name: "Mutton Special", img: "/images/dish-mutton-karahi.jpg" },
+                { name: "Chef Platter", img: "/images/cat-deals-platter.jpg" },
               ],
             };
             const previews = categoryPreviews[id] || categoryPreviews.menu;
@@ -303,7 +307,7 @@ function StickyDishSection({
                       <img
                         src={item.img}
                         alt={item.name}
-                        loading="eager"
+                        loading="lazy"
                         decoding="async"
                         className={`h-24 w-24 xl:h-28 xl:w-28 object-cover shadow-[0_18px_45px_rgba(0,0,0,0.75)] ring-1 ring-white/25 ${imgShape}`}
                       />
@@ -325,7 +329,7 @@ function StickyDishSection({
                       <img
                         src={item.img}
                         alt={item.name}
-                        loading="eager"
+                        loading="lazy"
                         decoding="async"
                         className={`h-16 w-16 sm:h-20 sm:w-20 object-cover shadow-[0_12px_28px_rgba(0,0,0,0.75)] ring-1 ring-white/25 ${imgShape}`}
                       />

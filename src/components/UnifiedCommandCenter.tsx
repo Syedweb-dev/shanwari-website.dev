@@ -272,6 +272,69 @@ export default function UnifiedCommandCenter({
   const [swReady, setSwReady] = useState<boolean>(false);
   const [savingOfflinePack, setSavingOfflinePack] = useState<boolean>(false);
   const [offlinePackSavedAt, setOfflinePackSavedAt] = useState<string>("");
+  const EXPENSES_KEY = "shinwari_daily_expenses_v1";
+  const [expenses, setExpenses] = useState<Array<{
+    id: string;
+    date: string;
+    category: string;
+    amount: number;
+    note: string;
+    created_at: string;
+  }>>([]);
+  const [expCategory, setExpCategory] = useState<string>("Meat / Mutton");
+  const [expAmount, setExpAmount] = useState<string>("");
+  const [expNote, setExpNote] = useState<string>("");
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(EXPENSES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setExpenses(parsed);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const addExpense = (e: React.FormEvent) => {
+    e.preventDefault();
+    const amt = Number(expAmount);
+    if (!Number.isFinite(amt) || amt <= 0) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const entry = {
+      id: `exp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      date: today,
+      category: expCategory,
+      amount: amt,
+      note: expNote.trim(),
+      created_at: new Date().toISOString(),
+    };
+    const next = [entry, ...expenses];
+    setExpenses(next);
+    try { localStorage.setItem(EXPENSES_KEY, JSON.stringify(next)); } catch {}
+    setExpAmount("");
+    setExpNote("");
+    setPosToast(`Expense added: ${entry.category} (${formatRs(amt)})`);
+    setTimeout(() => setPosToast(""), 3000);
+  };
+
+  const removeExpense = (id: string) => {
+    const next = expenses.filter((x) => x.id !== id);
+    setExpenses(next);
+    try { localStorage.setItem(EXPENSES_KEY, JSON.stringify(next)); } catch {}
+  };
+
+  // Automatic background sync: every 20s while online with pending offline bills
+  useEffect(() => {
+    const iv = setInterval(() => {
+      if (typeof navigator !== "undefined" && navigator.onLine && offlineQueue.length > 0 && !syncingOffline) {
+        syncOfflineWalkInBills();
+      }
+    }, 20000);
+    return () => clearInterval(iv);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offlineQueue.length, syncingOffline]);
 
   const OFFLINE_QUEUE_KEY = "shinwari_offline_walkin_queue_v1";
   const POS_CACHE_KEY = "shinwari_pos_menu_cache_v1";
@@ -3649,6 +3712,236 @@ export default function UnifiedCommandCenter({
                     )}
                   </form>
                 </div>
+
+                {/* Live Offline Bills & Auto-Sync Tracker Table */}
+                {offlineHistory.length > 0 && (
+                  <div className="glass-panel rounded-3xl p-5 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-extrabold text-white">
+                          Offline Bills &amp; Auto-Sync Tracker
+                        </h3>
+                        <p className="text-[11px] text-slate-400">
+                          Har offline bill yahan save hota hai aur internet aate hi automatically cloud DB mein sync hota hai.
+                        </p>
+                      </div>
+                      <span className="rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[11px] font-bold text-white">
+                        Pending: {offlineQueue.length} / Total: {offlineHistory.length}
+                      </span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead>
+                          <tr className="border-b border-white/10 text-[10px] uppercase tracking-wider text-slate-400">
+                            <th className="py-2 pr-3">Bill #</th>
+                            <th className="py-2 pr-3">Customer</th>
+                            <th className="py-2 pr-3">Items</th>
+                            <th className="py-2 pr-3">Total</th>
+                            <th className="py-2 pr-3">Sync Status</th>
+                            <th className="py-2 text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/5">
+                          {offlineHistory.map((bill) => {
+                            const asOrder: OrderRecord = {
+                              id: bill.idempotency_key,
+                              order_number: bill.seq_number,
+                              order_type: "walk_in",
+                              status: bill.paid ? "delivered" : "cooking",
+                              customer_name: bill.customer_name,
+                              customer_phone: bill.customer_phone,
+                              delivery_address: "Walk-In Counter",
+                              cooking_notes: bill.cooking_notes,
+                              sla_eligible: false,
+                              sla_promised_minutes: sla.promised_minutes,
+                              late_guarantee_triggered: false,
+                              ordered_at: bill.created_at,
+                              invoices: {
+                                invoice_number: bill.local_bill_no,
+                                items_snapshot: bill.items.map((it) => ({
+                                  name: it.name,
+                                  variation: it.variation_label,
+                                  addons: [],
+                                  unit_price: it.unit_price,
+                                  quantity: it.quantity,
+                                  line_total: it.unit_price * it.quantity,
+                                })),
+                                subtotal: bill.subtotal,
+                                delivery_fee: 0,
+                                tax_amount: bill.tax_amount,
+                                discount_amount: bill.discount,
+                                grand_total: bill.grand_total,
+                                billing_status: bill.paid ? "paid" : "unpaid",
+                                created_at: bill.created_at,
+                              },
+                            };
+                            return (
+                              <tr key={bill.idempotency_key} className="hover:bg-white/[0.03]">
+                                <td className="py-2.5 pr-3 font-mono font-bold text-white whitespace-nowrap">
+                                  {bill.local_bill_no}
+                                </td>
+                                <td className="py-2.5 pr-3 text-slate-200 whitespace-nowrap">
+                                  {bill.customer_name}
+                                </td>
+                                <td className="py-2.5 pr-3 text-slate-400">
+                                  {bill.items.reduce((s, i) => s + i.quantity, 0)}
+                                </td>
+                                <td className="py-2.5 pr-3 font-mono font-bold text-white whitespace-nowrap">
+                                  {formatRs(bill.grand_total)}
+                                </td>
+                                <td className="py-2.5 pr-3 whitespace-nowrap">
+                                  {bill.synced ? (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                                      Synced ✓ {bill.cloud_order_number ? `#${bill.cloud_order_number}` : ""}
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-400/40 px-2.5 py-0.5 text-[10px] font-bold text-amber-200">
+                                      Pending Sync
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-2.5 text-right whitespace-nowrap space-x-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setPrintData({ mode: "bill", order: asOrder });
+                                      setTimeout(() => window.print(), 200);
+                                    }}
+                                    className="rounded-lg bg-white hover:bg-zinc-200 px-2.5 py-1 text-[10px] font-extrabold text-zinc-950"
+                                  >
+                                    Bill
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setPrintData({ mode: "kot", order: asOrder });
+                                      setTimeout(() => window.print(), 200);
+                                    }}
+                                    className="rounded-lg bg-white/10 hover:bg-white/20 px-2.5 py-1 text-[10px] font-bold text-white"
+                                  >
+                                    KOT
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {/* Daily Expenses & Net Cash Drawer (100% Offline-Ready) */}
+                {(() => {
+                  const todayIso = new Date().toISOString().slice(0, 10);
+                  const todayExpenses = expenses.filter((x) => x.date === todayIso);
+                  const totalExpToday = todayExpenses.reduce((s, x) => s + x.amount, 0);
+                  const onlineSalesToday = orders
+                    .filter((o) => (o.ordered_at || "").slice(0, 10) === todayIso)
+                    .reduce((s, o) => { const inv = Array.isArray(o.invoices) ? o.invoices[0] : o.invoices; return s + Number(inv?.grand_total || 0); }, 0);
+                  const pendingOfflineSalesToday = offlineQueue
+                    .filter((b) => (b.created_at || "").slice(0, 10) === todayIso)
+                    .reduce((s, b) => s + Number(b.grand_total || 0), 0);
+                  const totalSalesToday = onlineSalesToday + pendingOfflineSalesToday;
+                  const netCash = totalSalesToday - totalExpToday;
+
+                  return (
+                    <div className="glass-panel rounded-3xl p-5 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm font-extrabold text-white">
+                            Today&apos;s Expenses &amp; Cash Drawer (Offline-Ready)
+                          </h3>
+                          <p className="text-[11px] text-slate-400">
+                            Rozana kharchay aur net cash in drawer — offline ho ya online, hisaab hamesha exact rehta hai.
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="rounded-full bg-white/10 border border-white/15 px-3 py-1 font-mono font-bold text-white">
+                            Sales: {formatRs(totalSalesToday)}
+                          </span>
+                          <span className="rounded-full bg-red-500/15 border border-red-400/35 px-3 py-1 font-mono font-bold text-red-300">
+                            Expenses: {formatRs(totalExpToday)}
+                          </span>
+                          <span className="rounded-full bg-emerald-500/15 border border-emerald-400/35 px-3 py-1 font-mono font-extrabold text-emerald-300">
+                            Net Cash: {formatRs(netCash)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <form onSubmit={addExpense} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                        <select
+                          value={expCategory}
+                          onChange={(e) => setExpCategory(e.target.value)}
+                          className="sm:col-span-3 rounded-xl bg-zinc-900 border border-white/15 px-3 py-2 text-xs font-semibold text-white"
+                        >
+                          <option>Meat / Mutton</option>
+                          <option>Chicken / BBQ</option>
+                          <option>Vegetables / Spices</option>
+                          <option>Gas / Charcoal</option>
+                          <option>Staff / Tea</option>
+                          <option>Rider Fuel</option>
+                          <option>Other</option>
+                        </select>
+                        <input
+                          type="number"
+                          min="1"
+                          required
+                          value={expAmount}
+                          onChange={(e) => setExpAmount(e.target.value)}
+                          placeholder="Amount (Rs.)"
+                          className="sm:col-span-3 rounded-xl bg-zinc-900 border border-white/15 px-3 py-2 text-xs font-mono text-white placeholder-slate-400"
+                        />
+                        <input
+                          type="text"
+                          value={expNote}
+                          onChange={(e) => setExpNote(e.target.value)}
+                          placeholder="Short note (optional)"
+                          className="sm:col-span-4 rounded-xl bg-zinc-900 border border-white/15 px-3 py-2 text-xs text-white placeholder-slate-400"
+                        />
+                        <button
+                          type="submit"
+                          className="sm:col-span-2 rounded-xl bg-white hover:bg-zinc-200 py-2 text-xs font-extrabold text-zinc-950 transition"
+                        >
+                          + Add Expense
+                        </button>
+                      </form>
+
+                      {todayExpenses.length > 0 && (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs border-collapse">
+                            <thead>
+                              <tr className="border-b border-white/10 text-[10px] uppercase tracking-wider text-slate-400">
+                                <th className="py-2 pr-3">Category</th>
+                                <th className="py-2 pr-3">Note</th>
+                                <th className="py-2 pr-3">Amount</th>
+                                <th className="py-2 text-right">Remove</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-white/5">
+                              {todayExpenses.map((ex) => (
+                                <tr key={ex.id} className="hover:bg-white/[0.03]">
+                                  <td className="py-2 pr-3 font-semibold text-white whitespace-nowrap">{ex.category}</td>
+                                  <td className="py-2 pr-3 text-slate-400">{ex.note || "—"}</td>
+                                  <td className="py-2 pr-3 font-mono font-bold text-red-300 whitespace-nowrap">{formatRs(ex.amount)}</td>
+                                  <td className="py-2 text-right">
+                                    <button
+                                      type="button"
+                                      onClick={() => removeExpense(ex.id)}
+                                      className="text-[11px] font-bold text-slate-400 hover:text-red-300"
+                                    >
+                                      Delete
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             );
           })()}
