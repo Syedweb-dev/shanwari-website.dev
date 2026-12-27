@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F8F9FB",
+  themeColor: "#0a0a0b",
   width: "device-width",
   initialScale: 1,
 };
@@ -26,12 +26,23 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
+          rel="preload"
+          as="style"
+          href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+        />
+        <link
           href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
           rel="stylesheet"
+          media="all"
         />
-        <style>{`:root{--font-display:'Playfair Display',Georgia,serif;--font-sans:'Plus Jakarta Sans',system-ui,sans-serif;}`}</style>
+        <style>{`:root{--font-display:'Playfair Display',Georgia,serif;--font-sans:'Plus Jakarta Sans',system-ui,sans-serif;}html,body{background:#0a0a0b;}`}</style>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}`,
+          }}
+        />
       </head>
-      <body className="font-sans antialiased bg-[#F8F9FB] text-zinc-900 selection:bg-zinc-900 selection:text-white">
+      <body className="font-sans antialiased bg-[#0a0a0b] text-zinc-100 selection:bg-white selection:text-zinc-950">
         {children}
         <UpdateAvailableBanner />
       </body>

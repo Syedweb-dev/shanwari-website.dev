@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Flame,
@@ -35,18 +36,17 @@ import CinematicDeckStage from "@/components/CinematicDeckStage";
 import StatsStrip from "@/components/StatsStrip";
 import MarqueeRow from "@/components/MarqueeRow";
 import DeliveryGuaranteeShowcase from "@/components/DeliveryGuaranteeShowcase";
-import ProductModal from "@/components/ProductModal";
-import CartCheckoutDrawer from "@/components/CartCheckoutDrawer";
+const ProductModal = dynamic(() => import("@/components/ProductModal"), { ssr: false });
+const CartCheckoutDrawer = dynamic(() => import("@/components/CartCheckoutDrawer"), { ssr: false });
 import Footer from "@/components/Footer";
 import SeoStructuredData from "@/components/SeoStructuredData";
-import DealDetailsModal from "@/components/DealDetailsModal";
-import TopVideosSection from "@/components/TopVideosSection";
-import HotelSections from "@/components/HotelSections";
+const DealDetailsModal = dynamic(() => import("@/components/DealDetailsModal"), { ssr: false });
+const TopVideosSection = dynamic(() => import("@/components/TopVideosSection"), { ssr: false });
+const HotelSections = dynamic(() => import("@/components/HotelSections"), { ssr: false });
 import CookieConsentBanner from "@/components/CookieConsentBanner";
 import CartToast from "@/components/CartToast";
-import KitchenDispatchAnimation, {
-  KitchenDispatchPayload,
-} from "@/components/KitchenDispatchAnimation";
+import type { KitchenDispatchPayload } from "@/components/KitchenDispatchAnimation";
+const KitchenDispatchAnimation = dynamic(() => import("@/components/KitchenDispatchAnimation"), { ssr: false });
 import LiveDealsButton from "@/components/LiveDealsButton";
 import DishStageShowcase from "@/components/DishStageShowcase";
 import {

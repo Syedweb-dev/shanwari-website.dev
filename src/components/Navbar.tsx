@@ -152,7 +152,7 @@ export default function Navbar({
   return (
     <>
       <header className="fixed top-3 inset-x-0 z-50 px-3 sm:px-6 pointer-events-none">
-        <div className="mx-auto max-w-7xl pointer-events-auto rounded-full bg-zinc-950/85 backdrop-blur-2xl border border-white/15 shadow-[0_18px_45px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.22)] px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="mx-auto max-w-7xl pointer-events-auto rounded-full bg-zinc-950/85 backdrop-blur-md sm:backdrop-blur-md sm:backdrop-blur-lg border border-white/15 shadow-[0_18px_45px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.22)] px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
           {/* Brand */}
           <Link href="/" className="flex items-center gap-3 min-w-0">
             <img
@@ -245,7 +245,7 @@ export default function Navbar({
         </div>
 
         {settings.is_store_open === false && (
-          <div className="mx-auto max-w-4xl mt-2 pointer-events-auto rounded-full bg-red-950/95 backdrop-blur-xl border border-red-500/45 shadow-[0_10px_30px_rgba(127,29,29,0.5)] overflow-hidden py-1.5 px-4">
+          <div className="mx-auto max-w-4xl mt-2 pointer-events-auto rounded-full bg-red-950/95 backdrop-blur-md sm:backdrop-blur-lg border border-red-500/45 shadow-[0_10px_30px_rgba(127,29,29,0.5)] overflow-hidden py-1.5 px-4">
             <div className="flex items-center gap-3 overflow-hidden whitespace-nowrap">
               <span className="shrink-0 inline-flex items-center gap-1.5 rounded-full bg-red-500/25 border border-red-400/40 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-red-200">
                 <span className="h-1.5 w-1.5 rounded-full bg-red-400 animate-pulse" />
@@ -271,7 +271,7 @@ export default function Navbar({
 
         {/* Mobile Drawer */}
         {mobileOpen && (
-          <div className="md:hidden pointer-events-auto mt-2 mx-auto max-w-7xl rounded-3xl bg-zinc-950/95 backdrop-blur-2xl border border-white/15 p-4 shadow-2xl space-y-2">
+          <div className="md:hidden pointer-events-auto mt-2 mx-auto max-w-7xl rounded-3xl bg-zinc-950/95 backdrop-blur-md sm:backdrop-blur-md sm:backdrop-blur-lg border border-white/15 p-4 shadow-2xl space-y-2">
             <Link
               href="/menu"
               onClick={() => setMobileOpen(false)}
