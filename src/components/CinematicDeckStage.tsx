@@ -89,9 +89,14 @@ function ProductMarqueeSection({
   onOrder,
 }: MarqueeSectionProps) {
   const [hoveredCardIdx, setHoveredCardIdx] = useState<number | null>(null);
+  const [touchHoldingIdx, setTouchHoldingIdx] = useState<number | null>(null);
   const [focusCenterIdx, setFocusCenterIdx] = useState<number | null>(null);
+  const [slideDir, setSlideDir] = useState<1 | -1>(1);
+  const [dragOffsetX, setDragOffsetX] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const sectionRef = useRef<HTMLElement>(null);
+  const lastActiveIdxRef = useRef<number>(0);
+  const dragStartXRef = useRef<number | null>(null);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -156,11 +161,11 @@ function ProductMarqueeSection({
 
   const count = items.length;
   const isFocusMode = focusCenterIdx !== null && count > 0;
-  const isMarqueePaused = hoveredCardIdx !== null || isFocusMode;
+  const isMarqueePaused = hoveredCardIdx !== null || touchHoldingIdx !== null || isFocusMode;
   const shouldLoop = !normalizedQuery && !isFocusMode && count > 0;
   const imgShapeClass = dishShape === "circle" ? "rounded-full" : "rounded-[28px]";
 
-  // Keyboard ArrowLeft / ArrowRight when hovering a card OR while already in Center-Focus mode
+  // Keyboard ArrowLeft / ArrowRight steps directly from the EXACT hovered/focused dish (never resets to 0)
   useEffect(() => {
     if ((hoveredCardIdx === null && focusCenterIdx === null) || count === 0) return;
     const onKey = (e: KeyboardEvent) => {
@@ -172,19 +177,26 @@ function ProductMarqueeSection({
       }
       if (e.key === "ArrowRight") {
         e.preventDefault();
+        setSlideDir(1);
         setFocusCenterIdx((prev) => {
-          const base = prev !== null ? prev : hoveredCardIdx ?? 0;
-          return (base + 1) % count;
+          const base = prev !== null ? prev : lastActiveIdxRef.current;
+          const next = (base + 1) % count;
+          lastActiveIdxRef.current = next;
+          return next;
         });
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
+        setSlideDir(-1);
         setFocusCenterIdx((prev) => {
-          const base = prev !== null ? prev : hoveredCardIdx ?? 0;
-          return (base - 1 + count) % count;
+          const base = prev !== null ? prev : lastActiveIdxRef.current;
+          const next = (base - 1 + count) % count;
+          lastActiveIdxRef.current = next;
+          return next;
         });
       } else if (e.key === "Escape") {
         setFocusCenterIdx(null);
         setHoveredCardIdx(null);
+        setTouchHoldingIdx(null);
       } else if (e.key === "Enter" && focusCenterIdx !== null) {
         const chosen = items[focusCenterIdx];
         if (chosen?.product) onOrder(chosen.product);
@@ -196,10 +208,34 @@ function ProductMarqueeSection({
 
   const stepManual = (delta: 1 | -1) => {
     if (count === 0) return;
+    setSlideDir(delta);
     setFocusCenterIdx((prev) => {
-      const base = prev !== null ? prev : hoveredCardIdx ?? 0;
-      return (base + delta + count) % count;
+      const base = prev !== null ? prev : lastActiveIdxRef.current;
+      const next = (base + delta + count) % count;
+      lastActiveIdxRef.current = next;
+      return next;
     });
+  };
+
+  // Mobile touch drag & hold handlers on marquee track
+  const handleTrackTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 1) {
+      dragStartXRef.current = e.touches[0].clientX;
+    }
+  };
+  const handleTrackTouchMove = (e: React.TouchEvent) => {
+    if (dragStartXRef.current === null || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - dragStartXRef.current;
+    // Clamp smooth visual drag displacement
+    setDragOffsetX(Math.max(-160, Math.min(160, dx)));
+  };
+  const handleTrackTouchEnd = () => {
+    if (isFocusMode && Math.abs(dragOffsetX) > 45) {
+      stepManual(dragOffsetX < 0 ? 1 : -1);
+    }
+    dragStartXRef.current = null;
+    setDragOffsetX(0);
+    setTouchHoldingIdx(null);
   };
 
   // Distinct smooth scroll-reveal entrance per section
@@ -237,13 +273,24 @@ function ProductMarqueeSection({
       <div
         key={`${item.key}-${idx}-${mode}`}
         onMouseEnter={() => {
-          if (mode === "marquee") setHoveredCardIdx(logicalIdx);
+          if (mode === "marquee") {
+            lastActiveIdxRef.current = logicalIdx;
+            setHoveredCardIdx(logicalIdx);
+          }
         }}
         onMouseLeave={() => {
           if (mode === "marquee") {
             setHoveredCardIdx((prev) => (prev === logicalIdx ? null : prev));
           }
         }}
+        onTouchStart={() => {
+          if (mode === "marquee") {
+            lastActiveIdxRef.current = logicalIdx;
+            setTouchHoldingIdx(logicalIdx);
+          }
+        }}
+        onTouchEnd={() => setTouchHoldingIdx(null)}
+        onTouchCancel={() => setTouchHoldingIdx(null)}
         onClick={() => {
           if (isSide) {
             setFocusCenterIdx(logicalIdx);
@@ -515,10 +562,10 @@ function ProductMarqueeSection({
 
               <motion.div
                 key={`center-${items[centerIdx].key}`}
-                initial={{ opacity: 0, scale: 0.88, y: 12 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.9, y: -12 }}
-                transition={{ type: "spring", stiffness: 300, damping: 28 }}
+                initial={{ opacity: 0, x: slideDir * 96, scale: 0.92 }}
+                animate={{ opacity: 1, x: 0, scale: 1 }}
+                exit={{ opacity: 0, x: -slideDir * 96, scale: 0.92 }}
+                transition={{ type: "spring", stiffness: 280, damping: 30 }}
                 className="flex shrink-0"
               >
                 {renderCard(items[centerIdx], centerIdx, centerIdx, "center")}
@@ -549,7 +596,18 @@ function ProductMarqueeSection({
               className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-20 z-20 bg-gradient-to-l from-[#0a0a0b] to-transparent"
             />
             <div
-              className="flex w-max items-start gap-8 sm:gap-12 lg:gap-14 pt-10 pb-8 px-6"
+              onTouchStart={handleTrackTouchStart}
+              onTouchMove={handleTrackTouchMove}
+              onTouchEnd={handleTrackTouchEnd}
+              onTouchCancel={handleTrackTouchEnd}
+              className="touch-pan-y select-none"
+              style={{
+                transform: dragOffsetX ? `translate3d(${dragOffsetX}px, 0, 0)` : undefined,
+                transition: dragOffsetX ? "none" : "transform 260ms ease-out",
+              }}
+            >
+            <div
+              className="flex w-max items-start gap-8 sm:gap-12 lg:gap-14 pt-10 pb-8 px-6 will-change-transform"
               style={{
                 animation: `${
                   reverse ? "shinwari-marquee-rev" : "shinwari-marquee"
@@ -560,6 +618,7 @@ function ProductMarqueeSection({
               {[...items, ...items].map((item, idx) =>
                 renderCard(item, idx, idx % count, "marquee")
               )}
+            </div>
             </div>
           </>
         ) : (

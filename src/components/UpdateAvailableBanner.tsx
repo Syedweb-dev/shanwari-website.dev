@@ -4,75 +4,80 @@ import React, { useCallback, useEffect, useState } from "react";
 import { RefreshCw, X } from "lucide-react";
 
 const CURRENT_BUILD_ID = process.env.NEXT_PUBLIC_BUILD_ID || "";
+const DISMISSED_KEY = "shinwari_dismissed_build_v128";
+const APPLIED_KEY = "shinwari_applied_build_v128";
 
+/**
+ * v128 Non-Looping Lightweight Update Banner:
+ *  - Deterministic version check (NEVER triggers on normal refreshes)
+ *  - Checks softly once after 15s, then every 10 minutes (zero lag / churn)
+ *  - Remembers dismissed & applied versions so it can NEVER loop infinitely
+ *  - Safe reload without nuking the entire offline POS IndexedDB/SW unexpectedly
+ */
 export default function UpdateAvailableBanner() {
-  const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [remoteVersion, setRemoteVersion] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const [updating, setUpdating] = useState(false);
 
   const checkForUpdate = useCallback(async () => {
     if (!CURRENT_BUILD_ID || typeof window === "undefined") return;
+    if (document.visibilityState === "hidden") return;
     try {
-      const res = await fetch(`/version.json?t=${Date.now()}`, {
-        cache: "no-store",
-        headers: { "Cache-Control": "no-cache" },
+      const res = await fetch("/version.json", {
+        cache: "no-cache",
       });
       if (!res.ok) return;
       const data = (await res.json()) as { version?: string };
-      const remoteVersion = String(data?.version || "").trim();
-      if (remoteVersion && remoteVersion !== CURRENT_BUILD_ID) {
-        setUpdateAvailable(true);
-      }
+      const remote = String(data?.version || "").trim();
+      if (!remote || remote === CURRENT_BUILD_ID) return;
+
+      const dismissedVer = sessionStorage.getItem(DISMISSED_KEY);
+      const appliedVer = localStorage.getItem(APPLIED_KEY);
+      if (dismissedVer === remote || appliedVer === remote) return;
+
+      setRemoteVersion(remote);
     } catch {
       // Ignore transient network errors
     }
   }, []);
 
   useEffect(() => {
-    // Check shortly after boot, then every 60s, on focus, and on visibility resume
-    const bootTimer = setTimeout(checkForUpdate, 5000);
-    const interval = setInterval(checkForUpdate, 60000);
-
-    const onFocus = () => checkForUpdate();
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") {
-        checkForUpdate();
-      }
-    };
-
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onVisibility);
-
+    const bootTimer = setTimeout(checkForUpdate, 15_000);
+    const interval = setInterval(checkForUpdate, 10 * 60 * 1000);
     return () => {
       clearTimeout(bootTimer);
       clearInterval(interval);
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [checkForUpdate]);
+
+  const handleDismiss = () => {
+    if (remoteVersion) {
+      try {
+        sessionStorage.setItem(DISMISSED_KEY, remoteVersion);
+      } catch {
+        // ignore
+      }
+    }
+    setDismissed(true);
+  };
 
   const handleApplyUpdate = async () => {
     setUpdating(true);
     try {
-      // Clear Cache Storage (PWA / WebView / Electron cached bundles)
-      if ("caches" in window) {
-        const keys = await caches.keys();
-        await Promise.all(keys.map((k) => caches.delete(k)));
+      if (remoteVersion) {
+        localStorage.setItem(APPLIED_KEY, remoteVersion);
       }
-      // Unregister stale service workers if present
       if ("serviceWorker" in navigator) {
-        const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map((r) => r.unregister()));
+        const reg = await navigator.serviceWorker.getRegistration();
+        await reg?.update();
       }
     } catch {
-      // Proceed to reload regardless
+      // proceed to reload safely
     }
-    const url = new URL(window.location.href);
-    url.searchParams.set("_u", Date.now().toString(36));
-    window.location.replace(url.toString());
+    window.location.reload();
   };
 
-  if (!updateAvailable || dismissed) return null;
+  if (!remoteVersion || dismissed) return null;
 
   return (
     <div
@@ -86,7 +91,7 @@ export default function UpdateAvailableBanner() {
             New update available
           </p>
           <p className="text-[11px] text-zinc-300 leading-tight mt-0.5">
-            Please update to load the latest version.
+            Tap Update to load the latest version.
           </p>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -94,7 +99,7 @@ export default function UpdateAvailableBanner() {
             type="button"
             onClick={handleApplyUpdate}
             disabled={updating}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-70 px-3.5 py-2 text-xs font-extrabold text-zinc-950 transition active:scale-95"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-zinc-200 disabled:opacity-70 px-3.5 py-2 text-xs font-extrabold text-zinc-950 transition active:scale-95"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${updating ? "animate-spin" : ""}`} />
             {updating ? "Updating..." : "Update"}
@@ -102,7 +107,7 @@ export default function UpdateAvailableBanner() {
           <button
             type="button"
             aria-label="Dismiss update notice"
-            onClick={() => setDismissed(true)}
+            onClick={handleDismiss}
             className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition"
           >
             <X className="w-3.5 h-3.5" />
