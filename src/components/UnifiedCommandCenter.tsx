@@ -951,24 +951,23 @@ export default function UnifiedCommandCenter({
     setAuthError("");
     setOtpVerifying(true);
     try {
-      const res = await fetch("/api/verify-device-otp", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          email: pendingOtp.email,
-          otp: otpCodeInput.trim(),
-          expiresAt: pendingOtp.expiresAt,
-          verificationToken: pendingOtp.verificationToken,
-        }),
-      });
-      const json = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok || !json.ok) {
-        setAuthError(json.error || "Incorrect OTP code.");
-        setOtpVerifying(false);
-        return;
-      }
-
       if (pendingOtp.role === "rider") {
+        const res = await fetch("/api/verify-device-otp", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            email: pendingOtp.email,
+            otp: otpCodeInput.trim(),
+            expiresAt: pendingOtp.expiresAt,
+            verificationToken: pendingOtp.verificationToken,
+          }),
+        });
+        const json = (await res.json()) as { ok?: boolean; error?: string };
+        if (!res.ok || !json.ok) {
+          setAuthError(json.error || "Incorrect OTP code.");
+          setOtpVerifying(false);
+          return;
+        }
         const nextRider = pendingOtp.sessionPayload as unknown as RiderSession;
         localStorage.setItem("shinwari_rider_session", JSON.stringify({ ...nextRider, pin: "" }));
         setRiderSession(nextRider);
@@ -982,17 +981,48 @@ export default function UnifiedCommandCenter({
         let finalToken = sp.staff_token || "";
         let finalLabel = sp.label || "Reception Desk";
         if (!finalToken && sp.loginId && sp.password) {
-          const { data: sessData, error: sessErr } = await supabase.rpc(
-            "issue_staff_session_after_otp",
-            { p_login_id: sp.loginId, p_password: sp.password }
-          );
-          if (sessErr || !sessData?.ok || !sessData?.staff_token) {
-            setAuthError(sessErr?.message || "Session create nahi ho saki. Dobara try karein.");
+          const res = await fetch("/api/verify-staff-otp", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              email: pendingOtp.email,
+              otp: otpCodeInput.trim(),
+              expiresAt: pendingOtp.expiresAt,
+              verificationToken: pendingOtp.verificationToken,
+              loginId: sp.loginId,
+              password: sp.password,
+            }),
+          });
+          const sessData = (await res.json()) as {
+            ok?: boolean;
+            staff_token?: string;
+            label?: string;
+            error?: string;
+          };
+          if (!res.ok || !sessData?.ok || !sessData?.staff_token) {
+            setAuthError(sanitizeDbError(sessData?.error, "Session create nahi ho saki. Dobara try karein."));
             setOtpVerifying(false);
             return;
           }
           finalToken = sessData.staff_token;
           finalLabel = sessData.label || finalLabel;
+        } else {
+          const res = await fetch("/api/verify-device-otp", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              email: pendingOtp.email,
+              otp: otpCodeInput.trim(),
+              expiresAt: pendingOtp.expiresAt,
+              verificationToken: pendingOtp.verificationToken,
+            }),
+          });
+          const json = (await res.json()) as { ok?: boolean; error?: string };
+          if (!res.ok || !json.ok) {
+            setAuthError(json.error || "Incorrect OTP code.");
+            setOtpVerifying(false);
+            return;
+          }
         }
         localStorage.setItem("shinwari_reception_unlocked", "true");
         localStorage.setItem("shinwari_staff_token", finalToken);

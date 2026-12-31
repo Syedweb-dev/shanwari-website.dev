@@ -9,7 +9,7 @@ import path from "node:path";
 const buildId =
   process.env.CF_PAGES_COMMIT_SHA?.slice(0, 12) ||
   process.env.NEXT_PUBLIC_BUILD_ID ||
-  "shinwari-v128";
+  "shinwari-v130";
 
 try {
   const versionFile = path.join(process.cwd(), "public", "version.json");
