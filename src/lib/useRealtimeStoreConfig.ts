@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { isSupabaseConfigured } from "@/lib/supabase";
 import { subscribeOrderPulse } from "@/lib/realtimePulse";
+import { fetchBundledCatalog } from "@/lib/smartDbClient";
 import { Category, Product, SiteSettings, SlaSettings } from "@/lib/types";
 
 interface UseRealtimeStoreConfigOptions {
@@ -14,6 +15,9 @@ interface UseRealtimeStoreConfigOptions {
   onStoreOpenedLive?: () => void;
 }
 
+const ADAPTIVE_POLL_MS = 120_000;
+const FOCUS_COOLDOWN_MS = 15_000;
+
 export function useRealtimeStoreConfig({
   setSettings,
   setSla,
@@ -23,6 +27,7 @@ export function useRealtimeStoreConfig({
   onStoreOpenedLive,
 }: UseRealtimeStoreConfigOptions) {
   const prevOpenRef = useRef<boolean | null>(null);
+  const lastFocusSyncRef = useRef(0);
   const closedCbRef = useRef(onStoreClosedLive);
   const openedCbRef = useRef(onStoreOpenedLive);
   closedCbRef.current = onStoreClosedLive;
@@ -44,103 +49,53 @@ export function useRealtimeStoreConfig({
       setSettings(next);
     };
 
-    const fetchConfig = async () => {
+    const syncBundle = async (forceEdgeCheck = false) => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") {
         return;
       }
       try {
-        const [sRes, slaRes] = await Promise.all([
-          supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
-          setSla
-            ? supabase.from("sla_settings").select("*").eq("id", 1).maybeSingle()
-            : Promise.resolve({ data: null }),
-        ]);
-        if (sRes.data) applySettings(sRes.data as SiteSettings);
-        if (setSla && slaRes.data) setSla(slaRes.data as SlaSettings);
+        const bundle = await fetchBundledCatalog({
+          minIntervalMs: forceEdgeCheck ? 0 : 10_000,
+          forceEdgeCheck,
+        });
+        if (!bundle) return;
+        if (bundle.settings) applySettings(bundle.settings);
+        if (setSla && bundle.sla) setSla(bundle.sla);
+        if (setCategories && bundle.categories.length > 0) {
+          setCategories(bundle.categories);
+        }
+        if (setProducts && bundle.products.length > 0) {
+          setProducts(bundle.products);
+        }
       } catch {
         // ignore transient network errors
       }
     };
 
-    const fetchCatalog = async () => {
-      if (!setCategories && !setProducts) return;
-      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
-        return;
-      }
-      try {
-        const [cRes, pRes] = await Promise.all([
-          setCategories
-            ? supabase.from("categories").select("*").eq("is_active", true).order("sort_order")
-            : Promise.resolve({ data: null }),
-          setProducts
-            ? supabase.from("products").select("*").order("sort_order")
-            : Promise.resolve({ data: null }),
-        ]);
-        if (setCategories && cRes.data) setCategories(cRes.data as Category[]);
-        if (setProducts && pRes.data) setProducts(pRes.data as Product[]);
-      } catch {
-        // ignore transient network errors
-      }
+    const onFocus = () => {
+      const now = Date.now();
+      if (now - lastFocusSyncRef.current < FOCUS_COOLDOWN_MS) return;
+      lastFocusSyncRef.current = now;
+      syncBundle(false);
     };
 
-    const fetchAll = () => {
-      fetchConfig();
-      fetchCatalog();
-    };
-
-    let channel = supabase
-      .channel("shinwari-live-store-config")
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "site_settings", filter: "id=eq.1" },
-        (payload) => {
-          if (payload.new) applySettings(payload.new as SiteSettings);
-        }
-      )
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "sla_settings", filter: "id=eq.1" },
-        (payload) => {
-          if (setSla && payload.new) setSla(payload.new as SlaSettings);
-        }
-      );
-
-    if (setCategories) {
-      channel = channel.on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "categories" },
-        () => {
-          fetchCatalog();
-        }
-      );
-    }
-    if (setProducts) {
-      channel = channel.on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "products" },
-        () => {
-          fetchCatalog();
-        }
-      );
-    }
-    channel.subscribe();
-
+    // Single shared WebSocket channel (no duplicate channel per tab)
     const unsubPulse = subscribeOrderPulse((payload) => {
-      if (payload?.type === "config_updated") {
-        fetchConfig();
-      } else if (payload?.type === "catalog_updated") {
-        fetchCatalog();
+      if (
+        payload?.type === "config_updated" ||
+        payload?.type === "catalog_updated"
+      ) {
+        syncBundle(true);
       }
     });
 
-    const pollTimer = setInterval(fetchAll, 30000);
-    window.addEventListener("focus", fetchAll);
+    const pollTimer = setInterval(() => syncBundle(false), ADAPTIVE_POLL_MS);
+    window.addEventListener("focus", onFocus);
 
     return () => {
       clearInterval(pollTimer);
-      window.removeEventListener("focus", fetchAll);
+      window.removeEventListener("focus", onFocus);
       unsubPulse();
-      supabase.removeChannel(channel);
     };
   }, [setSettings, setSla, setCategories, setProducts]);
 }
