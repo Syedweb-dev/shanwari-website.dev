@@ -217,7 +217,7 @@ function ProductMarqueeSection({
     });
   };
 
-  // Mobile touch drag & hold handlers on marquee track
+  // Mobile touch drag & snap-1-card handlers (damped feel, ALWAYS snaps exact 1 card into Center-Focus)
   const handleTrackTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length === 1) {
       dragStartXRef.current = e.touches[0].clientX;
@@ -225,12 +225,15 @@ function ProductMarqueeSection({
   };
   const handleTrackTouchMove = (e: React.TouchEvent) => {
     if (dragStartXRef.current === null || e.touches.length !== 1) return;
-    const dx = e.touches[0].clientX - dragStartXRef.current;
-    // Clamp smooth visual drag displacement
-    setDragOffsetX(Math.max(-160, Math.min(160, dx)));
+    const rawDx = e.touches[0].clientX - dragStartXRef.current;
+    // Weighted 0.55x resistance so dragging feels stable & controlled (never skips 3-4 cards)
+    const damped = rawDx * 0.55;
+    setDragOffsetX(Math.max(-120, Math.min(120, damped)));
   };
   const handleTrackTouchEnd = () => {
-    if (isFocusMode && Math.abs(dragOffsetX) > 45) {
+    const SNAP_THRESHOLD = 36;
+    if (Math.abs(dragOffsetX) >= SNAP_THRESHOLD && count > 0) {
+      // Advance EXACTLY 1 single card and lock it in Center-Focus (with details visible)
       stepManual(dragOffsetX < 0 ? 1 : -1);
     }
     dragStartXRef.current = null;
@@ -545,7 +548,17 @@ function ProductMarqueeSection({
           </div>
         ) : isFocusMode ? (
           /* Smooth Center-Focus View: active card ALWAYS centered */
-          <div className="relative mx-auto max-w-6xl px-4 pt-10 pb-8 flex items-center justify-center gap-4 sm:gap-10">
+          <div
+            onTouchStart={handleTrackTouchStart}
+            onTouchMove={handleTrackTouchMove}
+            onTouchEnd={handleTrackTouchEnd}
+            onTouchCancel={handleTrackTouchEnd}
+            className="relative mx-auto max-w-6xl px-4 pt-10 pb-8 flex items-center justify-center gap-4 sm:gap-10 touch-pan-y select-none"
+            style={{
+              transform: dragOffsetX ? `translate3d(${dragOffsetX}px, 0, 0)` : undefined,
+              transition: dragOffsetX ? "none" : "transform 260ms ease-out",
+            }}
+          >
             <AnimatePresence mode="popLayout" initial={false}>
               {count > 1 && (
                 <motion.div
