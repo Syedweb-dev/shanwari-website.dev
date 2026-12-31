@@ -58,6 +58,7 @@ import {
   Pencil,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { sanitizeDbError } from "@/lib/errorSanitizer";
 import { broadcastOrderPulse, subscribeOrderPulse } from "@/lib/realtimePulse";
 import LocalQrCode from "@/components/LocalQrCode";
 import { DEFAULT_STATS_STRIP } from "@/components/StatsStrip";
@@ -852,13 +853,6 @@ export default function UnifiedCommandCenter({
     };
 
     const unsubPulse = subscribeOrderPulse((payload) => {
-      if (payload?.type === "session_revoked") {
-        const myToken = getStaffToken();
-        if (myToken && payload.active_token && String(payload.active_token) !== String(myToken)) {
-          forceSingleDeviceLogout();
-          return;
-        }
-      }
       if (payload?.type === "new_order" && soundRef.current) {
         playOrderChime();
       }
@@ -976,7 +970,7 @@ export default function UnifiedCommandCenter({
 
       if (pendingOtp.role === "rider") {
         const nextRider = pendingOtp.sessionPayload as unknown as RiderSession;
-        localStorage.setItem("shinwari_rider_session", JSON.stringify(nextRider));
+        localStorage.setItem("shinwari_rider_session", JSON.stringify({ ...nextRider, pin: "" }));
         setRiderSession(nextRider);
       } else {
         const sp = pendingOtp.sessionPayload as {
@@ -1003,8 +997,6 @@ export default function UnifiedCommandCenter({
         localStorage.setItem("shinwari_reception_unlocked", "true");
         localStorage.setItem("shinwari_staff_token", finalToken);
         localStorage.setItem("shinwari_staff_label", finalLabel);
-        // Kick any previously logged-in browser/device in <100ms
-        broadcastOrderPulse("session_revoked", { active_token: finalToken });
         setIsAdminUnlocked(true);
         setTab("live_orders");
         setUserEmail(finalLabel);
@@ -1046,8 +1038,6 @@ export default function UnifiedCommandCenter({
       localStorage.setItem("shinwari_reception_unlocked", "true");
       localStorage.setItem("shinwari_staff_token", data.staff_token);
       localStorage.setItem("shinwari_staff_label", label);
-      // Kick any previously logged-in browser/device in <100ms
-      broadcastOrderPulse("session_revoked", { active_token: data.staff_token });
       setPendingTotp(null);
       setTotpCodeInput("");
       setIsAdminUnlocked(true);
@@ -1108,40 +1098,34 @@ export default function UnifiedCommandCenter({
   const handleConfirmResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!resetModal) return;
-    const minLen = resetModal.role === "rider" ? 4 : 6;
+    const minLen = resetModal.role === "rider" ? 6 : 10;
     if (resetNewPw.trim().length < minLen) {
       setAuthError(
         resetModal.role === "rider"
-          ? "Naya Rider PIN kam az kam 4 characters ka hona chahiye."
-          : "Naya password kam az kam 6 characters ka hona chahiye."
+          ? "Naya Rider PIN kam az kam 6 characters ka hona chahiye."
+          : "Naya password kam az kam 10 characters ka hona chahiye."
       );
       return;
     }
     setResetBusy(true);
     setAuthError("");
     try {
-      const vRes = await fetch("/api/verify-device-otp", {
+      const rRes = await fetch("/api/reset-password", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          role: resetModal.role,
+          riderId: resetModal.role === "rider" ? resetModal.riderId || null : null,
           email: resetModal.email,
           otp: resetOtp.trim(),
           expiresAt: resetModal.expiresAt,
           verificationToken: resetModal.verificationToken,
+          newPassword: resetNewPw.trim(),
         }),
       });
-      const vJson = (await vRes.json()) as { ok?: boolean; error?: string };
-      if (!vRes.ok || !vJson.ok) {
-        setAuthError(vJson.error || "Ghalat 6-digit reset code.");
-        return;
-      }
-      const { data: rData, error: rErr } = await supabase.rpc("reset_account_password_with_otp", {
-        p_role: resetModal.role,
-        p_rider_id: resetModal.role === "rider" ? resetModal.riderId || null : null,
-        p_new_password: resetNewPw.trim(),
-      });
-      if (rErr || !rData?.ok) {
-        setAuthError(rErr?.message || rData?.error || "Password reset nahi ho saka.");
+      const rJson = (await rRes.json()) as { ok?: boolean; error?: string };
+      if (!rRes.ok || !rJson.ok) {
+        setAuthError(sanitizeDbError(rJson.error, "Password reset nahi ho saka."));
         return;
       }
       setPassword(resetNewPw.trim());
@@ -1186,7 +1170,7 @@ export default function UnifiedCommandCenter({
           setLoginLoading(false);
           return;
         }
-        localStorage.setItem("shinwari_rider_session", JSON.stringify(nextRider));
+        localStorage.setItem("shinwari_rider_session", JSON.stringify({ ...nextRider, pin: "" }));
         setRiderSession(nextRider);
         setLoginLoading(false);
         return;
@@ -1198,7 +1182,7 @@ export default function UnifiedCommandCenter({
         p_password: pw,
       });
       if (staffErr) {
-        setAuthError(`Login API error: ${staffErr.message || "Unknown RPC error"}`);
+        setAuthError(sanitizeDbError(staffErr.message, "Login service temporarily unavailable. Please try again."));
         setLoginLoading(false);
         return;
       }

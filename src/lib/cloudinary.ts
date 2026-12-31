@@ -34,42 +34,109 @@ export async function compressToWebP(
   });
 }
 
-export async function uploadToCloudinary(file: File): Promise<string> {
-  const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-  const preset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
+interface SignedUploadParams {
+  cloudName: string;
+  apiKey: string;
+  folder: string;
+  timestamp: number;
+  signature: string;
+}
 
-  if (!cloudName || !preset) {
-    throw new Error("Cloudinary environment variables are missing.");
+async function requestSignedParams(): Promise<SignedUploadParams | null> {
+  if (typeof window === "undefined") return null;
+  const staffToken = localStorage.getItem("shinwari_staff_token") || "";
+  if (!staffToken) return null;
+
+  try {
+    const res = await fetch("/api/cloudinary-sign", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Staff-Token": staffToken,
+      },
+    });
+    if (res.ok) {
+      const json = (await res.json()) as SignedUploadParams & { ok?: boolean };
+      if (json.ok && json.signature && json.apiKey) {
+        return json;
+      }
+    }
+  } catch {
+    // Graceful transition if CLOUDINARY_API_SECRET isn't configured yet
+  }
+  return null;
+}
+
+export async function uploadToCloudinary(file: File): Promise<string> {
+  const webpBlob = await compressToWebP(file);
+  const signed = await requestSignedParams();
+
+  if (signed) {
+    const formData = new FormData();
+    formData.append("file", webpBlob, `${Date.now()}.webp`);
+    formData.append("api_key", signed.apiKey);
+    formData.append("timestamp", String(signed.timestamp));
+    formData.append("signature", signed.signature);
+    formData.append("folder", signed.folder);
+
+    const res = await fetch(
+      `https://api.cloudinary.com/v1_1/${signed.cloudName}/image/upload`,
+      { method: "POST", body: formData }
+    );
+    if (!res.ok) {
+      throw new Error("Signed image upload failed.");
+    }
+    const data = await res.json();
+    return data.secure_url as string;
   }
 
-  const webpBlob = await compressToWebP(file);
+  const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+  const preset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
+  if (!cloudName || !preset) {
+    throw new Error("Cloudinary upload is not configured.");
+  }
+
   const formData = new FormData();
   formData.append("file", webpBlob, `${Date.now()}.webp`);
   formData.append("upload_preset", preset);
 
   const res = await fetch(
     `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
-    {
-      method: "POST",
-      body: formData,
-    }
+    { method: "POST", body: formData }
   );
-
   if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Cloudinary upload failed: ${errText}`);
+    throw new Error("Image upload failed. Configure signed upload keys to continue.");
   }
-
   const data = await res.json();
   return data.secure_url as string;
 }
 
 export async function uploadVideoToCloudinary(file: File): Promise<string> {
+  const signed = await requestSignedParams();
+
+  if (signed) {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("api_key", signed.apiKey);
+    formData.append("timestamp", String(signed.timestamp));
+    formData.append("signature", signed.signature);
+    formData.append("folder", signed.folder);
+
+    const res = await fetch(
+      `https://api.cloudinary.com/v1_1/${signed.cloudName}/video/upload`,
+      { method: "POST", body: formData }
+    );
+    if (!res.ok) {
+      throw new Error("Signed video upload failed.");
+    }
+    const data = await res.json();
+    return data.secure_url as string;
+  }
+
   const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
   const preset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
-
   if (!cloudName || !preset) {
-    throw new Error("Cloudinary environment variables are missing.");
+    throw new Error("Cloudinary video upload is not configured.");
   }
 
   const formData = new FormData();
@@ -78,17 +145,11 @@ export async function uploadVideoToCloudinary(file: File): Promise<string> {
 
   const res = await fetch(
     `https://api.cloudinary.com/v1_1/${cloudName}/video/upload`,
-    {
-      method: "POST",
-      body: formData,
-    }
+    { method: "POST", body: formData }
   );
-
   if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Cloudinary video upload failed: ${errText}`);
+    throw new Error("Video upload failed. Configure signed upload keys to continue.");
   }
-
   const data = await res.json();
   return data.secure_url as string;
 }
