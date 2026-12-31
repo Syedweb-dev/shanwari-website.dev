@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Clock,
   Flame,
+  Play,
   Search,
   Sparkles,
   X,
@@ -61,13 +62,14 @@ interface MarqueeSectionProps {
 }
 
 /**
- * v125 Editorial 3-Card Ambient Marquee Section:
- * - Only 3 large dishes visible at a time on desktop
- * - Borderless dish image floating over its section's own dark ambient backdrop
- * - Centered bold heading + live inline Search Bar right above every marquee
- * - Pure white "Order Now" button below every dish
- * - Hover pauses marquee, lifts the dish high upward, and reveals description & prep time
- * - Distinct smooth scroll-reveal entrance per section (no sticky card-on-card stacking)
+ * v126 Editorial 3-Card Ambient Marquee Section:
+ * - Pauses ONLY when hovering directly on a dish card / image / Order Now button
+ *   (moving cursor over empty section space NEVER stops the marquee!)
+ * - Arrow buttons & keyboard Left/Right switch smoothly into Center-Focus Mode:
+ *   the selected card glides straight to the EXACT CENTER of the viewport with
+ *   neighbors softly peeking on either side
+ * - Fresh custom-generated moody backgrounds per section (charcoal grill, brass lanterns, volcanic spice stone)
+ * - Big centered heading + live inline Search Bar + Order Now button on every dish
  */
 function ProductMarqueeSection({
   id,
@@ -81,14 +83,13 @@ function ProductMarqueeSection({
   dishShape,
   actionHref,
   actionLabel,
-  speedSec = 36,
+  speedSec = 40,
   reverse = false,
   entranceVariant,
   onOrder,
 }: MarqueeSectionProps) {
-  const [paused, setPaused] = useState(false);
-  const [activeIdx, setActiveIdx] = useState<number | null>(null);
-  const [keyboardFocused, setKeyboardFocused] = useState(false);
+  const [hoveredCardIdx, setHoveredCardIdx] = useState<number | null>(null);
+  const [focusCenterIdx, setFocusCenterIdx] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const sectionRef = useRef<HTMLElement>(null);
 
@@ -106,7 +107,6 @@ function ProductMarqueeSection({
 
     if (rawProducts.length > 0) {
       if (filteredProducts.length === 0) return [];
-      // Repeat only when NOT actively filtering so marquee stays seamless
       let base = [...filteredProducts];
       if (!normalizedQuery) {
         while (base.length < 4) {
@@ -155,12 +155,14 @@ function ProductMarqueeSection({
   }, [products, fallbackItems, id, normalizedQuery]);
 
   const count = items.length;
-  const shouldLoop = !normalizedQuery && count > 0;
+  const isFocusMode = focusCenterIdx !== null && count > 0;
+  const isMarqueePaused = hoveredCardIdx !== null || isFocusMode;
+  const shouldLoop = !normalizedQuery && !isFocusMode && count > 0;
   const imgShapeClass = dishShape === "circle" ? "rounded-full" : "rounded-[28px]";
 
-  // Keyboard ArrowLeft / ArrowRight support while hovered or focused
+  // Keyboard ArrowLeft / ArrowRight when hovering a card OR while already in Center-Focus mode
   useEffect(() => {
-    if ((!paused && !keyboardFocused) || count === 0) return;
+    if ((hoveredCardIdx === null && focusCenterIdx === null) || count === 0) return;
     const onKey = (e: KeyboardEvent) => {
       if (
         document.activeElement?.tagName === "INPUT" ||
@@ -170,67 +172,83 @@ function ProductMarqueeSection({
       }
       if (e.key === "ArrowRight") {
         e.preventDefault();
-        setActiveIdx((prev) => (prev === null ? 0 : (prev + 1) % count));
+        setFocusCenterIdx((prev) => {
+          const base = prev !== null ? prev : hoveredCardIdx ?? 0;
+          return (base + 1) % count;
+        });
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
-        setActiveIdx((prev) =>
-          prev === null ? count - 1 : (prev - 1 + count) % count
-        );
-      } else if (e.key === "Enter" && activeIdx !== null) {
-        const chosen = items[activeIdx];
+        setFocusCenterIdx((prev) => {
+          const base = prev !== null ? prev : hoveredCardIdx ?? 0;
+          return (base - 1 + count) % count;
+        });
+      } else if (e.key === "Escape") {
+        setFocusCenterIdx(null);
+        setHoveredCardIdx(null);
+      } else if (e.key === "Enter" && focusCenterIdx !== null) {
+        const chosen = items[focusCenterIdx];
         if (chosen?.product) onOrder(chosen.product);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [paused, keyboardFocused, count, activeIdx, items, onOrder]);
+  }, [hoveredCardIdx, focusCenterIdx, count, items, onOrder]);
 
   const stepManual = (delta: 1 | -1) => {
     if (count === 0) return;
-    setPaused(true);
-    setActiveIdx((prev) =>
-      prev === null ? 0 : (prev + delta + count) % count
-    );
+    setFocusCenterIdx((prev) => {
+      const base = prev !== null ? prev : hoveredCardIdx ?? 0;
+      return (base + delta + count) % count;
+    });
   };
 
-  // Distinct scroll-reveal entrance animation per section
+  // Distinct smooth scroll-reveal entrance per section
   const headerMotion =
     entranceVariant === "rise"
-      ? { initial: { opacity: 0, y: 42 }, whileInView: { opacity: 1, y: 0 } }
+      ? { initial: { opacity: 0, y: 40 }, whileInView: { opacity: 1, y: 0 } }
       : entranceVariant === "slide"
-      ? { initial: { opacity: 0, x: -48 }, whileInView: { opacity: 1, x: 0 } }
+      ? { initial: { opacity: 0, x: -46 }, whileInView: { opacity: 1, x: 0 } }
       : {
-          initial: { opacity: 0, scale: 0.92, y: 24 },
+          initial: { opacity: 0, scale: 0.93, y: 22 },
           whileInView: { opacity: 1, scale: 1, y: 0 },
         };
 
   const trackMotion =
     entranceVariant === "rise"
-      ? { initial: { opacity: 0, y: 36 }, whileInView: { opacity: 1, y: 0 } }
+      ? { initial: { opacity: 0, y: 34 }, whileInView: { opacity: 1, y: 0 } }
       : entranceVariant === "slide"
-      ? { initial: { opacity: 0, x: 48 }, whileInView: { opacity: 1, x: 0 } }
+      ? { initial: { opacity: 0, x: 46 }, whileInView: { opacity: 1, x: 0 } }
       : {
-          initial: { opacity: 0, scale: 0.95 },
+          initial: { opacity: 0, scale: 0.96 },
           whileInView: { opacity: 1, scale: 1 },
         };
 
   const renderCard = (
     item: (typeof items)[number],
     idx: number,
-    logicalIdx: number
+    logicalIdx: number,
+    mode: "marquee" | "center" | "side"
   ) => {
-    const isHighlighted = activeIdx === logicalIdx;
+    const isHovered = hoveredCardIdx === logicalIdx && mode === "marquee";
+    const isCenter = mode === "center";
+    const isSide = mode === "side";
+
     return (
       <div
-        key={`${item.key}-${idx}`}
+        key={`${item.key}-${idx}-${mode}`}
         onMouseEnter={() => {
-          setPaused(true);
-          setActiveIdx(logicalIdx);
+          if (mode === "marquee") setHoveredCardIdx(logicalIdx);
         }}
         onMouseLeave={() => {
-          setActiveIdx((prev) => (prev === logicalIdx ? null : prev));
+          if (mode === "marquee") {
+            setHoveredCardIdx((prev) => (prev === logicalIdx ? null : prev));
+          }
         }}
         onClick={() => {
+          if (isSide) {
+            setFocusCenterIdx(logicalIdx);
+            return;
+          }
           if (item.product) onOrder(item.product);
         }}
         role="button"
@@ -241,18 +259,27 @@ function ProductMarqueeSection({
             if (item.product) onOrder(item.product);
           }
         }}
-        className={`group relative flex flex-col items-center shrink-0 w-[78vw] max-w-[330px] sm:w-[44vw] sm:max-w-[340px] lg:w-[28.5vw] lg:max-w-[390px] cursor-pointer focus:outline-none transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          isHighlighted
-            ? "-translate-y-6 scale-[1.04] z-30"
-            : "hover:-translate-y-6 hover:scale-[1.04] z-10 hover:z-30"
+        className={`group relative flex flex-col items-center shrink-0 cursor-pointer focus:outline-none transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isSide
+            ? "w-[62vw] max-w-[260px] sm:w-[30vw] sm:max-w-[290px] opacity-45 scale-[0.84] hover:opacity-80 hover:scale-[0.90] z-10"
+            : isCenter
+            ? "w-[82vw] max-w-[350px] sm:w-[40vw] sm:max-w-[390px] -translate-y-4 scale-[1.06] z-30"
+            : "w-[78vw] max-w-[330px] sm:w-[44vw] sm:max-w-[340px] lg:w-[28.5vw] lg:max-w-[390px]"
+        } ${
+          isHovered ? "-translate-y-6 scale-[1.04] z-30" : mode === "marquee" ? "z-10" : ""
         }`}
       >
         {/* Big Borderless Dish Image */}
         <div
-          className={`relative h-56 w-56 sm:h-64 sm:w-64 lg:h-72 lg:w-72 overflow-hidden bg-zinc-950/90 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${imgShapeClass} ${
-            isHighlighted
-              ? "ring-2 ring-white shadow-[0_32px_70px_rgba(0,0,0,0.9),0_0_45px_rgba(255,255,255,0.16)]"
-              : "ring-1 ring-white/20 shadow-[0_24px_55px_rgba(0,0,0,0.82)] group-hover:ring-2 group-hover:ring-white/90 group-hover:shadow-[0_32px_70px_rgba(0,0,0,0.92),0_0_40px_rgba(255,255,255,0.14)]"
+          className={`relative overflow-hidden bg-zinc-950/90 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${imgShapeClass} ${
+            isSide
+              ? "h-44 w-44 sm:h-52 sm:w-52 ring-1 ring-white/15 shadow-xl"
+              : isCenter
+              ? "h-60 w-60 sm:h-72 sm:w-72 ring-2 ring-white shadow-[0_36px_80px_rgba(0,0,0,0.92),0_0_52px_rgba(255,255,255,0.18)]"
+              : "h-56 w-56 sm:h-64 sm:w-64 lg:h-72 lg:w-72 " +
+                (isHovered
+                  ? "ring-2 ring-white shadow-[0_32px_70px_rgba(0,0,0,0.9),0_0_45px_rgba(255,255,255,0.16)]"
+                  : "ring-1 ring-white/25 shadow-[0_24px_55px_rgba(0,0,0,0.85)]")
           }`}
         >
           <img
@@ -260,93 +287,101 @@ function ProductMarqueeSection({
             alt={item.name}
             loading="lazy"
             decoding="async"
-            className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
+            className={`h-full w-full object-cover transition-transform duration-700 ease-out ${
+              isHovered || isCenter ? "scale-110" : "scale-100"
+            }`}
           />
-          {item.badge && (
+          {item.badge && !isSide && (
             <span className="absolute top-4 left-1/2 -translate-x-1/2 rounded-full bg-white text-zinc-950 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider shadow-lg whitespace-nowrap">
               {item.badge}
             </span>
           )}
         </div>
 
-        {/* Title, Price & Hover-Reveal Details */}
+        {/* Title, Price & Smooth Hover/Center Details */}
         <div className="mt-5 w-full max-w-[300px] sm:max-w-[320px] text-center flex flex-col items-center">
-          <h3 className="font-display text-xl sm:text-2xl font-black tracking-tight text-white truncate max-w-full drop-shadow">
+          <h3
+            className={`font-display font-black tracking-tight text-white truncate max-w-full drop-shadow-lg ${
+              isSide ? "text-base sm:text-lg" : "text-xl sm:text-2xl"
+            }`}
+          >
             {item.name}
           </h3>
           {item.price > 0 && (
-            <div className="mt-1 font-mono text-sm sm:text-base font-bold text-zinc-200">
+            <div className="mt-1 font-mono text-sm sm:text-base font-bold text-zinc-100 drop-shadow">
               {formatRs(item.price)}
             </div>
           )}
 
-          {/* Smooth Hover Details Drawer */}
-          <div
-            className={`w-full overflow-hidden transition-all duration-400 ease-out ${
-              isHighlighted
-                ? "max-h-24 opacity-100 mt-2.5"
-                : "max-h-0 opacity-0 mt-0 group-hover:max-h-24 group-hover:opacity-100 group-hover:mt-2.5"
-            }`}
-          >
-            <p className="text-xs text-zinc-300/95 leading-relaxed line-clamp-2 px-1">
-              {item.desc}
-            </p>
-            <div className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-              <Clock className="h-3 w-3" />
-              <span>Ready in ~{item.prepMinutes} min</span>
+          {/* Smooth Hover / Center Details Reveal */}
+          {!isSide && (
+            <div
+              className={`w-full overflow-hidden transition-all duration-400 ease-out ${
+                isHovered || isCenter
+                  ? "max-h-24 opacity-100 mt-2.5"
+                  : "max-h-0 opacity-0 mt-0"
+              }`}
+            >
+              <p className="text-xs text-zinc-200 leading-relaxed line-clamp-2 px-1 drop-shadow">
+                {item.desc}
+              </p>
+              <div className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-300">
+                <Clock className="h-3 w-3" />
+                <span>Ready in ~{item.prepMinutes} min</span>
+              </div>
             </div>
-          </div>
+          )}
 
-          {/* Crisp Order Now Button */}
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (item.product) onOrder(item.product);
-            }}
-            className="mt-4 inline-flex items-center gap-2 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 px-6 py-2.5 text-xs sm:text-sm font-extrabold tracking-tight shadow-[0_10px_28px_rgba(0,0,0,0.55)] transition-all duration-200 hover:scale-105 active:scale-95"
-          >
-            <span>Order Now</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
+          {/* Crisp Pure-White Order Now Button */}
+          {!isSide && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (item.product) onOrder(item.product);
+              }}
+              className="mt-4 inline-flex items-center gap-2 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 px-6 py-2.5 text-xs sm:text-sm font-extrabold tracking-tight shadow-[0_10px_28px_rgba(0,0,0,0.65)] transition-all duration-200 hover:scale-105 active:scale-95"
+            >
+              <span>Order Now</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       </div>
     );
   };
+
+  // Indices for smooth Center-Focus Trio (prev | CENTER | next)
+  const centerIdx = isFocusMode ? focusCenterIdx! : 0;
+  const prevIdx = count > 1 ? (centerIdx - 1 + count) % count : centerIdx;
+  const nextIdx = count > 1 ? (centerIdx + 1) % count : centerIdx;
 
   return (
     <section
       ref={sectionRef}
       id={id}
       tabIndex={0}
-      onFocus={() => setKeyboardFocused(true)}
-      onBlur={() => setKeyboardFocused(false)}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => {
-        setPaused(false);
-        setActiveIdx(null);
-      }}
       className="relative w-full overflow-hidden bg-[#0a0a0b] border-t border-white/[0.08] py-16 sm:py-24 focus:outline-none"
     >
-      {/* Authentic Ambient Section Background Image */}
+      {/* Rich Custom-Generated Ambient Background Image */}
       <img
         src={bgImage}
         alt=""
         aria-hidden="true"
         loading="lazy"
         decoding="async"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.28] scale-105"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.50] sm:opacity-[0.56] scale-[1.02]"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0a0a0b]/92 via-[#0a0a0b]/68 to-[#0a0a0b]/94"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0a0a0b]/85 via-[#0a0a0b]/42 to-[#0a0a0b]/88"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,#0a0a0b_82%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,rgba(10,10,11,0.72)_85%)]"
       />
 
-      {/* Big Centered Editorial Heading + Search Bar */}
+      {/* Big Centered Heading + Live Search Bar + Arrow Controls */}
       <motion.div
         initial={headerMotion.initial}
         whileInView={headerMotion.whileInView}
@@ -354,40 +389,41 @@ function ProductMarqueeSection({
         transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
         className="relative z-10 mx-auto max-w-4xl px-4 sm:px-6 text-center space-y-4 mb-10 sm:mb-14"
       >
-        <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/40 backdrop-blur-md px-3.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.26em] text-zinc-300">
+        <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/50 backdrop-blur-md px-3.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.26em] text-zinc-200">
           <span>{stepNumber}</span>
-          <span className="h-1 w-1 rounded-full bg-white/50" />
+          <span className="h-1 w-1 rounded-full bg-white/60" />
           <span>Shinwari</span>
         </div>
 
-        <h2 className="font-display text-4xl sm:text-6xl lg:text-[64px] font-black tracking-tight text-white leading-[1.04] drop-shadow-2xl">
+        <h2 className="font-display text-4xl sm:text-6xl lg:text-[64px] font-black tracking-tight text-white leading-[1.04] drop-shadow-[0_6px_28px_rgba(0,0,0,0.85)]">
           {heading}
         </h2>
 
-        <p className="max-w-xl mx-auto text-xs sm:text-base text-zinc-300/90 leading-relaxed">
+        <p className="max-w-xl mx-auto text-xs sm:text-base text-zinc-200 leading-relaxed drop-shadow">
           {subtitle}
         </p>
 
-        {/* Centered Live Search Bar */}
+        {/* Centered Live Search Bar + Arrow Buttons */}
         <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
           <div className="relative w-full max-w-md">
-            <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+            <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-300" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
-                setActiveIdx(null);
+                setFocusCenterIdx(null);
+                setHoveredCardIdx(null);
               }}
               placeholder={searchPlaceholder}
-              className="w-full rounded-full border border-white/20 bg-black/55 backdrop-blur-md pl-11 pr-10 py-3 text-xs sm:text-sm text-white placeholder:text-zinc-400 focus:outline-none focus:border-white/70 focus:ring-2 focus:ring-white/20 transition"
+              className="w-full rounded-full border border-white/25 bg-black/60 backdrop-blur-md pl-11 pr-10 py-3 text-xs sm:text-sm text-white placeholder:text-zinc-300/80 shadow-[0_8px_28px_rgba(0,0,0,0.45)] focus:outline-none focus:border-white/80 focus:ring-2 focus:ring-white/25 transition"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
                 aria-label="Clear search"
-                className="absolute right-3 top-1/2 -translate-y-1/2 h-6 w-6 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white hover:text-zinc-950 transition"
+                className="absolute right-3 top-1/2 -translate-y-1/2 h-6 w-6 rounded-full bg-white/20 text-white flex items-center justify-center hover:bg-white hover:text-zinc-950 transition"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -399,7 +435,7 @@ function ProductMarqueeSection({
               type="button"
               onClick={() => stepManual(-1)}
               aria-label={`Previous ${heading} item`}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-md text-zinc-100 hover:bg-white hover:text-zinc-950 transition"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/55 backdrop-blur-md text-white hover:bg-white hover:text-zinc-950 transition shadow-lg"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -407,10 +443,25 @@ function ProductMarqueeSection({
               type="button"
               onClick={() => stepManual(1)}
               aria-label={`Next ${heading} item`}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/45 backdrop-blur-md text-zinc-100 hover:bg-white hover:text-zinc-950 transition"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/55 backdrop-blur-md text-white hover:bg-white hover:text-zinc-950 transition shadow-lg"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
+
+            {isFocusMode && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFocusCenterIdx(null);
+                  setHoveredCardIdx(null);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-black/60 backdrop-blur-md px-3.5 py-2 text-[11px] font-bold text-white hover:bg-white hover:text-zinc-950 transition"
+              >
+                <Play className="h-3 w-3 fill-current" />
+                <span>Resume</span>
+              </button>
+            )}
+
             {actionHref && actionLabel && (
               <Link
                 href={actionHref}
@@ -424,7 +475,7 @@ function ProductMarqueeSection({
         </div>
       </motion.div>
 
-      {/* Big 3-Visible Continuous Looping Marquee Track */}
+      {/* Marquee Track OR Smooth Center-Focus Carousel */}
       <motion.div
         initial={trackMotion.initial}
         whileInView={trackMotion.whileInView}
@@ -434,7 +485,7 @@ function ProductMarqueeSection({
       >
         {count === 0 ? (
           <div className="mx-auto max-w-md px-4 py-12 text-center">
-            <p className="text-sm text-zinc-300">
+            <p className="text-sm text-zinc-200">
               No dishes matched &ldquo;{searchQuery}&rdquo;.
             </p>
             <button
@@ -445,15 +496,57 @@ function ProductMarqueeSection({
               Reset Search
             </button>
           </div>
+        ) : isFocusMode ? (
+          /* Smooth Center-Focus View: active card ALWAYS centered */
+          <div className="relative mx-auto max-w-6xl px-4 pt-10 pb-8 flex items-center justify-center gap-4 sm:gap-10">
+            <AnimatePresence mode="popLayout" initial={false}>
+              {count > 1 && (
+                <motion.div
+                  key={`side-l-${items[prevIdx].key}`}
+                  initial={{ opacity: 0, x: -40 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -40 }}
+                  transition={{ type: "spring", stiffness: 260, damping: 28 }}
+                  className="hidden sm:flex shrink-0"
+                >
+                  {renderCard(items[prevIdx], prevIdx, prevIdx, "side")}
+                </motion.div>
+              )}
+
+              <motion.div
+                key={`center-${items[centerIdx].key}`}
+                initial={{ opacity: 0, scale: 0.88, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.9, y: -12 }}
+                transition={{ type: "spring", stiffness: 300, damping: 28 }}
+                className="flex shrink-0"
+              >
+                {renderCard(items[centerIdx], centerIdx, centerIdx, "center")}
+              </motion.div>
+
+              {count > 1 && (
+                <motion.div
+                  key={`side-r-${items[nextIdx].key}`}
+                  initial={{ opacity: 0, x: 40 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 40 }}
+                  transition={{ type: "spring", stiffness: 260, damping: 28 }}
+                  className="hidden sm:flex shrink-0"
+                >
+                  {renderCard(items[nextIdx], nextIdx, nextIdx, "side")}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         ) : shouldLoop ? (
           <>
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-24 z-20 bg-gradient-to-r from-[#0a0a0b] to-transparent"
+              className="pointer-events-none absolute inset-y-0 left-0 w-8 sm:w-20 z-20 bg-gradient-to-r from-[#0a0a0b] to-transparent"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-24 z-20 bg-gradient-to-l from-[#0a0a0b] to-transparent"
+              className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-20 z-20 bg-gradient-to-l from-[#0a0a0b] to-transparent"
             />
             <div
               className="flex w-max items-start gap-8 sm:gap-12 lg:gap-14 pt-10 pb-8 px-6"
@@ -461,17 +554,17 @@ function ProductMarqueeSection({
                 animation: `${
                   reverse ? "shinwari-marquee-rev" : "shinwari-marquee"
                 } ${speedSec}s linear infinite`,
-                animationPlayState: paused ? "paused" : "running",
+                animationPlayState: isMarqueePaused ? "paused" : "running",
               }}
             >
               {[...items, ...items].map((item, idx) =>
-                renderCard(item, idx, idx % count)
+                renderCard(item, idx, idx % count, "marquee")
               )}
             </div>
           </>
         ) : (
           <div className="mx-auto max-w-7xl px-6 pt-10 pb-8 flex flex-wrap justify-center gap-8 sm:gap-12">
-            {items.map((item, idx) => renderCard(item, idx, idx))}
+            {items.map((item, idx) => renderCard(item, idx, idx, "marquee"))}
           </div>
         )}
       </motion.div>
@@ -606,8 +699,8 @@ export default function CinematicDeckStage({
         id="menu"
         stepNumber="01"
         heading="Full Kitchen Menu"
-        subtitle="Hover any dish to lift & preview details — click Order Now to customize."
-        bgImage="/images/bg-charcoal-stage.jpg"
+        subtitle="Hover directly on any dish to lift & preview details — click arrows to center."
+        bgImage="/images/bg-marquee-menu.jpg"
         searchPlaceholder="Search karahi, tikka, korma..."
         products={menuProducts}
         fallbackItems={[
@@ -630,7 +723,7 @@ export default function CinematicDeckStage({
         stepNumber="02"
         heading="Our Deals"
         subtitle="Family feasts, sizzling BBQ platters & value karahi combos."
-        bgImage="/images/bg-deals-stage.jpg"
+        bgImage="/images/bg-marquee-deals.jpg"
         searchPlaceholder="Search deals, platters, family combos..."
         products={dealProducts}
         fallbackItems={[
@@ -654,7 +747,7 @@ export default function CinematicDeckStage({
         stepNumber="03"
         heading={specialTitle}
         subtitle={specialSubtitle}
-        bgImage="/images/dastarkhwan-table.jpg"
+        bgImage="/images/bg-marquee-specials.jpg"
         searchPlaceholder="Search chef specials & signature cuts..."
         products={specialProducts}
         fallbackItems={[

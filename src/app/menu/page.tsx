@@ -5,12 +5,14 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
+  ArrowRight,
+  Clock,
   Download,
   Flame,
-  Plus,
   Printer,
   Search,
   UtensilsCrossed,
+  X,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useRealtimeStoreConfig } from "@/lib/useRealtimeStoreConfig";
@@ -34,23 +36,20 @@ import Footer from "@/components/Footer";
 import SeoStructuredData from "@/components/SeoStructuredData";
 import DealDetailsModal from "@/components/DealDetailsModal";
 import CookieConsentBanner from "@/components/CookieConsentBanner";
-import CartToast from "@/components/CartToast";
 import FillingHeartButton from "@/components/FillingHeartButton";
 import KitchenDispatchAnimation, {
   KitchenDispatchPayload,
 } from "@/components/KitchenDispatchAnimation";
-import {
-  useShinwariTheme,
-  FloatingThemeSwitcher,
-} from "@/components/ThemeToggle";
+import { useShinwariTheme } from "@/components/ThemeToggle";
+
+type MainFilter = "all" | "menu" | "deals" | "specials";
 
 export default function FullMenuPage() {
-  const { theme, toggleTheme } = useShinwariTheme();
+  const { theme } = useShinwariTheme();
   const isDark = theme === "dark";
 
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [sla, setSla] = useState<SlaSettings>(DEFAULT_SLA_SETTINGS);
-
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
 
@@ -59,17 +58,9 @@ export default function FullMenuPage() {
     setSla,
     setCategories,
     setProducts,
-    onStoreClosedLive: (reason) => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-      setToastMsg(`Kitchen Closed: ${reason}`);
-      toastTimerRef.current = setTimeout(() => setToastMsg(null), 5000);
-    },
-    onStoreOpenedLive: () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-      setToastMsg("Kitchen is now OPEN — Accepting live orders!");
-      toastTimerRef.current = setTimeout(() => setToastMsg(null), 4000);
-    },
   });
+
+  const [mainFilter, setMainFilter] = useState<MainFilter>("all");
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -79,8 +70,6 @@ export default function FullMenuPage() {
   const [kitchenDispatch, setKitchenDispatch] =
     useState<KitchenDispatchPayload | null>(null);
   const cartBtnRef = useRef<HTMLButtonElement>(null);
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const updateCart = useCallback((updater: (prev: CartItem[]) => CartItem[]) => {
     setCart((prev) => {
@@ -210,12 +199,13 @@ export default function FullMenuPage() {
         },
       ];
     });
-    if (!/pepsi|coke|coca|sprite|7up|fanta|dew|sting|water|cold drink|beverage|bottle|mirinda|marinda/i.test(product.name)) {
+    if (
+      !/pepsi|coke|coca|sprite|7up|fanta|dew|sting|water|cold drink|beverage|bottle|mirinda|marinda/i.test(
+        product.name
+      )
+    ) {
       triggerKitchenDispatch(product);
     }
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setToastMsg(`${quantity}× ${product.name} added to order`);
-    toastTimerRef.current = setTimeout(() => setToastMsg(null), 3200);
   };
 
   const handleUpdateQuantity = (cartId: string, delta: number) => {
@@ -274,23 +264,41 @@ export default function FullMenuPage() {
     [coldDrinkCatIds]
   );
 
-  const filteredMenu = useMemo(
-    () =>
-      products.filter((p) => {
-        if (p.is_available === false) return false;
-        // Strictly hide cold drinks / bottles from the menu grid (add-on only)
-        if (isBottleOrDrink(p)) return false;
-        if (activeCategory === "all" && p.is_deal) return false;
-        const matchesCategory =
-          activeCategory === "all" || p.category_id === activeCategory;
-        const matchesSearch =
-          !searchQuery.trim() ||
-          p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          p.description?.toLowerCase().includes(searchQuery.toLowerCase());
-        return matchesCategory && matchesSearch;
-      }),
-    [products, activeCategory, searchQuery, isBottleOrDrink]
+  const allPublicItems = useMemo(
+    () => products.filter((p) => p.is_available !== false && !isBottleOrDrink(p)),
+    [products, isBottleOrDrink]
   );
+
+  const counts = useMemo(() => {
+    const deals = allPublicItems.filter((p) => p.is_deal).length;
+    const specials = allPublicItems.filter((p) => p.is_special && !p.is_deal).length;
+    const menu = allPublicItems.filter((p) => !p.is_deal).length;
+    return { all: allPublicItems.length, menu, deals, specials };
+  }, [allPublicItems]);
+
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allPublicItems.filter((p) => {
+      if (mainFilter === "deals" && !p.is_deal) return false;
+      if (mainFilter === "specials" && (!p.is_special || p.is_deal)) return false;
+      if (mainFilter === "menu" && p.is_deal) return false;
+      if (
+        mainFilter === "menu" &&
+        activeCategory !== "all" &&
+        p.category_id !== activeCategory
+      ) {
+        return false;
+      }
+      if (q) {
+        return (
+          p.name.toLowerCase().includes(q) ||
+          (p.description || "").toLowerCase().includes(q) ||
+          (p.deal_badge || "").toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [allPublicItems, mainFilter, activeCategory, searchQuery]);
 
   const coldDrinks = useMemo(
     () =>
@@ -304,13 +312,47 @@ export default function FullMenuPage() {
   const cartRect = cartBtnRef.current?.getBoundingClientRect();
   const menuDownloadUrl = settings.sections.menu_download_url?.trim();
 
+  const mainTabs: Array<{ id: MainFilter; label: string; count: number }> = [
+    { id: "all", label: "All", count: counts.all },
+    { id: "menu", label: "Menu", count: counts.menu },
+    { id: "deals", label: "Deals", count: counts.deals },
+    { id: "specials", label: "Signature Cuts", count: counts.specials },
+  ];
+
+  const openDetails = (item: Product) => {
+    if (item.is_deal) setSelectedDeal(item);
+    else setSelectedProduct(item);
+  };
+
   return (
     <div
-      className={`min-h-screen transition-colors duration-300 ${
-        isDark ? "bg-[#0c0c0e] text-[#faf7f2]" : "bg-[#F7F5F0] text-zinc-900"
+      className={`min-h-screen transition-colors duration-300 relative overflow-x-hidden ${
+        isDark ? "bg-[#0a0a0b] text-[#faf7f2]" : "bg-[#F7F5F0] text-zinc-900"
       }`}
     >
-      <SeoStructuredData settings={settings} sla={sla} products={products} categories={categories} pageType="menu" />
+      {/* Subtle Ambient Page Backdrop */}
+      {isDark && (
+        <>
+          <img
+            src="/images/bg-marquee-menu.jpg"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 h-full w-full object-cover opacity-[0.18]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 bg-gradient-to-b from-[#0a0a0b]/80 via-[#0a0a0b]/85 to-[#0a0a0b]"
+          />
+        </>
+      )}
+
+      <SeoStructuredData
+        settings={settings}
+        sla={sla}
+        products={products}
+        categories={categories}
+        pageType="menu"
+      />
       <Navbar
         settings={settings}
         cartCount={totalCartItems}
@@ -324,70 +366,138 @@ export default function FullMenuPage() {
         hotelName={settings.hotel_name}
       />
 
+      <main className="relative z-10 pt-28 pb-28 px-4 sm:px-6 mx-auto max-w-7xl">
+        {/* Centered Editorial Heading + Prominent Elevated Search Bar */}
+        <div className="text-center max-w-3xl mx-auto space-y-4 mb-10">
+          <Link
+            href="/"
+            className={`inline-flex items-center gap-1.5 text-xs font-semibold hover:underline ${
+              isDark ? "text-zinc-300" : "text-zinc-600"
+            }`}
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Home
+          </Link>
 
-      <main className="pt-28 pb-24 px-4 sm:px-6 mx-auto max-w-7xl">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
-          <div>
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-goldSoft hover:underline mb-3"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Home
-            </Link>
-            <h1
-              className={`font-display text-4xl sm:text-5xl font-bold ${
-                isDark ? "text-white" : "text-zinc-950"
-              }`}
-            >
-              Complete Kitchen Menu
-            </h1>
-            <p
-              className={`mt-2 text-sm ${
-                isDark ? "text-slate-300" : "text-zinc-600"
-              }`}
-            >
-              {settings.hotel_name} • {settings.location_label}
-            </p>
-          </div>
+          <h1
+            className={`font-display text-4xl sm:text-6xl font-black tracking-tight ${
+              isDark ? "text-white" : "text-zinc-950"
+            }`}
+          >
+            Menu, Deals &amp; Signature Cuts
+          </h1>
+          <p
+            className={`text-sm sm:text-base ${
+              isDark ? "text-zinc-300" : "text-zinc-600"
+            }`}
+          >
+            {settings.hotel_name} · {settings.location_label}
+          </p>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
+          {/* Prominent Elevated Search Bar */}
+          <div className="pt-3 max-w-2xl mx-auto">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 h-5 w-5 text-zinc-950" />
               <input
                 type="text"
-                placeholder="Search dishes..."
+                placeholder="Search karahi, deals, platters, signature cuts..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className={`w-full rounded-full pl-10 pr-4 py-2.5 text-sm focus:outline-none shadow-sm ${
-                  isDark
-                    ? "bg-white/[0.1] text-white placeholder-slate-400"
-                    : "bg-white text-zinc-900 placeholder-zinc-400"
-                }`}
+                className="w-full rounded-full bg-white text-zinc-950 placeholder:text-zinc-500 pl-13 pr-12 py-4 text-sm sm:text-base font-semibold shadow-[0_18px_50px_rgba(0,0,0,0.55),0_0_0_1px_rgba(255,255,255,0.65)] focus:outline-none focus:ring-4 focus:ring-white/30 transition"
+                style={{ paddingLeft: "3.25rem" }}
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear search"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-zinc-900 text-white flex items-center justify-center hover:bg-zinc-700 transition"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
             </div>
+          </div>
 
+          {/* Main Unified Filter Pills: All | Menu | Deals | Signature Cuts */}
+          <div className="pt-4 flex flex-wrap items-center justify-center gap-2.5">
+            {mainTabs.map((tab) => {
+              const active = mainFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setMainFilter(tab.id);
+                    if (tab.id !== "menu") setActiveCategory("all");
+                  }}
+                  className={`relative rounded-full px-5 py-2.5 text-xs sm:text-sm font-extrabold transition-all ${
+                    active
+                      ? "bg-white text-zinc-950 shadow-[0_10px_28px_rgba(255,255,255,0.18)] scale-[1.03]"
+                      : isDark
+                      ? "bg-white/[0.08] border border-white/15 text-zinc-200 hover:bg-white/[0.15] hover:text-white"
+                      : "bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-100"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`ml-2 font-mono text-[10px] ${
+                      active ? "text-zinc-600" : "opacity-65"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Secondary Category Filter (only when browsing Menu tab) */}
+          {mainFilter === "menu" && visibleCategories.length > 0 && (
+            <div className="pt-2 flex items-center justify-center gap-2 overflow-x-auto pb-1">
+              {[
+                { id: "all", name: "All Categories" },
+                ...visibleCategories.map((c) => ({ id: c.id, name: c.name })),
+              ].map((cat) => {
+                const active = activeCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setActiveCategory(cat.id)}
+                    className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-bold transition ${
+                      active
+                        ? "bg-zinc-200 text-zinc-950"
+                        : isDark
+                        ? "bg-white/[0.05] text-zinc-300 hover:text-white"
+                        : "bg-zinc-200/70 text-zinc-700"
+                    }`}
+                  >
+                    {cat.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Print / Download Actions */}
+          <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
             {menuDownloadUrl && (
               <a
                 href={menuDownloadUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 download
-                className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-zinc-200 px-4 py-2.5 text-xs font-bold text-zinc-950 shadow-sm"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.08] hover:bg-white hover:text-zinc-950 px-4 py-2 text-[11px] font-bold transition"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>Download Menu Card</span>
               </a>
             )}
-
             <button
               type="button"
               onClick={() => window.print()}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold shadow-sm transition-colors ${
-                isDark
-                  ? "bg-white/[0.1] hover:bg-white/[0.18] text-white"
-                  : "bg-white hover:bg-zinc-950 hover:text-white text-zinc-900"
-              }`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.08] hover:bg-white hover:text-zinc-950 px-4 py-2 text-[11px] font-bold transition"
             >
               <Printer className="h-3.5 w-3.5" />
               <span>Save / Print PDF</span>
@@ -395,147 +505,147 @@ export default function FullMenuPage() {
           </div>
         </div>
 
-        {/* Sliding Category Tabs */}
-        {visibleCategories.length > 0 && (
-          <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-8">
-            {[
-              { id: "all", name: "All Dishes" },
-              ...visibleCategories.map((c) => ({ id: c.id, name: c.name })),
-            ].map((tab) => {
-              const active = activeCategory === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveCategory(tab.id)}
-                  className={`relative shrink-0 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
-                    active
-                      ? "text-zinc-950"
-                      : isDark
-                      ? "text-zinc-200 hover:text-white"
-                      : "text-zinc-700 hover:text-zinc-950"
-                  }`}
-                >
-                  {active ? (
-                    <motion.span
-                      layoutId="menu-category-pill"
-                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 rounded-full bg-white shadow-md"
-                    />
-                  ) : (
-                    <span
-                      className={`absolute inset-0 rounded-full border ${
-                        isDark
-                          ? "bg-white/[0.06] border-white/10"
-                          : "bg-white border-zinc-200"
-                      }`}
-                    />
-                  )}
-                  <span className="relative z-10">{tab.name}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {filteredMenu.length === 0 ? (
-          <div className="glass-adaptive rounded-3xl p-14 text-center">
-            <UtensilsCrossed className="h-10 w-10 text-goldSoft mx-auto mb-4 opacity-80" />
+        {/* Borderless Editorial Dish Showcase (ZERO Boxy Grid Borders!) */}
+        {filteredItems.length === 0 ? (
+          <div className="py-20 text-center">
+            <UtensilsCrossed className="h-10 w-10 text-zinc-400 mx-auto mb-4 opacity-70" />
             <h3
               className={`font-display text-2xl font-bold ${
                 isDark ? "text-white" : "text-zinc-950"
               }`}
             >
-              No Dishes Found
+              No Items Found
             </h3>
             <p
               className={`mt-2 text-sm max-w-md mx-auto ${
-                isDark ? "text-slate-300" : "text-zinc-600"
+                isDark ? "text-zinc-400" : "text-zinc-600"
               }`}
             >
-              Try clearing your search filter or selecting another category.
+              Try clearing your search or switching back to All.
             </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setMainFilter("all");
+                setActiveCategory("all");
+              }}
+              className="mt-5 rounded-full bg-white text-zinc-950 px-6 py-2.5 text-xs font-extrabold hover:bg-zinc-200 transition"
+            >
+              Show Everything
+            </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredMenu.map((item) => (
-              <motion.div
-                key={item.id}
-                initial={{ opacity: 0, y: 18 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.15 }}
-                whileHover={{ y: -4 }}
-                onClick={() => (item.is_deal ? setSelectedDeal(item) : setSelectedProduct(item))}
-                className="glass-adaptive rounded-3xl overflow-hidden group cursor-pointer flex flex-col hover:shadow-2xl transition-shadow"
-              >
-                <div className="relative aspect-square bg-zinc-900 shinwari-shimmer overflow-hidden">
-                  <div className="absolute top-3 right-3 z-10">
-                    <FillingHeartButton itemId={item.id} />
-                  </div>
-                  {item.image_url ? (
-                    <img
-                      src={item.image_url}
-                      alt={item.name}
-                      loading="lazy"
-                      decoding="async"
-                      onError={(e) => {
-                        (e.currentTarget as HTMLImageElement).src = "/images/shinwari-logo.png";
-                      }}
-                      className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                  ) : (
-                    <div className="h-full w-full flex items-center justify-center">
-                      <Flame className="h-10 w-10 text-goldSoft/40" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-16 pt-6">
+            {filteredItems.map((item) => {
+              const isDeal = Boolean(item.is_deal);
+              return (
+                <motion.div
+                  key={item.id}
+                  initial={{ opacity: 0, y: 24 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.12 }}
+                  whileHover={{ y: -8 }}
+                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                  onClick={() => openDetails(item)}
+                  className="group relative flex flex-col items-center text-center cursor-pointer"
+                >
+                  {/* Borderless Circular / Rounded Dish Image */}
+                  <div
+                    className={`relative h-60 w-60 sm:h-64 sm:w-64 overflow-hidden bg-zinc-950/90 transition-all duration-500 ${
+                      isDeal ? "rounded-[30px]" : "rounded-full"
+                    } ring-1 ring-white/20 shadow-[0_26px_60px_rgba(0,0,0,0.82)] group-hover:ring-2 group-hover:ring-white/90 group-hover:shadow-[0_34px_75px_rgba(0,0,0,0.92),0_0_45px_rgba(255,255,255,0.14)]`}
+                  >
+                    <div className="absolute top-3.5 right-3.5 z-10">
+                      <FillingHeartButton itemId={item.id} />
                     </div>
-                  )}
-                </div>
-                <div className="p-5 flex-1 flex flex-col justify-between">
-                  <div>
+                    {item.image_url ? (
+                      <img
+                        src={item.image_url}
+                        alt={item.name}
+                        loading="lazy"
+                        decoding="async"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).src =
+                            "/images/shinwari-logo.png";
+                        }}
+                        className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
+                      />
+                    ) : (
+                      <div className="h-full w-full flex items-center justify-center">
+                        <Flame className="h-12 w-12 text-white/30" />
+                      </div>
+                    )}
+                    {(item.deal_badge || isDeal || item.is_special) && (
+                      <span className="absolute bottom-3.5 left-1/2 -translate-x-1/2 rounded-full bg-white text-zinc-950 px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider shadow whitespace-nowrap">
+                        {item.deal_badge || (isDeal ? "Deal" : "Signature")}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Clean Floating Title, Price & Actions */}
+                  <div className="mt-5 max-w-[300px] space-y-1.5">
                     <h3
-                      className={`font-display text-xl font-bold ${
+                      className={`font-display text-2xl font-black tracking-tight ${
                         isDark ? "text-white" : "text-zinc-950"
                       }`}
                     >
                       {item.name}
                     </h3>
-
-                  </div>
-                  <div
-                    className={`mt-5 pt-3 border-t flex items-center justify-between ${
-                      isDark ? "border-white/15" : "border-zinc-200/80"
-                    }`}
-                  >
-                    <div>
-                      <span
-                        className={`text-[11px] block ${
-                          isDark ? "text-slate-300" : "text-zinc-500"
-                        }`}
-                      >
-                        Starting from
-                      </span>
-                      <span
-                        className={`text-base font-bold ${
-                          isDark ? "text-goldSoft" : "text-zinc-950"
-                        }`}
-                      >
-                        {formatRs(item.base_price)}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedProduct(item);
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-zinc-200 px-4 py-2 text-xs font-bold text-zinc-950 transition-all active:scale-95 shadow-md"
+                    <div
+                      className={`font-mono text-base font-bold ${
+                        isDark ? "text-zinc-200" : "text-zinc-800"
+                      }`}
                     >
-                      <Plus className="h-3.5 w-3.5" />
-                      Order
-                    </button>
+                      {formatRs(item.base_price)}
+                    </div>
+                    {item.prep_minutes > 0 && (
+                      <div className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                        <Clock className="h-3 w-3" />
+                        <span>~{item.prep_minutes} min</span>
+                      </div>
+                    )}
+                    {item.description && (
+                      <p
+                        className={`text-xs leading-relaxed line-clamp-2 pt-0.5 ${
+                          isDark ? "text-zinc-400" : "text-zinc-600"
+                        }`}
+                      >
+                        {item.description}
+                      </p>
+                    )}
+
+                    <div className="pt-3 flex items-center justify-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openDetails(item);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 px-5 py-2.5 text-xs font-extrabold shadow-lg transition hover:scale-105 active:scale-95"
+                      >
+                        <span>Order Now</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openDetails(item);
+                        }}
+                        className={`inline-flex items-center rounded-full px-4 py-2.5 text-xs font-bold border transition ${
+                          isDark
+                            ? "border-white/25 text-zinc-100 hover:bg-white/10"
+                            : "border-zinc-300 text-zinc-800 hover:bg-zinc-100"
+                        }`}
+                      >
+                        View Details
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </motion.div>
-            ))}
+                </motion.div>
+              );
+            })}
           </div>
         )}
       </main>
@@ -563,13 +673,6 @@ export default function FullMenuPage() {
         onAddColdDrink={(drink, varLabel, unitPrice) =>
           handleAddToCart(drink, varLabel, unitPrice, [], 1)
         }
-      />
-      <CartToast
-        message={toastMsg}
-        onViewOrder={() => {
-          setToastMsg(null);
-          setCartOpen(true);
-        }}
       />
       <CookieConsentBanner />
 

@@ -6,7 +6,7 @@
  * - Network-First with cached shell fallback for HTML navigations
  * - Strictly bypasses Supabase / external APIs & non-GET requests
  */
-const CACHE_NAME = "shinwari-pos-pwa-v125";
+const CACHE_NAME = "shinwari-pos-pwa-v126";
 const CORE_ASSETS = [
   "/control/",
   "/control",
