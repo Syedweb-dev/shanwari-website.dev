@@ -9,7 +9,6 @@ import {
   ChevronRight,
   Clock,
   Flame,
-  Play,
   Search,
   Sparkles,
   X,
@@ -55,21 +54,20 @@ interface MarqueeSectionProps {
   dishShape: "circle" | "rounded";
   actionHref?: string;
   actionLabel?: string;
-  speedSec?: number;
+  speedPxPerSec?: number;
   reverse?: boolean;
   entranceVariant: "rise" | "slide" | "zoom";
   onOrder: (p: Product) => void;
 }
 
 /**
- * v126 Editorial 3-Card Ambient Marquee Section:
- * - Pauses ONLY when hovering directly on a dish card / image / Order Now button
- *   (moving cursor over empty section space NEVER stops the marquee!)
- * - Arrow buttons & keyboard Left/Right switch smoothly into Center-Focus Mode:
- *   the selected card glides straight to the EXACT CENTER of the viewport with
- *   neighbors softly peeking on either side
- * - Fresh custom-generated moody backgrounds per section (charcoal grill, brass lanterns, volcanic spice stone)
- * - Big centered heading + live inline Search Bar + Order Now button on every dish
+ * v131 Pure Continuous 60fps Marquee (NO separate select/focus mode, NO Resume button):
+ * - Runs inside ONE continuous requestAnimationFrame loop directly on GPU translate3d
+ * - Desktop: pauses ONLY while hovering directly on a dish card / image / Order Now button
+ *   and smoothly shows that dish's details underneath; moving away resumes instantly
+ * - Mobile: drag left/right freely to scrub the marquee directly; press-and-hold pauses
+ *   to inspect details, releasing immediately continues looping
+ * - Arrow buttons & keyboard Left/Right smoothly glide the marquee track itself by 1 card
  */
 function ProductMarqueeSection({
   id,
@@ -83,20 +81,22 @@ function ProductMarqueeSection({
   dishShape,
   actionHref,
   actionLabel,
-  speedSec = 40,
+  speedPxPerSec = 42,
   reverse = false,
   entranceVariant,
   onOrder,
 }: MarqueeSectionProps) {
-  const [hoveredCardIdx, setHoveredCardIdx] = useState<number | null>(null);
-  const [touchHoldingIdx, setTouchHoldingIdx] = useState<number | null>(null);
-  const [focusCenterIdx, setFocusCenterIdx] = useState<number | null>(null);
-  const [slideDir, setSlideDir] = useState<1 | -1>(1);
-  const [dragOffsetX, setDragOffsetX] = useState(0);
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [holdingKey, setHoldingKey] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const sectionRef = useRef<HTMLElement>(null);
-  const lastActiveIdxRef = useRef<number>(0);
-  const dragStartXRef = useRef<number | null>(null);
+
+  const trackRef = useRef<HTMLDivElement>(null);
+  const offsetRef = useRef(0);
+  const targetOffsetRef = useRef<number | null>(null);
+  const pausedRef = useRef(false);
+  const draggingRef = useRef(false);
+  const dragLastXRef = useRef(0);
+  const activeDragMovedRef = useRef(false);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -160,14 +160,83 @@ function ProductMarqueeSection({
   }, [products, fallbackItems, id, normalizedQuery]);
 
   const count = items.length;
-  const isFocusMode = focusCenterIdx !== null && count > 0;
-  const isMarqueePaused = hoveredCardIdx !== null || touchHoldingIdx !== null || isFocusMode;
-  const shouldLoop = !normalizedQuery && !isFocusMode && count > 0;
+  const shouldLoop = !normalizedQuery && count > 0;
   const imgShapeClass = dishShape === "circle" ? "rounded-full" : "rounded-[28px]";
 
-  // Keyboard ArrowLeft / ArrowRight steps directly from the EXACT hovered/focused dish (never resets to 0)
   useEffect(() => {
-    if ((hoveredCardIdx === null && focusCenterIdx === null) || count === 0) return;
+    pausedRef.current = hoveredKey !== null || holdingKey !== null;
+  }, [hoveredKey, holdingKey]);
+
+  // Smooth 60fps requestAnimationFrame continuous marquee + arrow glide engine
+  useEffect(() => {
+    if (!shouldLoop) {
+      offsetRef.current = 0;
+      targetOffsetRef.current = null;
+      if (trackRef.current) {
+        trackRef.current.style.transform = "translate3d(0px, 0, 0)";
+      }
+      return;
+    }
+
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    const wrapOffset = (val: number, halfWidth: number) => {
+      if (halfWidth <= 0) return 0;
+      let next = val % halfWidth;
+      if (next > 0) next -= halfWidth;
+      return next;
+    };
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+
+      const el = trackRef.current;
+      if (el) {
+        const halfWidth = el.scrollWidth / 2;
+
+        if (targetOffsetRef.current !== null) {
+          // Smoothly glide marquee track by 1 card when arrow button/key is pressed
+          const diff = targetOffsetRef.current - offsetRef.current;
+          if (Math.abs(diff) < 0.8) {
+            offsetRef.current = wrapOffset(targetOffsetRef.current, halfWidth);
+            targetOffsetRef.current = null;
+          } else {
+            offsetRef.current += diff * Math.min(1, dt * 10);
+          }
+        } else if (!pausedRef.current && !draggingRef.current) {
+          const dir = reverse ? 1 : -1;
+          offsetRef.current += dir * speedPxPerSec * dt;
+        }
+
+        if (targetOffsetRef.current === null) {
+          offsetRef.current = wrapOffset(offsetRef.current, halfWidth);
+        }
+        el.style.transform = `translate3d(${offsetRef.current.toFixed(2)}px, 0, 0)`;
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [shouldLoop, reverse, speedPxPerSec, count]);
+
+  const nudgeByOneCard = (delta: 1 | -1) => {
+    const el = trackRef.current;
+    if (!el || !shouldLoop) return;
+    const firstCard = el.firstElementChild as HTMLElement | null;
+    const cardStep = firstCard ? firstCard.offsetWidth + 48 : 340;
+    const current =
+      targetOffsetRef.current !== null ? targetOffsetRef.current : offsetRef.current;
+    // delta +1 = next card glides in from right (shift track left)
+    targetOffsetRef.current = current - delta * cardStep;
+  };
+
+  // Keyboard ArrowLeft / ArrowRight nudges the marquee track directly while hovering a card
+  useEffect(() => {
+    if (hoveredKey === null || !shouldLoop) return;
     const onKey = (e: KeyboardEvent) => {
       if (
         document.activeElement?.tagName === "INPUT" ||
@@ -177,128 +246,73 @@ function ProductMarqueeSection({
       }
       if (e.key === "ArrowRight") {
         e.preventDefault();
-        setSlideDir(1);
-        setFocusCenterIdx((prev) => {
-          const base = prev !== null ? prev : lastActiveIdxRef.current;
-          const next = (base + 1) % count;
-          lastActiveIdxRef.current = next;
-          return next;
-        });
+        nudgeByOneCard(1);
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
-        setSlideDir(-1);
-        setFocusCenterIdx((prev) => {
-          const base = prev !== null ? prev : lastActiveIdxRef.current;
-          const next = (base - 1 + count) % count;
-          lastActiveIdxRef.current = next;
-          return next;
-        });
-      } else if (e.key === "Escape") {
-        setFocusCenterIdx(null);
-        setHoveredCardIdx(null);
-        setTouchHoldingIdx(null);
-      } else if (e.key === "Enter" && focusCenterIdx !== null) {
-        const chosen = items[focusCenterIdx];
-        if (chosen?.product) onOrder(chosen.product);
+        nudgeByOneCard(-1);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [hoveredCardIdx, focusCenterIdx, count, items, onOrder]);
+  }, [hoveredKey, shouldLoop]);
 
-  const stepManual = (delta: 1 | -1) => {
-    if (count === 0) return;
-    setSlideDir(delta);
-    setFocusCenterIdx((prev) => {
-      const base = prev !== null ? prev : lastActiveIdxRef.current;
-      const next = (base + delta + count) % count;
-      lastActiveIdxRef.current = next;
-      return next;
-    });
+  // Direct mobile finger drag scrubbing on the marquee track
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1 || !shouldLoop) return;
+    draggingRef.current = true;
+    activeDragMovedRef.current = false;
+    targetOffsetRef.current = null;
+    dragLastXRef.current = e.touches[0].clientX;
   };
 
-  // Mobile touch drag & snap-1-card handlers (damped feel, ALWAYS snaps exact 1 card into Center-Focus)
-  const handleTrackTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 1) {
-      dragStartXRef.current = e.touches[0].clientX;
-    }
-  };
-  const handleTrackTouchMove = (e: React.TouchEvent) => {
-    if (dragStartXRef.current === null || e.touches.length !== 1) return;
-    const rawDx = e.touches[0].clientX - dragStartXRef.current;
-    // Weighted 0.55x resistance so dragging feels stable & controlled (never skips 3-4 cards)
-    const damped = rawDx * 0.55;
-    setDragOffsetX(Math.max(-120, Math.min(120, damped)));
-  };
-  const handleTrackTouchEnd = () => {
-    const SNAP_THRESHOLD = 36;
-    if (Math.abs(dragOffsetX) >= SNAP_THRESHOLD && count > 0) {
-      // Advance EXACTLY 1 single card and lock it in Center-Focus (with details visible)
-      stepManual(dragOffsetX < 0 ? 1 : -1);
-    }
-    dragStartXRef.current = null;
-    setDragOffsetX(0);
-    setTouchHoldingIdx(null);
+  const onTouchMove = (e: React.TouchEvent) => {
+    if (!draggingRef.current || e.touches.length !== 1) return;
+    const x = e.touches[0].clientX;
+    const dx = x - dragLastXRef.current;
+    if (Math.abs(dx) > 4) activeDragMovedRef.current = true;
+    dragLastXRef.current = x;
+    offsetRef.current += dx;
   };
 
-  // Distinct smooth scroll-reveal entrance per section
+  const onTouchEnd = () => {
+    draggingRef.current = false;
+    setHoldingKey(null);
+  };
+
   const headerMotion =
     entranceVariant === "rise"
-      ? { initial: { opacity: 0, y: 40 }, whileInView: { opacity: 1, y: 0 } }
+      ? { initial: { opacity: 0, y: 36 }, whileInView: { opacity: 1, y: 0 } }
       : entranceVariant === "slide"
-      ? { initial: { opacity: 0, x: -46 }, whileInView: { opacity: 1, x: 0 } }
+      ? { initial: { opacity: 0, x: -40 }, whileInView: { opacity: 1, x: 0 } }
       : {
-          initial: { opacity: 0, scale: 0.93, y: 22 },
+          initial: { opacity: 0, scale: 0.94, y: 20 },
           whileInView: { opacity: 1, scale: 1, y: 0 },
         };
 
   const trackMotion =
     entranceVariant === "rise"
-      ? { initial: { opacity: 0, y: 34 }, whileInView: { opacity: 1, y: 0 } }
+      ? { initial: { opacity: 0, y: 30 }, whileInView: { opacity: 1, y: 0 } }
       : entranceVariant === "slide"
-      ? { initial: { opacity: 0, x: 46 }, whileInView: { opacity: 1, x: 0 } }
+      ? { initial: { opacity: 0, x: 40 }, whileInView: { opacity: 1, x: 0 } }
       : {
           initial: { opacity: 0, scale: 0.96 },
           whileInView: { opacity: 1, scale: 1 },
         };
 
-  const renderCard = (
-    item: (typeof items)[number],
-    idx: number,
-    logicalIdx: number,
-    mode: "marquee" | "center" | "side"
-  ) => {
-    const isHovered = hoveredCardIdx === logicalIdx && mode === "marquee";
-    const isCenter = mode === "center";
-    const isSide = mode === "side";
-
+  const renderCard = (item: (typeof items)[number], cardUniqueKey: string) => {
+    const isActive = hoveredKey === cardUniqueKey || holdingKey === cardUniqueKey;
     return (
       <div
-        key={`${item.key}-${idx}-${mode}`}
-        onMouseEnter={() => {
-          if (mode === "marquee") {
-            lastActiveIdxRef.current = logicalIdx;
-            setHoveredCardIdx(logicalIdx);
-          }
-        }}
-        onMouseLeave={() => {
-          if (mode === "marquee") {
-            setHoveredCardIdx((prev) => (prev === logicalIdx ? null : prev));
-          }
-        }}
-        onTouchStart={() => {
-          if (mode === "marquee") {
-            lastActiveIdxRef.current = logicalIdx;
-            setTouchHoldingIdx(logicalIdx);
-          }
-        }}
-        onTouchEnd={() => setTouchHoldingIdx(null)}
-        onTouchCancel={() => setTouchHoldingIdx(null)}
+        key={cardUniqueKey}
+        onMouseEnter={() => setHoveredKey(cardUniqueKey)}
+        onMouseLeave={() =>
+          setHoveredKey((prev) => (prev === cardUniqueKey ? null : prev))
+        }
+        onTouchStart={() => setHoldingKey(cardUniqueKey)}
+        onTouchEnd={() => setHoldingKey(null)}
+        onTouchCancel={() => setHoldingKey(null)}
         onClick={() => {
-          if (isSide) {
-            setFocusCenterIdx(logicalIdx);
-            return;
-          }
+          if (activeDragMovedRef.current) return;
           if (item.product) onOrder(item.product);
         }}
         role="button"
@@ -309,27 +323,16 @@ function ProductMarqueeSection({
             if (item.product) onOrder(item.product);
           }
         }}
-        className={`group relative flex flex-col items-center shrink-0 cursor-pointer focus:outline-none transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          isSide
-            ? "w-[62vw] max-w-[260px] sm:w-[30vw] sm:max-w-[290px] opacity-45 scale-[0.84] hover:opacity-80 hover:scale-[0.90] z-10"
-            : isCenter
-            ? "w-[82vw] max-w-[350px] sm:w-[40vw] sm:max-w-[390px] -translate-y-4 scale-[1.06] z-30"
-            : "w-[78vw] max-w-[330px] sm:w-[44vw] sm:max-w-[340px] lg:w-[28.5vw] lg:max-w-[390px]"
-        } ${
-          isHovered ? "-translate-y-6 scale-[1.04] z-30" : mode === "marquee" ? "z-10" : ""
+        className={`group relative flex flex-col items-center shrink-0 w-[78vw] max-w-[330px] sm:w-[44vw] sm:max-w-[340px] lg:w-[28.5vw] lg:max-w-[380px] cursor-pointer focus:outline-none transition-transform duration-300 ease-out ${
+          isActive ? "-translate-y-4 scale-[1.03] z-20" : "z-10"
         }`}
       >
         {/* Big Borderless Dish Image */}
         <div
-          className={`relative overflow-hidden bg-zinc-950/90 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${imgShapeClass} ${
-            isSide
-              ? "h-44 w-44 sm:h-52 sm:w-52 ring-1 ring-white/15 shadow-xl"
-              : isCenter
-              ? "h-60 w-60 sm:h-72 sm:w-72 ring-2 ring-white shadow-[0_36px_80px_rgba(0,0,0,0.92),0_0_52px_rgba(255,255,255,0.18)]"
-              : "h-56 w-56 sm:h-64 sm:w-64 lg:h-72 lg:w-72 " +
-                (isHovered
-                  ? "ring-2 ring-white shadow-[0_32px_70px_rgba(0,0,0,0.9),0_0_45px_rgba(255,255,255,0.16)]"
-                  : "ring-1 ring-white/25 shadow-[0_24px_55px_rgba(0,0,0,0.85)]")
+          className={`relative h-56 w-56 sm:h-64 sm:w-64 lg:h-72 lg:w-72 overflow-hidden bg-zinc-950/90 transition-all duration-300 ${imgShapeClass} ${
+            isActive
+              ? "ring-2 ring-white shadow-[0_32px_70px_rgba(0,0,0,0.92),0_0_42px_rgba(255,255,255,0.16)]"
+              : "ring-1 ring-white/25 shadow-[0_24px_55px_rgba(0,0,0,0.85)]"
           }`}
         >
           <img
@@ -337,24 +340,21 @@ function ProductMarqueeSection({
             alt={item.name}
             loading="lazy"
             decoding="async"
-            className={`h-full w-full object-cover transition-transform duration-700 ease-out ${
-              isHovered || isCenter ? "scale-110" : "scale-100"
+            draggable={false}
+            className={`h-full w-full object-cover transition-transform duration-500 ease-out select-none ${
+              isActive ? "scale-108" : "scale-100"
             }`}
           />
-          {item.badge && !isSide && (
+          {item.badge && (
             <span className="absolute top-4 left-1/2 -translate-x-1/2 rounded-full bg-white text-zinc-950 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider shadow-lg whitespace-nowrap">
               {item.badge}
             </span>
           )}
         </div>
 
-        {/* Title, Price & Smooth Hover/Center Details */}
+        {/* Title, Price & Hover/Hold Details */}
         <div className="mt-5 w-full max-w-[300px] sm:max-w-[320px] text-center flex flex-col items-center">
-          <h3
-            className={`font-display font-black tracking-tight text-white truncate max-w-full drop-shadow-lg ${
-              isSide ? "text-base sm:text-lg" : "text-xl sm:text-2xl"
-            }`}
-          >
+          <h3 className="font-display text-xl sm:text-2xl font-black tracking-tight text-white truncate max-w-full drop-shadow-lg">
             {item.name}
           </h3>
           {item.price > 0 && (
@@ -363,55 +363,41 @@ function ProductMarqueeSection({
             </div>
           )}
 
-          {/* Smooth Hover / Center Details Reveal */}
-          {!isSide && (
-            <div
-              className={`w-full overflow-hidden transition-all duration-400 ease-out ${
-                isHovered || isCenter
-                  ? "max-h-24 opacity-100 mt-2.5"
-                  : "max-h-0 opacity-0 mt-0"
-              }`}
-            >
-              <p className="text-xs text-zinc-200 leading-relaxed line-clamp-2 px-1 drop-shadow">
-                {item.desc}
-              </p>
-              <div className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-300">
-                <Clock className="h-3 w-3" />
-                <span>Ready in ~{item.prepMinutes} min</span>
-              </div>
+          {/* Details smoothly reveal ONLY while paused/hovered/held */}
+          <div
+            className={`w-full overflow-hidden transition-all duration-300 ease-out ${
+              isActive ? "max-h-24 opacity-100 mt-2.5" : "max-h-0 opacity-0 mt-0"
+            }`}
+          >
+            <p className="text-xs text-zinc-200 leading-relaxed line-clamp-2 px-1 drop-shadow">
+              {item.desc}
+            </p>
+            <div className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-300">
+              <Clock className="h-3 w-3" />
+              <span>Ready in ~{item.prepMinutes} min</span>
             </div>
-          )}
+          </div>
 
-          {/* Crisp Pure-White Order Now Button */}
-          {!isSide && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (item.product) onOrder(item.product);
-              }}
-              className="mt-4 inline-flex items-center gap-2 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 px-6 py-2.5 text-xs sm:text-sm font-extrabold tracking-tight shadow-[0_10px_28px_rgba(0,0,0,0.65)] transition-all duration-200 hover:scale-105 active:scale-95"
-            >
-              <span>Order Now</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (item.product) onOrder(item.product);
+            }}
+            className="mt-4 inline-flex items-center gap-2 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 px-6 py-2.5 text-xs sm:text-sm font-extrabold tracking-tight shadow-[0_10px_28px_rgba(0,0,0,0.65)] transition-transform duration-200 hover:scale-105 active:scale-95"
+          >
+            <span>Order Now</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
         </div>
       </div>
     );
   };
 
-  // Indices for smooth Center-Focus Trio (prev | CENTER | next)
-  const centerIdx = isFocusMode ? focusCenterIdx! : 0;
-  const prevIdx = count > 1 ? (centerIdx - 1 + count) % count : centerIdx;
-  const nextIdx = count > 1 ? (centerIdx + 1) % count : centerIdx;
-
   return (
     <section
-      ref={sectionRef}
       id={id}
-      tabIndex={0}
-      className="relative w-full overflow-hidden bg-[#0a0a0b] border-t border-white/[0.08] py-16 sm:py-24 focus:outline-none"
+      className="relative w-full overflow-hidden bg-[#0a0a0b] border-t border-white/[0.08] py-16 sm:py-24"
     >
       {/* Rich Custom-Generated Ambient Background Image */}
       <img
@@ -453,7 +439,6 @@ function ProductMarqueeSection({
           {subtitle}
         </p>
 
-        {/* Centered Live Search Bar + Arrow Buttons */}
         <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
           <div className="relative w-full max-w-md">
             <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-300" />
@@ -462,8 +447,8 @@ function ProductMarqueeSection({
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
-                setFocusCenterIdx(null);
-                setHoveredCardIdx(null);
+                setHoveredKey(null);
+                setHoldingKey(null);
               }}
               placeholder={searchPlaceholder}
               className="w-full rounded-full border border-white/25 bg-black/60 backdrop-blur-md pl-11 pr-10 py-3 text-xs sm:text-sm text-white placeholder:text-zinc-300/80 shadow-[0_8px_28px_rgba(0,0,0,0.45)] focus:outline-none focus:border-white/80 focus:ring-2 focus:ring-white/25 transition"
@@ -483,7 +468,7 @@ function ProductMarqueeSection({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => stepManual(-1)}
+              onClick={() => nudgeByOneCard(-1)}
               aria-label={`Previous ${heading} item`}
               className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/55 backdrop-blur-md text-white hover:bg-white hover:text-zinc-950 transition shadow-lg"
             >
@@ -491,26 +476,12 @@ function ProductMarqueeSection({
             </button>
             <button
               type="button"
-              onClick={() => stepManual(1)}
+              onClick={() => nudgeByOneCard(1)}
               aria-label={`Next ${heading} item`}
               className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/55 backdrop-blur-md text-white hover:bg-white hover:text-zinc-950 transition shadow-lg"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
-
-            {isFocusMode && (
-              <button
-                type="button"
-                onClick={() => {
-                  setFocusCenterIdx(null);
-                  setHoveredCardIdx(null);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-black/60 backdrop-blur-md px-3.5 py-2 text-[11px] font-bold text-white hover:bg-white hover:text-zinc-950 transition"
-              >
-                <Play className="h-3 w-3 fill-current" />
-                <span>Resume</span>
-              </button>
-            )}
 
             {actionHref && actionLabel && (
               <Link
@@ -525,7 +496,7 @@ function ProductMarqueeSection({
         </div>
       </motion.div>
 
-      {/* Marquee Track OR Smooth Center-Focus Carousel */}
+      {/* Pure Continuous Looping Marquee Track */}
       <motion.div
         initial={trackMotion.initial}
         whileInView={trackMotion.whileInView}
@@ -546,58 +517,6 @@ function ProductMarqueeSection({
               Reset Search
             </button>
           </div>
-        ) : isFocusMode ? (
-          /* Smooth Center-Focus View: active card ALWAYS centered */
-          <div
-            onTouchStart={handleTrackTouchStart}
-            onTouchMove={handleTrackTouchMove}
-            onTouchEnd={handleTrackTouchEnd}
-            onTouchCancel={handleTrackTouchEnd}
-            className="relative mx-auto max-w-6xl px-4 pt-10 pb-8 flex items-center justify-center gap-4 sm:gap-10 touch-pan-y select-none"
-            style={{
-              transform: dragOffsetX ? `translate3d(${dragOffsetX}px, 0, 0)` : undefined,
-              transition: dragOffsetX ? "none" : "transform 260ms ease-out",
-            }}
-          >
-            <AnimatePresence mode="popLayout" initial={false}>
-              {count > 1 && (
-                <motion.div
-                  key={`side-l-${items[prevIdx].key}`}
-                  initial={{ opacity: 0, x: -40 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -40 }}
-                  transition={{ type: "spring", stiffness: 260, damping: 28 }}
-                  className="hidden sm:flex shrink-0"
-                >
-                  {renderCard(items[prevIdx], prevIdx, prevIdx, "side")}
-                </motion.div>
-              )}
-
-              <motion.div
-                key={`center-${items[centerIdx].key}`}
-                initial={{ opacity: 0, x: slideDir * 96, scale: 0.92 }}
-                animate={{ opacity: 1, x: 0, scale: 1 }}
-                exit={{ opacity: 0, x: -slideDir * 96, scale: 0.92 }}
-                transition={{ type: "spring", stiffness: 280, damping: 30 }}
-                className="flex shrink-0"
-              >
-                {renderCard(items[centerIdx], centerIdx, centerIdx, "center")}
-              </motion.div>
-
-              {count > 1 && (
-                <motion.div
-                  key={`side-r-${items[nextIdx].key}`}
-                  initial={{ opacity: 0, x: 40 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 40 }}
-                  transition={{ type: "spring", stiffness: 260, damping: 28 }}
-                  className="hidden sm:flex shrink-0"
-                >
-                  {renderCard(items[nextIdx], nextIdx, nextIdx, "side")}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
         ) : shouldLoop ? (
           <>
             <div
@@ -609,34 +528,21 @@ function ProductMarqueeSection({
               className="pointer-events-none absolute inset-y-0 right-0 w-8 sm:w-20 z-20 bg-gradient-to-l from-[#0a0a0b] to-transparent"
             />
             <div
-              onTouchStart={handleTrackTouchStart}
-              onTouchMove={handleTrackTouchMove}
-              onTouchEnd={handleTrackTouchEnd}
-              onTouchCancel={handleTrackTouchEnd}
-              className="touch-pan-y select-none"
-              style={{
-                transform: dragOffsetX ? `translate3d(${dragOffsetX}px, 0, 0)` : undefined,
-                transition: dragOffsetX ? "none" : "transform 260ms ease-out",
-              }}
-            >
-            <div
-              className="flex w-max items-start gap-8 sm:gap-12 lg:gap-14 pt-10 pb-8 px-6 will-change-transform"
-              style={{
-                animation: `${
-                  reverse ? "shinwari-marquee-rev" : "shinwari-marquee"
-                } ${speedSec}s linear infinite`,
-                animationPlayState: isMarqueePaused ? "paused" : "running",
-              }}
+              ref={trackRef}
+              onTouchStart={onTouchStart}
+              onTouchMove={onTouchMove}
+              onTouchEnd={onTouchEnd}
+              onTouchCancel={onTouchEnd}
+              className="flex w-max items-start gap-8 sm:gap-12 pt-10 pb-8 px-6 touch-pan-y select-none will-change-transform"
             >
               {[...items, ...items].map((item, idx) =>
-                renderCard(item, idx, idx % count, "marquee")
+                renderCard(item, `${item.key}-loop-${idx}`)
               )}
-            </div>
             </div>
           </>
         ) : (
           <div className="mx-auto max-w-7xl px-6 pt-10 pb-8 flex flex-wrap justify-center gap-8 sm:gap-12">
-            {items.map((item, idx) => renderCard(item, idx, idx, "marquee"))}
+            {items.map((item, idx) => renderCard(item, `${item.key}-s-${idx}`))}
           </div>
         )}
       </motion.div>
@@ -703,7 +609,6 @@ export default function CinematicDeckStage({
 
           <div className="absolute inset-0 bg-gradient-to-b from-[#0a0a0b]/70 via-[#0a0a0b]/25 to-[#0a0a0b]/72" />
 
-          {/* Hero Text Content */}
           <div className="relative z-20 flex-1 flex flex-col items-center justify-start sm:justify-center mx-auto max-w-4xl px-4 sm:px-6 pt-24 sm:pt-24 pb-10 sm:pb-6 text-center">
             <span className="inline-flex w-fit max-w-[92vw] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0d0d0f]/80 border border-white/25 px-3.5 py-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.13em] sm:tracking-[0.2em] text-white backdrop-blur-md shadow-lg">
               <Flame className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
@@ -771,7 +676,7 @@ export default function CinematicDeckStage({
         id="menu"
         stepNumber="01"
         heading="Full Kitchen Menu"
-        subtitle="Hover directly on any dish to lift & preview details — click arrows to center."
+        subtitle="Hover or hold any dish to pause & view details — drag or use arrows to glide."
         bgImage="/images/bg-marquee-menu.jpg"
         searchPlaceholder="Search karahi, tikka, korma..."
         products={menuProducts}
@@ -784,7 +689,7 @@ export default function CinematicDeckStage({
         dishShape="circle"
         actionHref="/menu"
         actionLabel="View All"
-        speedSec={40}
+        speedPxPerSec={42}
         entranceVariant="rise"
         onOrder={onOrder}
       />
@@ -807,7 +712,7 @@ export default function CinematicDeckStage({
         dishShape="rounded"
         actionHref="/deals"
         actionLabel="All Deals"
-        speedSec={44}
+        speedPxPerSec={38}
         reverse
         entranceVariant="slide"
         onOrder={onOrder}
@@ -829,7 +734,7 @@ export default function CinematicDeckStage({
           { name: "Chef Platter", img: "/images/cat-deals-platter.jpg" },
         ]}
         dishShape="circle"
-        speedSec={38}
+        speedPxPerSec={44}
         entranceVariant="zoom"
         onOrder={onOrder}
       />
