@@ -7343,7 +7343,7 @@ export default function UnifiedCommandCenter({
                   </div>
                   <div className="space-y-1">
                     <label className="text-[11px] font-bold text-slate-300">
-                      New Admin Unlock Passcode
+                      Optional Legacy Passcode (Unused)
                     </label>
                     <div className="relative">
                       <input

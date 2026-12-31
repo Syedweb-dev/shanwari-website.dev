@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -8,10 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Flame,
-  Plus,
-  Search,
   Sparkles,
-  X,
 } from "lucide-react";
 import { Product, SiteSettings, SlaSettings } from "@/lib/types";
 import { formatRs } from "@/lib/utils";
@@ -42,528 +39,247 @@ const DEFAULT_HERO_IMAGES = [
   "/images/bg-deals-stage.jpg",
 ];
 
-const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-
-interface StickyDishSectionProps {
+interface MarqueeSectionProps {
   id: string;
   stepNumber: string;
   heading: string;
   subtitle: string;
-  bgImageSrc: string;
-  tint: string;
-  accent: string;
   products: Product[];
+  fallbackItems: Array<{ name: string; img: string; price?: number }>;
   dishShape: "circle" | "rounded";
   actionHref?: string;
   actionLabel?: string;
+  speedSec?: number;
+  reverse?: boolean;
   onOrder: (p: Product) => void;
 }
 
 /**
- * Independent vertical-scroll-in -> sticky-lock -> in-place dish stepping -> vertical-scroll-out section.
- * Because every section is its own DOM block, ZERO ghost/blurred text from previous sections can ever appear!
+ * Zero-lag continuous horizontal looping marquee section.
+ * - Pure borderless image + tiny clean dish name + compact price (NO bulky card boxes!)
+ * - Hovering pauses the marquee and lifts the hovered dish upward
+ * - ArrowLeft / ArrowRight keys step the focused/highlighted dish while hovered or focused
+ * - Compact vertical height on mobile & desktop — ZERO empty scroll traps!
  */
-function StickyDishSection({
+function ProductMarqueeSection({
   id,
   stepNumber,
   heading,
   subtitle,
-  bgImageSrc,
-  tint,
-  accent,
   products,
+  fallbackItems,
   dishShape,
   actionHref,
   actionLabel,
+  speedSec = 34,
+  reverse = false,
   onOrder,
-}: StickyDishSectionProps) {
-  const outerRef = useRef<HTMLElement>(null);
-  const [progress, setProgress] = useState(0);
-  const lastProgressRef = useRef(-1);
-  const [idx, setIdx] = useState(0);
-  const [dir, setDir] = useState<1 | -1>(1);
-  const [query, setQuery] = useState("");
-  const [isMobile, setIsMobile] = useState(false);
-  useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 768);
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
-  }, []);
-  const manualRef = useRef(false);
+}: MarqueeSectionProps) {
+  const [paused, setPaused] = useState(false);
+  const [activeIdx, setActiveIdx] = useState<number | null>(null);
+  const [keyboardFocused, setKeyboardFocused] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
 
-  const visibleProducts = query.trim()
-    ? products.filter(
-        (p) =>
-          p.name.toLowerCase().includes(query.toLowerCase()) ||
-          (p.description || "").toLowerCase().includes(query.toLowerCase())
-      )
-    : products;
-  const count = Math.max(1, visibleProducts.length);
-
-  // Dynamic height based strictly on actual item count inside this section
-  const headVh = 48;
-  const perItemVh = 66;
-  const holdVh = 22;
-  const effHeadVh = isMobile ? Math.round(headVh * 0.58) : headVh;
-  const effPerItemVh = isMobile ? Math.round(perItemVh * 0.56) : perItemVh;
-  const effHoldVh = isMobile ? Math.round(holdVh * 0.45) : holdVh;
-  const totalVh = effHeadVh + count * effPerItemVh + effHoldVh;
-  const headFrac = effHeadVh / totalVh;
-  const holdFrac = effHoldVh / totalVh;
-
-  useEffect(() => {
-    const outer = outerRef.current;
-    if (!outer) return;
-
-    let rafId: number | null = null;
-    const update = () => {
-      const rect = outer.getBoundingClientRect();
-      const scrollable = Math.max(1, outer.offsetHeight - window.innerHeight);
-      const p = clamp01(-rect.top / scrollable);
-      if (Math.abs(p - lastProgressRef.current) > 0.004) {
-        lastProgressRef.current = p;
-        setProgress(p);
+  const items = useMemo(() => {
+    if (products && products.length > 0) {
+      // Ensure smooth continuous marquee even when only 1-3 items exist
+      let base = [...products];
+      while (base.length < 6) {
+        base = [...base, ...products];
       }
-      if (p < 0.02 || p > 0.98) {
-        manualRef.current = false;
-      }
-      rafId = null;
-    };
-
-    const onScroll = () => {
-      if (rafId === null) rafId = requestAnimationFrame(update);
-    };
-
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (rafId !== null) cancelAnimationFrame(rafId);
-    };
-  }, []);
-
-  // Beat 1: Smooth editorial heading splash that glides clearly UP and away
-  // Beat 2: Dish showcase slides cleanly UP into place with zero abrupt cut
-  const rawIntroOut = clamp01((progress - headFrac * 0.45) / (headFrac * 0.55));
-  const easedIntroOut = rawIntroOut * rawIntroOut * (3 - 2 * rawIntroOut);
-  const introOnly = 1 - easedIntroOut;
-
-  const rawItemsIn = clamp01((progress - headFrac * 0.58) / Math.max(0.16, headFrac * 0.52));
-  const itemsReveal = rawItemsIn * rawItemsIn * (3 - 2 * rawItemsIn);
-  const itemsSpan = Math.max(0.15, 1 - headFrac - holdFrac);
-  const itemScrollProgress = clamp01((progress - headFrac) / itemsSpan);
-
-  const exactStep = visibleProducts.length > 1 ? itemScrollProgress * visibleProducts.length : 0;
-  const scrollIdx =
-    visibleProducts.length > 1
-      ? Math.min(visibleProducts.length - 1, Math.max(0, Math.floor(exactStep)))
-      : 0;
-  const stepFill = visibleProducts.length > 1 ? clamp01(exactStep - scrollIdx) : 1;
-
-  useEffect(() => {
-    if (visibleProducts.length <= 1 || query.trim() || manualRef.current) return;
-    if (scrollIdx !== idx) {
-      setDir(scrollIdx > idx ? 1 : -1);
-      setIdx(scrollIdx);
+      return base.map((p, i) => ({
+        key: `${p.id}-${i}`,
+        product: p,
+        name: p.name,
+        img: p.image_url || fallbackItems[i % fallbackItems.length]?.img || "/images/dish-dumba-karahi.jpg",
+        price: p.base_price,
+      }));
     }
-  }, [scrollIdx, visibleProducts.length, query, idx]);
+    let fb = [...fallbackItems];
+    while (fb.length < 6) {
+      fb = [...fb, ...fallbackItems];
+    }
+    return fb.map((f, i) => ({
+      key: `fb-${id}-${i}`,
+      product: null as Product | null,
+      name: f.name,
+      img: f.img,
+      price: f.price ?? 0,
+    }));
+  }, [products, fallbackItems, id]);
 
-  const go = useCallback(
-    (d: 1 | -1) => {
-      if (visibleProducts.length <= 1) return;
-      manualRef.current = true;
-      setDir(d);
-      setIdx((p) => (p + d + visibleProducts.length) % visibleProducts.length);
-    },
-    [visibleProducts.length]
-  );
+  const count = items.length;
+  const imgShapeClass = dishShape === "circle" ? "rounded-full" : "rounded-2xl";
 
-  const jumpItem = useCallback(
-    (targetIdx: number) => {
-      if (targetIdx === idx) return;
-      manualRef.current = true;
-      setDir(targetIdx > idx ? 1 : -1);
-      setIdx(targetIdx);
-    },
-    [idx]
-  );
-
-  const safeIdx = Math.min(idx, Math.max(0, visibleProducts.length - 1));
-
-  // Preload next & previous dish images in background for instant zero-lag transitions
+  // Keyboard ArrowLeft / ArrowRight support whenever user hovers OR focuses this marquee
   useEffect(() => {
-    if (visibleProducts.length <= 1) return;
-    const nextP = visibleProducts[(safeIdx + 1) % visibleProducts.length];
-    const prevP = visibleProducts[(safeIdx - 1 + visibleProducts.length) % visibleProducts.length];
-    [nextP, prevP].forEach((p) => {
-      if (p?.image_url) {
-        const img = new window.Image();
-        img.decoding = "async";
-        img.src = p.image_url;
+    if (!paused && !keyboardFocused) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setActiveIdx((prev) => (prev === null ? 0 : (prev + 1) % count));
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setActiveIdx((prev) => (prev === null ? count - 1 : (prev - 1 + count) % count));
+      } else if (e.key === "Enter" && activeIdx !== null) {
+        const chosen = items[activeIdx];
+        if (chosen?.product) onOrder(chosen.product);
       }
-    });
-  }, [safeIdx, visibleProducts]);
-  const current = visibleProducts[safeIdx] || null;
-  const shapeClass =
-    dishShape === "circle"
-      ? "rounded-full h-44 w-44 sm:h-72 sm:w-72 lg:h-[340px] lg:w-[340px]"
-      : "rounded-3xl aspect-[4/3] w-56 sm:w-[350px] lg:w-[420px]";
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [paused, keyboardFocused, count, activeIdx, items, onOrder]);
 
-  const variations = Array.isArray(current?.variations) ? current.variations : [];
-  const addons = Array.isArray(current?.addons) ? current.addons : [];
+  const stepManual = (delta: 1 | -1) => {
+    setPaused(true);
+    setActiveIdx((prev) =>
+      prev === null ? 0 : (prev + delta + count) % count
+    );
+  };
 
   return (
     <section
+      ref={sectionRef}
       id={id}
-      ref={outerRef}
-      style={{ height: `${totalVh}vh` }}
-      className="relative w-full bg-[#0d0d0f]"
+      tabIndex={0}
+      onFocus={() => setKeyboardFocused(true)}
+      onBlur={() => setKeyboardFocused(false)}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => {
+        setPaused(false);
+        setActiveIdx(null);
+      }}
+      className="relative w-full overflow-hidden bg-[#0a0a0b] border-t border-white/[0.08] py-12 sm:py-16 focus:outline-none"
     >
-      <div className="sticky top-0 h-screen w-full overflow-hidden bg-[#0d0d0f] flex flex-col justify-center">
-        <img
-          src={bgImageSrc}
-          alt=""
-          aria-hidden="true"
-          loading="lazy" decoding="async" className="pointer-events-none select-none absolute inset-0 h-full w-full object-cover opacity-90"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{ background: tint }}
-        />
+      {/* Subtle monochrome top glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.06),transparent_60%)]"
+      />
 
-        {/* Beat 1: Centered Editorial Section Announcement */}
-        <div
-          className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center px-6 text-center will-change-[opacity,transform]"
-          style={{
-            opacity: introOnly,
-            transform: `translate3d(0, ${(1 - introOnly) * -96}px, 0) scale(${0.90 + introOnly * 0.10})`,
-            visibility: introOnly > 0.01 ? "visible" : "hidden",
-          }}
-        >
-          <div
-            className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-[#1b120c]/75 px-4 py-1 text-[11px] font-bold uppercase tracking-[0.26em]"
-            style={{ color: accent }}
-          >
+      {/* Compact Editorial Heading */}
+      <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 mb-7 sm:mb-9 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="text-center sm:text-left space-y-1.5">
+          <div className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.24em] text-zinc-400">
             <span>{stepNumber}</span>
-            <span className="h-1 w-1 rounded-full bg-white/45" />
-            <span>Section</span>
+            <span className="h-1 w-1 rounded-full bg-white/40" />
+            <span>Shinwari</span>
           </div>
-          <h2 className="mt-4 font-display text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-white drop-shadow-2xl">
+          <h2 className="font-display text-2xl sm:text-4xl font-black tracking-tight text-white">
             {heading}
           </h2>
-          <div
-            className="mt-4 h-[2px] w-20 rounded-full opacity-95"
-            style={{ backgroundColor: accent }}
-          />
-          <p className="mt-4 max-w-xl text-sm sm:text-base text-zinc-100/90 leading-relaxed">
+          <p className="max-w-lg mx-auto sm:mx-0 text-xs sm:text-sm text-zinc-400">
             {subtitle}
           </p>
-
-          {(() => {
-            const categoryPreviews: Record<string, Array<{ name: string; img: string }>> = {
-              menu: [
-                { name: "Iron Wok", img: "/images/hero-karahi.jpg" },
-                { name: "Live Charcoal", img: "/images/hero-bbq.jpg" },
-                { name: "Hot Spread", img: "/images/hero-spread.jpg" },
-                { name: "Wok Specials", img: "/images/hero-chicken-karahi.jpg" },
-              ],
-              deals: [
-                { name: "Family Feast", img: "/images/cat-deals-feast.jpg" },
-                { name: "BBQ Platter", img: "/images/cat-deals-platter.jpg" },
-                { name: "Karahi Combo", img: "/images/cat-chef-dumba.jpg" },
-                { name: "Group Deal", img: "/images/dish-family-deal.jpg" },
-              ],
-              specialties: [
-                { name: "Dumba Karahi", img: "/images/cat-chef-dumba.jpg" },
-                { name: "Lamb Ribs", img: "/images/cat-chef-tikka.jpg" },
-                { name: "Mutton Special", img: "/images/dish-mutton-karahi.jpg" },
-                { name: "Chef Platter", img: "/images/cat-deals-platter.jpg" },
-              ],
-            };
-            const previews = categoryPreviews[id] || categoryPreviews.menu;
-
-            const desktopPositions = [
-              "left-[6%] top-[18%] -rotate-3",
-              "left-[9%] bottom-[15%] rotate-2",
-              "right-[6%] top-[18%] rotate-3",
-              "right-[9%] bottom-[15%] -rotate-2",
-            ];
-
-            const imgShape = dishShape === "circle" ? "rounded-full" : "rounded-2xl";
-
-            return (
-              <>
-                {/* Desktop: Static category-themed pure images + tiny name (NO cards, NO borders) */}
-                <div className="hidden lg:block pointer-events-none absolute inset-0 overflow-hidden">
-                  {previews.map((item, i) => (
-                    <div
-                      key={`${id}-desk-${i}`}
-                      className={`absolute flex flex-col items-center gap-2 ${desktopPositions[i]}`}
-                    >
-                      <img
-                        src={item.img}
-                        alt={item.name}
-                        loading="lazy"
-                        decoding="async"
-                        className={`h-24 w-24 xl:h-28 xl:w-28 object-cover shadow-[0_18px_45px_rgba(0,0,0,0.75)] ring-1 ring-white/25 ${imgShape}`}
-                      />
-                      <span className="max-w-[112px] truncate text-[11px] font-semibold tracking-wide text-zinc-200 drop-shadow">
-                        {item.name}
-                      </span>
-                    </div>
-                  ))}
-                  <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[390px] w-[390px] rounded-full border border-white/[0.07]" />
-                </div>
-
-                {/* Mobile/Tablet: Tight row of static category images + tiny name */}
-                <div className="mt-7 flex lg:hidden items-start justify-center gap-3 sm:gap-5 px-2">
-                  {previews.map((item, i) => (
-                    <div
-                      key={`${id}-mob-${i}`}
-                      className="flex flex-col items-center gap-1.5 min-w-0"
-                    >
-                      <img
-                        src={item.img}
-                        alt={item.name}
-                        loading="lazy"
-                        decoding="async"
-                        className={`h-16 w-16 sm:h-20 sm:w-20 object-cover shadow-[0_12px_28px_rgba(0,0,0,0.75)] ring-1 ring-white/25 ${imgShape}`}
-                      />
-                      <span className="max-w-[68px] sm:max-w-[84px] truncate text-[10px] font-semibold text-zinc-200">
-                        {item.name}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </>
-            );
-          })()}
         </div>
 
-        {/* Beat 2: Sticky Dish Showcase */}
+        <div className="flex items-center justify-center sm:justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => stepManual(-1)}
+            aria-label={`Previous ${heading} item`}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-zinc-200 hover:bg-white hover:text-zinc-950 transition"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => stepManual(1)}
+            aria-label={`Next ${heading} item`}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.05] text-zinc-200 hover:bg-white hover:text-zinc-950 transition"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+          {actionHref && actionLabel && (
+            <Link
+              href={actionHref}
+              className="ml-1 inline-flex items-center gap-1.5 rounded-full bg-white hover:bg-zinc-200 px-4 py-2 text-xs font-extrabold text-zinc-950 transition"
+            >
+              <span>{actionLabel}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {/* Continuous Looping Marquee Track (pure borderless image + tiny name) */}
+      <div className="relative z-10 w-full overflow-hidden">
+        {/* Soft left/right edge fade masks */}
         <div
-          className="relative z-10 mx-auto w-full max-w-6xl px-5 sm:px-8 pt-14 sm:pt-20 pb-20 sm:pb-12 flex flex-col justify-center will-change-[opacity,transform]"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-20 z-20 bg-gradient-to-r from-[#0a0a0b] to-transparent"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-20 z-20 bg-gradient-to-l from-[#0a0a0b] to-transparent"
+        />
+
+        <div
+          className="flex w-max items-start gap-6 sm:gap-9 py-4 px-4"
           style={{
-            opacity: itemsReveal,
-            transform: `translate3d(0, ${(1 - itemsReveal) * 72}px, 0) scale(${0.94 + itemsReveal * 0.06})`,
-            visibility: itemsReveal > 0.01 ? "visible" : "hidden",
-            pointerEvents: itemsReveal > 0.5 ? "auto" : "none",
+            animation: `${reverse ? "shinwari-marquee-rev" : "shinwari-marquee"} ${speedSec}s linear infinite`,
+            animationPlayState: paused ? "paused" : "running",
           }}
         >
-          <div className="text-center mb-3 sm:mb-5">
-            <h2 className="font-display text-2xl sm:text-4xl font-black tracking-tight text-white drop-shadow-lg">
-              {heading}
-            </h2>
-          </div>
-
-          {!current ? (
-            <div className="mx-auto max-w-md text-center space-y-3">
-              <p className="text-sm text-white/80">
-                No dish matched &ldquo;{query}&rdquo;.
-              </p>
+          {[...items, ...items].map((item, idx) => {
+            const logicalIdx = idx % count;
+            const isHighlighted = activeIdx === logicalIdx;
+            return (
               <button
+                key={`${item.key}-${idx}`}
                 type="button"
-                onClick={() => setQuery("")}
-                className="rounded-full bg-gold px-5 py-2 text-xs font-extrabold text-zinc-950"
+                onMouseEnter={() => {
+                  setPaused(true);
+                  setActiveIdx(logicalIdx);
+                }}
+                onClick={() => {
+                  if (item.product) onOrder(item.product);
+                }}
+                aria-label={item.name}
+                className={`group flex flex-col items-center gap-2.5 shrink-0 bg-transparent border-0 p-0 focus:outline-none transition-transform duration-300 ease-out cursor-pointer ${
+                  isHighlighted
+                    ? "-translate-y-3 scale-105"
+                    : "hover:-translate-y-3 hover:scale-105"
+                }`}
               >
-                Clear Search
+                <div
+                  className={`relative h-32 w-32 sm:h-40 sm:w-40 lg:h-48 lg:w-48 overflow-hidden bg-zinc-900 shadow-[0_18px_40px_rgba(0,0,0,0.72)] transition-all duration-300 ${imgShapeClass} ${
+                    isHighlighted
+                      ? "ring-2 ring-white shadow-[0_26px_55px_rgba(255,255,255,0.16)]"
+                      : "ring-1 ring-white/15 group-hover:ring-2 group-hover:ring-white/80"
+                  }`}
+                >
+                  <img
+                    src={item.img}
+                    alt={item.name}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                </div>
+                <div className="max-w-[136px] sm:max-w-[168px] text-center space-y-0.5">
+                  <div
+                    className={`truncate text-xs sm:text-sm font-bold transition-colors ${
+                      isHighlighted ? "text-white" : "text-zinc-200 group-hover:text-white"
+                    }`}
+                  >
+                    {item.name}
+                  </div>
+                  {item.price > 0 && (
+                    <div className="font-mono text-[11px] font-semibold text-zinc-400 group-hover:text-zinc-200">
+                      {formatRs(item.price)}
+                    </div>
+                  )}
+                </div>
               </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-10 items-center">
-              <div className="lg:col-span-5 order-2 lg:order-1 text-center lg:text-left space-y-2.5">
-                <div className="flex flex-col items-center lg:items-start gap-1.5">
-                  <div className="inline-flex items-center gap-2 rounded-full bg-[#1a110b]/70 border border-white/15 px-3 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-200">
-                    <span>
-                      {String(safeIdx + 1).padStart(2, "0")} /{" "}
-                      {String(visibleProducts.length).padStart(2, "0")}
-                    </span>
-                    {current.deal_badge ? (
-                      <span className="text-white">· {current.deal_badge}</span>
-                    ) : null}
-                  </div>
-
-                  {visibleProducts.length > 1 && (
-                    <div className="flex items-center gap-1.5 w-full max-w-[240px] justify-center lg:justify-start">
-                      {visibleProducts.slice(0, 12).map((p, i) => {
-                        const isDone = i < safeIdx;
-                        const isCurr = i === safeIdx;
-                        return (
-                          <button
-                            key={p.id}
-                            type="button"
-                            onClick={() => jumpItem(i)}
-                            aria-label={`Dish ${i + 1}: ${p.name}`}
-                            className="relative h-1.5 flex-1 rounded-full bg-white/25 overflow-hidden"
-                          >
-                            <span
-                              className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-150"
-                              style={{
-                                backgroundColor: accent,
-                                width: isDone
-                                  ? "100%"
-                                  : isCurr
-                                  ? `${manualRef.current ? 100 : Math.max(18, stepFill * 100)}%`
-                                  : "0%",
-                              }}
-                            />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={`${current.id}-meta`}
-                    initial={{ opacity: 0, x: dir * 68 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: dir * -68 }}
-                    transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-                    className="space-y-2"
-                  >
-                    <h3 className="font-display text-2xl sm:text-4xl font-extrabold text-white leading-tight drop-shadow">
-                      {current.name}
-                    </h3>
-
-                    {current.description && (
-                      <div className="max-h-20 sm:max-h-24 overflow-y-auto pr-1 text-xs sm:text-sm text-zinc-100/90 leading-relaxed max-w-md mx-auto lg:mx-0">
-                        {current.description}
-                      </div>
-                    )}
-
-                    {(variations.length > 0 || addons.length > 0) && (
-                      <div className="flex flex-wrap items-center justify-center lg:justify-start gap-1.5 pt-0.5">
-                        {variations.slice(0, 4).map((v) => (
-                          <span
-                            key={v.label}
-                            className="rounded-full bg-[#1a110b]/60 border border-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-300"
-                          >
-                            {v.label}
-                          </span>
-                        ))}
-                        {addons.length > 0 && (
-                          <span className="rounded-full bg-white/15 border border-white/20 px-2.5 py-0.5 text-[10px] font-bold text-zinc-200">
-                            +{addons.length} Extra Add-on{addons.length > 1 ? "s" : ""}
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    <div
-                      className="text-2xl sm:text-3xl font-black pt-0.5"
-                      style={{ color: accent }}
-                    >
-                      {formatRs(current.base_price)}
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2.5 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => onOrder(current)}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-gold hover:bg-zinc-200 px-6 py-2.5 text-xs sm:text-sm font-extrabold text-zinc-950 shadow-lg transition hover:scale-105 active:scale-95"
-                      >
-                        <Plus className="h-4 w-4" />
-                        Order Now
-                      </button>
-                    </div>
-                  </motion.div>
-                </AnimatePresence>
-
-                <div className="pt-1.5 flex flex-wrap items-center justify-center lg:justify-start gap-2">
-                  {visibleProducts.length > 1 && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => go(-1)}
-                        aria-label="Previous dish"
-                        className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1a110b]/70 hover:bg-[#1a110b] border border-white/25 text-white shadow transition hover:scale-105 active:scale-95"
-                      >
-                        <ChevronLeft className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => go(1)}
-                        aria-label="Next dish"
-                        className="flex h-10 w-10 items-center justify-center rounded-full bg-[#1a110b]/70 hover:bg-[#1a110b] border border-white/25 text-white shadow transition hover:scale-105 active:scale-95"
-                      >
-                        <ChevronRight className="h-4 w-4" />
-                      </button>
-                    </>
-                  )}
-                  <div className="relative flex-1 min-w-[140px] max-w-[200px]">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/55 pointer-events-none" />
-                    <input
-                      type="text"
-                      value={query}
-                      onChange={(e) => {
-                        setQuery(e.target.value);
-                        setIdx(0);
-                      }}
-                      placeholder="Search..."
-                      className="w-full rounded-full bg-[#1a110b]/70 border border-white/20 pl-8 pr-7 py-2 text-xs text-white placeholder-white/55 focus:outline-none focus:border-white/45"
-                    />
-                    {query && (
-                      <button
-                        type="button"
-                        onClick={() => setQuery("")}
-                        aria-label="Clear search"
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/60 hover:text-white"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {actionHref && actionLabel && (
-                  <div>
-                    <Link
-                      href={actionHref}
-                      className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-[0.14em] text-white hover:text-zinc-200 underline underline-offset-4"
-                    >
-                      {actionLabel} →
-                    </Link>
-                  </div>
-                )}
-              </div>
-
-              <div className="lg:col-span-7 order-1 lg:order-2 flex items-center justify-center">
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={`${current.id}-dish`}
-                    initial={{ opacity: 0, x: dir * 110, rotate: dir * 6, scale: 0.90 }}
-                    animate={{ opacity: 1, x: 0, rotate: 0, scale: 1 }}
-                    exit={{ opacity: 0, x: dir * -110, rotate: dir * -6, scale: 0.90 }}
-                    transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-                    onClick={() => onOrder(current)}
-                    className={`relative cursor-pointer overflow-hidden shadow-[0_32px_70px_-14px_rgba(0,0,0,0.75)] ring-4 ring-amber-200/20 transition-transform duration-300 hover:scale-[1.03] ${shapeClass}`}
-                  >
-                    <img
-                      src={current.image_url}
-                      alt={current.name}
-                      className="h-full w-full object-cover"
-                    />
-                  </motion.div>
-                </AnimatePresence>
-              </div>
-            </div>
-          )}
+            );
+          })}
         </div>
       </div>
     </section>
   );
 }
 
-/**
- * Brand-new normal-flow editorial section for Chef's Signature Cuts.
- * Built from zero — zero sticky scroll delay, full search bar visible, crisp monochrome luxury cards.
- */
 export default function CinematicDeckStage({
   hotelName,
   promisedMinutes = 35,
@@ -576,23 +292,21 @@ export default function CinematicDeckStage({
   dealProducts,
   specialProducts,
   specialTitle = "Chef's Signature Cuts",
-  specialSubtitle = "Traditional namkeen dumba karahi & smoky seekh kebab.",
+  specialSubtitle = "Rare iron-wok specialties & charcoal-seared cuts prepared fresh to order.",
   onOrder,
   onOpenDealsDrawer,
 }: CinematicDeckStageProps) {
-  const [slideIdx, setSlideIdx] = useState(0);
-
   const slides = useMemo(() => {
-    const cleaned = (heroImages || []).filter(
-      (u) => typeof u === "string" && u.trim().length > 0
-    );
-    return cleaned.length > 0 ? cleaned : DEFAULT_HERO_IMAGES;
+    const clean = (heroImages || []).filter(Boolean);
+    return clean.length > 0 ? clean : DEFAULT_HERO_IMAGES;
   }, [heroImages]);
+
+  const [slideIdx, setSlideIdx] = useState(0);
 
   useEffect(() => {
     if (slides.length <= 1) return;
     const t = setInterval(() => {
-      setSlideIdx((p) => (p + 1) % slides.length);
+      setSlideIdx((prev) => (prev + 1) % slides.length);
     }, 5200);
     return () => clearInterval(t);
   }, [slides.length]);
@@ -604,8 +318,8 @@ export default function CinematicDeckStage({
 
   return (
     <>
-      {/* 1. Hero Section + Full Glowing Fire Base (flush at bottom edge, visible on mobile & desktop!) */}
-      <section className="relative w-full bg-[#0d0d0f]">
+      {/* 1. Hero Section + Full Glowing Fire Base */}
+      <section className="relative w-full bg-[#0a0a0b]">
         <div className="relative min-h-[78svh] sm:h-[90vh] sm:min-h-[580px] sm:max-h-[820px] w-full flex flex-col justify-between overflow-hidden">
           <AnimatePresence mode="sync">
             <motion.img
@@ -616,15 +330,18 @@ export default function CinematicDeckStage({
               animate={{ opacity: 0.78, scale: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 1.1, ease: "easeInOut" }}
-              loading="eager" decoding="async" fetchPriority={slideIdx === 0 ? "high" : "auto"} className="absolute inset-0 h-full w-full object-cover"
+              loading="eager"
+              decoding="async"
+              fetchPriority={slideIdx === 0 ? "high" : "auto"}
+              className="absolute inset-0 h-full w-full object-cover"
             />
           </AnimatePresence>
 
           <div className="absolute inset-0 bg-gradient-to-b from-[#0a0a0b]/70 via-[#0a0a0b]/25 to-[#0a0a0b]/72" />
 
-          {/* Hero Text Content (cleanly anchored higher on mobile with single-line badge) */}
+          {/* Hero Text Content */}
           <div className="relative z-20 flex-1 flex flex-col items-center justify-start sm:justify-center mx-auto max-w-4xl px-4 sm:px-6 pt-24 sm:pt-24 pb-10 sm:pb-6 text-center">
-            <span className="inline-flex w-fit max-w-[92vw] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#1a110b]/80 border border-white/25 px-3.5 py-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.13em] sm:tracking-[0.2em] text-white backdrop-blur-md shadow-lg">
+            <span className="inline-flex w-fit max-w-[92vw] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0d0d0f]/80 border border-white/25 px-3.5 py-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.13em] sm:tracking-[0.2em] text-white backdrop-blur-md shadow-lg">
               <Flame className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
               <span>{promisedMinutes}m Guarantee · Live Charcoal</span>
             </span>
@@ -673,13 +390,11 @@ export default function CinematicDeckStage({
             )}
           </div>
 
-          {/* Full Glowing WebGL Fire Base sitting cleanly right at the BOTTOM EDGE of the Hero */}
           <div className="relative z-10 w-full -mt-20 sm:-mt-28 lg:-mt-32">
             <HeroFireBase />
           </div>
         </div>
 
-        {/* 2. Stats Strip cleanly right below the Fire Base */}
         {settings && sla && (
           <div className="relative z-20 w-full">
             <StatsStrip settings={settings} sla={sla} />
@@ -687,49 +402,62 @@ export default function CinematicDeckStage({
         )}
       </section>
 
-      {/* 3. Independent Sticky Section: Full Kitchen Menu */}
-      <StickyDishSection
+      {/* 2. Continuous Looping Marquee: Full Kitchen Menu */}
+      <ProductMarqueeSection
         id="menu"
         stepNumber="01"
         heading="Full Kitchen Menu"
-        subtitle="Fresh mutton karahi, charcoal tikka & hand-beaten naan straight from our iron wok."
-        bgImageSrc="/images/dastarkhwan-table.jpg"
-        tint="linear-gradient(180deg, rgba(10,10,12,0.76) 0%, rgba(10,10,12,0.48) 50%, rgba(10,10,12,0.82) 100%)"
-        accent="#ffffff"
+        subtitle="Hover to pause & use arrow keys to browse — click any dish to order."
         products={menuProducts}
+        fallbackItems={[
+          { name: "Mutton Karahi", img: "/images/hero-karahi.jpg" },
+          { name: "Live Charcoal BBQ", img: "/images/hero-bbq.jpg" },
+          { name: "Chicken Karahi", img: "/images/hero-chicken-karahi.jpg" },
+          { name: "Hot Spread", img: "/images/hero-spread.jpg" },
+        ]}
         dishShape="circle"
         actionHref="/menu"
-        actionLabel="Browse Full Menu Grid"
+        actionLabel="Browse Full Menu"
+        speedSec={32}
         onOrder={onOrder}
       />
 
-      {/* 4. Independent Sticky Section: Our Deals */}
-      <StickyDishSection
+      {/* 3. Continuous Looping Marquee: Our Deals */}
+      <ProductMarqueeSection
         id="deals"
         stepNumber="02"
         heading="Our Deals"
-        subtitle="Complete Shinwari combo platters, karahi packages & cold drink bundles."
-        bgImageSrc="/images/bg-deals-stage.jpg"
-        tint="linear-gradient(180deg, rgba(12,12,14,0.76) 0%, rgba(12,12,14,0.48) 50%, rgba(12,12,14,0.82) 100%)"
-        accent="#e4e4e7"
+        subtitle="Family feasts, sizzling BBQ platters & value karahi combos."
         products={dealProducts}
+        fallbackItems={[
+          { name: "Family Feast", img: "/images/cat-deals-feast.jpg" },
+          { name: "BBQ Platter", img: "/images/cat-deals-platter.jpg" },
+          { name: "Karahi Combo", img: "/images/cat-chef-dumba.jpg" },
+          { name: "Group Deal", img: "/images/dish-family-deal.jpg" },
+        ]}
         dishShape="rounded"
         actionHref="/deals"
         actionLabel="View All Deals"
+        speedSec={36}
+        reverse
         onOrder={onOrder}
       />
 
-      {/* 5. Independent Sticky Section: Chef's Signature Cuts */}
-      <StickyDishSection
+      {/* 4. Continuous Looping Marquee: Chef's Signature Cuts */}
+      <ProductMarqueeSection
         id="specialties"
         stepNumber="03"
         heading={specialTitle}
         subtitle={specialSubtitle}
-        bgImageSrc="/images/bg-charcoal-stage.jpg"
-        tint="linear-gradient(180deg, rgba(10,10,12,0.76) 0%, rgba(10,10,12,0.48) 50%, rgba(10,10,12,0.82) 100%)"
-        accent="#f4f4f5"
         products={specialProducts}
+        fallbackItems={[
+          { name: "Dumba Karahi", img: "/images/cat-chef-dumba.jpg" },
+          { name: "Lamb Ribs", img: "/images/cat-chef-tikka.jpg" },
+          { name: "Mutton Special", img: "/images/dish-mutton-karahi.jpg" },
+          { name: "Chef Platter", img: "/images/cat-deals-platter.jpg" },
+        ]}
         dishShape="circle"
+        speedSec={30}
         onOrder={onOrder}
       />
     </>
