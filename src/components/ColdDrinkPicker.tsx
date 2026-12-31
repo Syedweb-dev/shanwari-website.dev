@@ -45,12 +45,12 @@ export default function ColdDrinkPicker({
         onClick={() => setOpen((v) => !v)}
         className={`w-full flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold border transition ${
           isDark
-            ? "bg-amber-500/15 border-white/20 text-zinc-200 hover:bg-white/15"
-            : "bg-amber-50 border-white/40 text-amber-950 hover:bg-amber-100"
+            ? "bg-white/[0.04] border-white/12 text-zinc-100 hover:bg-white/[0.09]"
+            : "bg-zinc-100 border-zinc-200 text-zinc-900 hover:bg-zinc-200"
         }`}
       >
         <span className="inline-flex items-center gap-2 min-w-0">
-          <CupSoda className="h-4 w-4 text-amber-400 shrink-0" />
+          <CupSoda className="h-4 w-4 text-zinc-300 shrink-0" />
           <span className="truncate">+ Add Cold Drinks / Bottles (Multiple)</span>
         </span>
         <span className="inline-flex items-center gap-1.5 text-[11px] opacity-85 shrink-0">
