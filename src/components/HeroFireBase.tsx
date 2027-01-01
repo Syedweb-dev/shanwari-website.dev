@@ -15,7 +15,7 @@ const VERT_SRC = `
 // Combines: back volumetric ember sheet, mid turbulent flames, front incandescent tongues,
 // glowing coal bed, subtle smoke haze, and photographic blackbody bloom.
 const FRAG_SRC = `
-  precision highp float;
+  precision mediump float;
   varying vec2 v_uv;
   uniform float u_time;
   uniform vec2 u_res;

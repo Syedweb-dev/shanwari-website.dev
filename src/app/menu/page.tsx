@@ -14,7 +14,8 @@ import {
   UtensilsCrossed,
   X,
 } from "lucide-react";
-import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { isSupabaseConfigured } from "@/lib/supabase";
+import { loadBalancedCatalog } from "@/lib/loadBalancerEngine";
 import { useRealtimeStoreConfig } from "@/lib/useRealtimeStoreConfig";
 import {
   CartItem,
@@ -118,33 +119,14 @@ export default function FullMenuPage() {
 
     const loadData = async () => {
       try {
-        const timeout = new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("timeout")), 4000)
-        );
-        const fetchAll = Promise.all([
-          supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
-          supabase.from("sla_settings").select("*").eq("id", 1).maybeSingle(),
-          supabase
-            .from("categories")
-            .select("*")
-            .eq("is_active", true)
-            .order("sort_order", { ascending: true }),
-          supabase
-            .from("products")
-            .select("*")
-            .eq("is_available", true)
-            .order("sort_order", { ascending: true }),
-        ]);
-
-        const [settingsRes, slaRes, catRes, prodRes] = await Promise.race([
-          fetchAll,
-          timeout,
-        ]);
-
-        if (settingsRes.data) setSettings(settingsRes.data as SiteSettings);
-        if (slaRes.data) setSla(slaRes.data as SlaSettings);
-        if (catRes.data) setCategories(catRes.data as Category[]);
-        if (prodRes.data) setProducts(prodRes.data as Product[]);
+        const bundle = await loadBalancedCatalog();
+        if (!bundle) return;
+        if (bundle.settings) setSettings(bundle.settings);
+        if (bundle.sla) setSla(bundle.sla);
+        if (bundle.categories) setCategories(bundle.categories);
+        if (bundle.products) {
+          setProducts(bundle.products.filter((item) => item.is_available !== false));
+        }
       } catch {
         // graceful fallback
       }

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Product, SiteSettings, SlaSettings } from "@/lib/types";
 import { formatRs } from "@/lib/utils";
+import { handleSmartImageError } from "@/lib/loadBalancerEngine";
 import HeroFireBase from "./HeroFireBase";
 import StatsStrip from "./StatsStrip";
 
@@ -341,6 +342,7 @@ function ProductMarqueeSection({
             loading="lazy"
             decoding="async"
             draggable={false}
+            onError={(e) => handleSmartImageError(e, "/images/dish-dumba-karahi.jpg")}
             className={`h-full w-full object-cover transition-transform duration-500 ease-out select-none ${
               isActive ? "scale-108" : "scale-100"
             }`}

@@ -14,7 +14,8 @@ import {
   ArrowRight,
   Clock,
 } from "lucide-react";
-import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { isSupabaseConfigured } from "@/lib/supabase";
+import { loadBalancedCatalog } from "@/lib/loadBalancerEngine";
 import { useRealtimeStoreConfig } from "@/lib/useRealtimeStoreConfig";
 import {
   CartItem,
@@ -275,33 +276,14 @@ export default function HomePage() {
 
     const loadData = async () => {
       try {
-        const timeout = new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("timeout")), 4000)
-        );
-        const fetchAll = Promise.all([
-          supabase.from("site_settings").select("*").eq("id", 1).maybeSingle(),
-          supabase.from("sla_settings").select("*").eq("id", 1).maybeSingle(),
-          supabase
-            .from("categories")
-            .select("*")
-            .eq("is_active", true)
-            .order("sort_order", { ascending: true }),
-          supabase
-            .from("products")
-            .select("*")
-            .eq("is_available", true)
-            .order("sort_order", { ascending: true }),
-        ]);
-
-        const [settingsRes, slaRes, catRes, prodRes] = await Promise.race([
-          fetchAll,
-          timeout,
-        ]);
-
-        const nextSettings = (settingsRes.data as SiteSettings) || undefined;
-        const nextSla = (slaRes.data as SlaSettings) || undefined;
-        const nextCats = (catRes.data as Category[]) || undefined;
-        const nextProds = (prodRes.data as Product[]) || undefined;
+        const bundle = await loadBalancedCatalog();
+        if (!bundle) return;
+        const nextSettings = bundle.settings || undefined;
+        const nextSla = bundle.sla || undefined;
+        const nextCats = bundle.categories || undefined;
+        const nextProds = bundle.products
+          ? bundle.products.filter((item) => item.is_available !== false)
+          : undefined;
 
         if (nextSettings) setSettings(nextSettings);
         if (nextSla) setSla(nextSla);
