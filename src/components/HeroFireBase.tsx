@@ -100,8 +100,8 @@ const FRAG_SRC = `
     float t = u_time;
 
     // Subtle organic edge softening at bottom
-    float bottomSoft = smoothstep(0.0, 0.22, uv.y);
-    float topFade = 1.0 - smoothstep(0.45, 1.0, uv.y);
+    float bottomSoft = smoothstep(0.0, 0.14, uv.y);
+    float topFade = 1.0 - smoothstep(0.66, 1.0, uv.y);
 
     // 3 Depth-Layered Flame Sheets
     float backFlame  = flameLayer(uv, aspect, t, 1.05, 1.75, 1.15, 1.0, 0.78, 1.45);
@@ -218,7 +218,7 @@ export default function HeroFireBase() {
     resize();
 
     // Seed rising sparks/embers
-    const SPARK_COUNT = isMobile ? 22 : 42;
+    const SPARK_COUNT = isMobile ? 28 : 48;
     const spawnSpark = (randomY = false): EmberParticle => ({
       x: Math.random() * cssW,
       y: randomY ? Math.random() * cssH : cssH + Math.random() * 14,
@@ -379,59 +379,70 @@ export default function HeroFireBase() {
     <div
       ref={containerRef}
       aria-hidden="true"
-      className="relative w-full h-10 sm:h-12 lg:h-14 bg-transparent overflow-hidden pointer-events-none select-none z-10"
+      className="relative w-full h-24 sm:h-28 lg:h-[132px] bg-transparent overflow-hidden pointer-events-none select-none z-10"
     >
       {/* Layer 1: Instant-on 0ms CSS glowing ember bed (visible before WebGL initializes) */}
       <div
-        className="absolute inset-x-0 bottom-0 h-full opacity-90"
+        className="absolute inset-x-0 bottom-0 h-full opacity-95"
         style={{
           background:
-            "linear-gradient(to top, rgba(10,10,11,0.92) 0%, rgba(215,68,12,0.46) 28%, rgba(255,138,32,0.26) 54%, transparent 100%)",
+            "linear-gradient(to top, rgba(10,10,11,0.92) 0%, rgba(205,58,10,0.52) 22%, rgba(255,126,24,0.32) 48%, rgba(255,168,54,0.10) 74%, transparent 100%)",
         }}
       />
 
-      {/* Layer 2: Multi-layer domain-warped WebGL volumetric fire */}
+      {/* Layer 2: Wide ambient optical heat bloom bleeding softly into the hero image */}
+      <div
+        className="absolute inset-x-0 bottom-0 h-full mix-blend-screen opacity-80"
+        style={{
+          background:
+            "radial-gradient(ellipse 88% 72% at 50% 100%, rgba(255,122,22,0.52) 0%, rgba(215,58,10,0.26) 46%, transparent 82%)",
+          filter: "blur(16px)",
+        }}
+      />
+
+      {/* Layer 3: Multi-layer domain-warped WebGL volumetric procedural fire */}
       <canvas
         ref={glCanvasRef}
         className="absolute inset-0 w-full h-full mix-blend-screen"
         style={{
           transform: "translateZ(0)",
-          filter: "contrast(1.08) saturate(1.14)",
+          filter: "contrast(1.10) saturate(1.18)",
           WebkitMaskImage:
-            "linear-gradient(to top, transparent 0%, #000 22%, #000 68%, transparent 100%)",
+            "linear-gradient(to top, transparent 0%, #000 12%, #000 66%, transparent 100%)",
           maskImage:
-            "linear-gradient(to top, transparent 0%, #000 22%, #000 68%, transparent 100%)",
+            "linear-gradient(to top, transparent 0%, #000 12%, #000 66%, transparent 100%)",
         }}
       />
 
-      {/* Layer 3: Soft amber optical rim glow */}
+      {/* Layer 4: Secondary soft optical bloom glow over the flame core */}
       <div
-        className="absolute inset-x-0 bottom-0 h-full mix-blend-screen opacity-55"
+        className="absolute inset-x-0 bottom-0 h-14 sm:h-16 lg:h-20 mix-blend-screen opacity-65"
         style={{
           background:
-            "radial-gradient(ellipse 90% 80% at 50% 100%, rgba(255,118,22,0.42) 0%, rgba(210,58,10,0.16) 52%, transparent 85%)",
+            "linear-gradient(to top, rgba(255,148,42,0.52) 0%, rgba(235,76,12,0.26) 50%, transparent 100%)",
+          filter: "blur(14px)",
         }}
       />
 
-      {/* Layer 4: Live rising glowing sparks & drifting embers */}
+      {/* Layer 5: Live rising glowing sparks & drifting embers */}
       <canvas
         ref={sparksCanvasRef}
         className="absolute inset-0 w-full h-full mix-blend-screen"
         style={{
           transform: "translateZ(0)",
           WebkitMaskImage:
-            "linear-gradient(to top, transparent 0%, #000 18%, #000 78%, transparent 100%)",
+            "linear-gradient(to top, transparent 0%, #000 10%, #000 84%, transparent 100%)",
           maskImage:
-            "linear-gradient(to top, transparent 0%, #000 18%, #000 78%, transparent 100%)",
+            "linear-gradient(to top, transparent 0%, #000 10%, #000 84%, transparent 100%)",
         }}
       />
 
-      {/* Layer 5: Seamless bottom fade into #0a0a0b so there is ZERO harsh cutoff */}
+      {/* Layer 6: Soft seamless bottom melt into #0a0a0b so there is ZERO harsh white cutoff */}
       <div
-        className="absolute inset-x-0 bottom-0 h-full pointer-events-none"
+        className="absolute inset-x-0 bottom-0 h-10 sm:h-12 pointer-events-none"
         style={{
           background:
-            "linear-gradient(to top, #0a0a0b 0%, rgba(10,10,11,0.55) 28%, transparent 100%)",
+            "linear-gradient(to top, #0a0a0b 0%, rgba(10,10,11,0.55) 36%, transparent 100%)",
         }}
       />
     </div>
