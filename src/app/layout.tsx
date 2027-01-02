@@ -43,7 +43,7 @@ export default function RootLayout({
         <style>{`:root{--font-display:'Playfair Display',Georgia,serif;--font-sans:'Plus Jakarta Sans',system-ui,sans-serif;}html,body{background:#0a0a0b;}`}</style>
         <script
           dangerouslySetInnerHTML={{
-            __html: `if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}`,
+            __html: `if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(function(r){r.update();}).catch(function(){});});}`,
           }}
         />
       </head>

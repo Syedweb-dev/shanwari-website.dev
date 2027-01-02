@@ -6,7 +6,7 @@
  * - Network-First with cached shell fallback for HTML navigations
  * - Strictly bypasses Supabase / external APIs & non-GET requests
  */
-const CACHE_NAME = "shinwari-pos-pwa-v140";
+const CACHE_NAME = "shinwari-pos-pwa-v141";
 const CORE_ASSETS = [
   "/control/",
   "/control",
@@ -132,10 +132,10 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 2. HTML Navigation requests: Network-First, fall back to cached /control/ shell
+  // 2. HTML Navigation requests: Network-First (bypass HTTP cache so new deploys appear instantly!)
   if (req.mode === "navigate" || req.headers.get("accept")?.includes("text/html")) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: "no-store" })
         .then((res) => {
           if (res && res.status === 200) {
             const copy = res.clone();

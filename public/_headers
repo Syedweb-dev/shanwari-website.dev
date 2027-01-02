@@ -38,3 +38,24 @@
 
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
+
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/version.json
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/menu
+  Cache-Control: public, max-age=0, must-revalidate
+
+/menu/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+/deals
+  Cache-Control: public, max-age=0, must-revalidate
+
+/deals/*
+  Cache-Control: public, max-age=0, must-revalidate
