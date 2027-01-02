@@ -2,206 +2,17 @@
 
 import { useEffect, useRef } from "react";
 
-const VERT_SRC = `
-  attribute vec2 a_pos;
-  varying vec2 v_uv;
-  void main() {
-    v_uv = a_pos * 0.5 + 0.5;
-    gl_Position = vec4(a_pos, 0.0, 1.0);
-  }
-`;
+interface FlameTongue {
+  xFrac: number; // 0..1 across width
+  width: number; // base half-width in px
+  heightFrac: number; // 0.35..0.95 of canvas height
+  speed: number;
+  phase: number;
+  swayAmp: number;
+  layer: 0 | 1 | 2; // 0=back deep red, 1=mid molten orange, 2=front bright gold/white
+}
 
-// Full lush desktop charcoal fire shader (3 depth-layered curling flames + coal bed + bloom)
-const FRAG_SRC_DESKTOP = `
-  precision mediump float;
-  varying vec2 v_uv;
-  uniform float u_time;
-  uniform vec2 u_res;
-
-  float hash(vec2 p) {
-    p = fract(p * vec2(127.1, 311.7));
-    p += dot(p, p + 34.345);
-    return fract(p.x * p.y);
-  }
-
-  float noise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-      u.y
-    );
-  }
-
-  const mat2 ROT = mat2(0.80, 0.60, -0.60, 0.80);
-  float fbm(vec2 p) {
-    float v = 0.0;
-    float a = 0.5;
-    for (int i = 0; i < 5; i++) {
-      v += a * noise(p);
-      p = ROT * p * 2.04 + vec2(1.7, 9.2);
-      a *= 0.5;
-    }
-    return v;
-  }
-
-  vec3 blackbody(float t) {
-    t = clamp(t, 0.0, 1.0);
-    vec3 c0 = vec3(0.06, 0.006, 0.002);
-    vec3 c1 = vec3(0.55, 0.05, 0.005);
-    vec3 c2 = vec3(0.95, 0.24, 0.015);
-    vec3 c3 = vec3(1.00, 0.58, 0.07);
-    vec3 c4 = vec3(1.00, 0.86, 0.42);
-    vec3 c5 = vec3(1.00, 0.97, 0.84);
-    vec3 col = mix(c0, c1, smoothstep(0.00, 0.22, t));
-    col = mix(col, c2, smoothstep(0.20, 0.45, t));
-    col = mix(col, c3, smoothstep(0.42, 0.68, t));
-    col = mix(col, c4, smoothstep(0.65, 0.88, t));
-    col = mix(col, c5, smoothstep(0.85, 1.00, t));
-    return col;
-  }
-
-  float flameLayer(vec2 uv, float aspect, float t, float scaleX, float scaleY, float speed, float seed, float heightBias, float sharpness) {
-    vec2 p = vec2(uv.x * aspect * scaleX + seed * 7.3, uv.y * scaleY - t * speed);
-    vec2 warp1 = vec2(
-      fbm(p * 1.15 + vec2(0.0, -t * 0.45 + seed)),
-      fbm(p * 1.25 + vec2(5.2, -t * 0.35 - seed))
-    ) - 0.5;
-    vec2 p2 = p + warp1 * vec2(1.45, 0.95);
-    float n = fbm(p2 * vec2(1.8, 1.35) + vec2(0.0, -t * speed * 0.55));
-    float detail = fbm(p2 * vec2(3.6, 2.8) + vec2(warp1.x * 2.2, -t * speed * 0.9));
-    float vertical = 1.0 - pow(clamp(uv.y, 0.0, 1.0), heightBias);
-    float wave = 0.86 + 0.14 * sin(uv.x * aspect * 2.4 + t * 1.9 + seed * 3.1)
-                      + 0.10 * sin(uv.x * aspect * 5.7 - t * 2.7 + seed * 1.7);
-    float raw = vertical * wave * 1.28 + (n * 0.68 + detail * 0.32 - 0.48) * (0.65 + 0.65 * uv.y);
-    float shaped = smoothstep(0.18, 0.98, raw);
-    return pow(clamp(shaped, 0.0, 1.0), sharpness);
-  }
-
-  void main() {
-    vec2 uv = v_uv;
-    float aspect = clamp(u_res.x / max(u_res.y, 1.0), 3.0, 15.0);
-    float t = u_time;
-
-    float bottomSoft = smoothstep(0.0, 0.14, uv.y);
-    float topFade = 1.0 - smoothstep(0.66, 1.0, uv.y);
-
-    float backFlame  = flameLayer(uv, aspect, t, 1.05, 1.75, 1.15, 1.0, 0.78, 1.45);
-    float midFlame   = flameLayer(uv, aspect, t, 1.55, 2.25, 1.65, 3.7, 0.95, 1.70);
-    float frontFlame = flameLayer(uv, aspect, t, 2.35, 2.95, 2.25, 8.2, 1.22, 2.15);
-
-    float coalNoise = fbm(vec2(uv.x * aspect * 5.2, t * 0.28));
-    float coalPulse = 0.78 + 0.22 * sin(t * 3.4 + uv.x * aspect * 6.5 + coalNoise * 4.0);
-    float coalBed = pow(1.0 - clamp(uv.y, 0.0, 1.0), 6.5) * (0.55 + 0.75 * coalNoise) * coalPulse;
-
-    float combined = backFlame * 0.50 + midFlame * 0.78 + frontFlame * 0.95;
-    float heat = clamp(combined * 0.78 + coalBed * 0.65, 0.0, 1.2);
-
-    vec3 colBack  = blackbody(backFlame * 0.52) * backFlame * 0.85;
-    vec3 colMid   = blackbody(midFlame * 0.78 + 0.08) * midFlame * 1.10;
-    vec3 colFront = blackbody(frontFlame * 1.02 + 0.14) * frontFlame * 1.32;
-    vec3 colCoal  = mix(vec3(0.45, 0.04, 0.005), vec3(1.0, 0.42, 0.06), smoothstep(0.25, 0.85, coalNoise)) * coalBed * 1.25;
-
-    float bloomMask = pow(clamp(backFlame * 0.6 + midFlame * 0.5 + (1.0 - uv.y) * 0.42, 0.0, 1.0), 1.6);
-    vec3 bloomCol = vec3(1.0, 0.36, 0.05) * bloomMask * 0.34;
-    float coreBloom = pow(1.0 - uv.y, 3.2) * (0.5 + 0.5 * midFlame);
-    bloomCol += vec3(1.0, 0.64, 0.16) * coreBloom * 0.22;
-
-    float smokeNoise = fbm(vec2(uv.x * aspect * 1.8 + sin(t * 0.3 + uv.y * 3.0) * 0.25, uv.y * 2.4 - t * 0.65));
-    float smokeMask = smoothstep(0.32, 0.88, uv.y) * (1.0 - smoothstep(0.84, 1.0, uv.y)) * smoothstep(0.42, 0.78, smokeNoise) * 0.22;
-
-    vec3 fireCol = colBack + colMid + colFront + colCoal + bloomCol;
-    fireCol = fireCol / (1.0 + fireCol * 0.42);
-    fireCol = mix(fireCol, vec3(0.08, 0.05, 0.04), smokeMask);
-
-    float alpha = clamp((heat * 0.92 + bloomMask * 0.35 + coalBed * 0.75 + smokeMask * 0.65) * bottomSoft * topFade, 0.0, 0.96);
-    gl_FragColor = vec4(fireCol * alpha, alpha);
-  }
-`;
-
-// Fast mobile procedural fire shader (~6x lighter on mobile GPUs, crisp flame curls + rich bloom)
-const FRAG_SRC_MOBILE = `
-  precision mediump float;
-  varying vec2 v_uv;
-  uniform float u_time;
-  uniform vec2 u_res;
-
-  float hash(vec2 p) {
-    p = fract(p * vec2(127.1, 311.7));
-    p += dot(p, p + 34.345);
-    return fract(p.x * p.y);
-  }
-
-  float noise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(
-      mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-      u.y
-    );
-  }
-
-  const mat2 ROT = mat2(0.80, 0.60, -0.60, 0.80);
-  float fbm3(vec2 p) {
-    float v = 0.0;
-    float a = 0.55;
-    for (int i = 0; i < 3; i++) {
-      v += a * noise(p);
-      p = ROT * p * 2.05 + vec2(1.7, 9.2);
-      a *= 0.48;
-    }
-    return v;
-  }
-
-  vec3 blackbody(float t) {
-    t = clamp(t, 0.0, 1.0);
-    vec3 c1 = vec3(0.58, 0.06, 0.008);
-    vec3 c2 = vec3(0.98, 0.28, 0.02);
-    vec3 c3 = vec3(1.00, 0.62, 0.09);
-    vec3 c4 = vec3(1.00, 0.90, 0.52);
-    vec3 col = mix(c1, c2, smoothstep(0.0, 0.36, t));
-    col = mix(col, c3, smoothstep(0.32, 0.70, t));
-    col = mix(col, c4, smoothstep(0.66, 1.00, t));
-    return col;
-  }
-
-  float flameFast(vec2 uv, float aspect, float t, float sx, float sy, float spd, float seed, float hb) {
-    vec2 p = vec2(uv.x * aspect * sx + seed * 5.3, uv.y * sy - t * spd);
-    float w = fbm3(p * 1.15 + vec2(0.0, -t * 0.4 + seed)) - 0.5;
-    float n = fbm3(p * vec2(1.9, 1.4) + vec2(w * 1.5, -t * spd * 0.55));
-    float vert = 1.0 - pow(clamp(uv.y, 0.0, 1.0), hb);
-    float wave = 0.88 + 0.12 * sin(uv.x * aspect * 3.0 + t * 2.1 + seed);
-    return clamp(smoothstep(0.16, 0.96, vert * wave * 1.32 + (n - 0.44) * (0.62 + 0.6 * uv.y)), 0.0, 1.0);
-  }
-
-  void main() {
-    vec2 uv = v_uv;
-    float aspect = clamp(u_res.x / max(u_res.y, 1.0), 2.5, 9.0);
-    float t = u_time;
-
-    float bottomSoft = smoothstep(0.0, 0.13, uv.y);
-    float topFade = 1.0 - smoothstep(0.68, 1.0, uv.y);
-
-    float f1 = flameFast(uv, aspect, t, 1.25, 1.85, 1.45, 1.4, 0.86);
-    float f2 = flameFast(uv, aspect, t, 2.15, 2.65, 2.15, 6.2, 1.16);
-    float coal = pow(1.0 - uv.y, 4.5) * (0.68 + 0.32 * sin(t * 3.2 + uv.x * aspect * 5.2));
-
-    float energy = clamp(f1 * 0.72 + f2 * 0.95 + coal * 0.62, 0.0, 1.2);
-    vec3 col = blackbody(f1 * 0.72) * f1 * 0.95
-             + blackbody(f2 * 1.05 + 0.08) * f2 * 1.28
-             + vec3(1.0, 0.38, 0.04) * coal * 0.82;
-    col = col / (1.0 + col * 0.38);
-
-    float alpha = clamp((energy * 0.95 + coal * 0.45) * bottomSoft * topFade, 0.0, 0.97);
-    gl_FragColor = vec4(col * alpha, alpha);
-  }
-`;
-
-interface EmberParticle {
+interface EmberSpark {
   x: number;
   y: number;
   vx: number;
@@ -210,235 +21,290 @@ interface EmberParticle {
   life: number;
   maxLife: number;
   phase: number;
-  hue: number;
+  hot: boolean;
 }
 
+interface CoalCluster {
+  xFrac: number;
+  wFrac: number;
+  intensity: number;
+  phase: number;
+}
+
+/**
+ * v138 Instant-On Zero-Lag Procedural Charcoal Fire
+ * - Replaces heavy WebGL GLSL shader (eliminates 2-3s mobile compile delay & lag!)
+ * - Renders Frame 1 SYNCHRONOUSLY at 0ms — zero waiting after page refresh
+ * - 3 depth-layered organic curling flame tongues with dark gaps between flames
+ *   (NO flat horizontal rainbow stripe!)
+ * - Pulsing irregular live charcoal coal bed + additive rising glowing sparks
+ */
 export default function HeroFireBase() {
   const containerRef = useRef<HTMLDivElement>(null);
-  const glCanvasRef = useRef<HTMLCanvasElement>(null);
-  const sparksCanvasRef = useRef<HTMLCanvasElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const container = containerRef.current;
-    const glCanvas = glCanvasRef.current;
-    const sparksCanvas = sparksCanvasRef.current;
-    if (!container || !glCanvas || !sparksCanvas) return;
+    const canvas = canvasRef.current;
+    if (!container || !canvas) return;
+    const ctx = canvas.getContext("2d", { alpha: true });
+    if (!ctx) return;
 
     let disposed = false;
     let rafId = 0;
-    let initTimer: ReturnType<typeof setTimeout> | null = null;
-    let cleanupListeners: (() => void) | null = null;
+    let isVisible = true;
+    let isTabActive = document.visibilityState === "visible";
 
-    // Defer WebGL shader compile until after the hero image paints at 0ms
-    const bootEngine = () => {
-      if (disposed) return;
+    let cssW = 1;
+    let cssH = 1;
+    let isMobile = window.innerWidth < 768;
 
-      const isMobile = window.innerWidth < 768;
-      const gl = glCanvas.getContext("webgl", {
-        alpha: true,
-        premultipliedAlpha: true,
-        antialias: false,
-        depth: false,
-        stencil: false,
-        powerPreference: "low-power",
-        preserveDrawingBuffer: false,
-      });
-      const sctx = sparksCanvas.getContext("2d");
-
-      let isVisible = true;
-      let isTabActive = document.visibilityState === "visible";
-      const startTime = performance.now();
-      const minFrameMs = isMobile ? 33 : 22;
-      let lastDraw = 0;
-      let cssW = 1;
-      let cssH = 1;
-
-      const resize = () => {
-        const rect = container.getBoundingClientRect();
-        cssW = Math.max(1, Math.round(rect.width));
-        cssH = Math.max(1, Math.round(rect.height));
-
-        const glScale = isMobile ? 0.8 : 1.0;
-        const gw = Math.max(1, Math.round(cssW * glScale));
-        const gh = Math.max(1, Math.round(cssH * glScale));
-        if (gl && (glCanvas.width !== gw || glCanvas.height !== gh)) {
-          glCanvas.width = gw;
-          glCanvas.height = gh;
-          gl.viewport(0, 0, gw, gh);
-        }
-
-        const dpr = Math.min(window.devicePixelRatio || 1, 1.0);
-        const sw = Math.max(1, Math.round(cssW * dpr));
-        const sh = Math.max(1, Math.round(cssH * dpr));
-        if (sparksCanvas.width !== sw || sparksCanvas.height !== sh) {
-          sparksCanvas.width = sw;
-          sparksCanvas.height = sh;
-          if (sctx) sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        }
-      };
-      resize();
-
-      const SPARK_COUNT = isMobile ? 22 : 44;
-      const spawnSpark = (randomY = false): EmberParticle => ({
-        x: Math.random() * cssW,
-        y: randomY ? Math.random() * cssH : cssH + Math.random() * 12,
-        vx: (Math.random() - 0.5) * 18,
-        vy: -(24 + Math.random() * 44),
-        size: 0.9 + Math.random() * 1.8,
-        life: randomY ? Math.random() * 2.1 : 0,
-        maxLife: 1.3 + Math.random() * 1.9,
-        phase: Math.random() * Math.PI * 2,
-        hue: Math.random(),
-      });
-      const sparks: EmberParticle[] = Array.from({ length: SPARK_COUNT }, () =>
-        spawnSpark(true)
-      );
-
-      const observer =
-        typeof IntersectionObserver !== "undefined"
-          ? new IntersectionObserver(
-              (entries) => {
-                isVisible = entries[0]?.isIntersecting ?? true;
-              },
-              { threshold: 0.02 }
-            )
-          : null;
-      observer?.observe(container);
-
-      const onVisibility = () => {
-        isTabActive = document.visibilityState === "visible";
-      };
-      document.addEventListener("visibilitychange", onVisibility);
-      window.addEventListener("resize", resize);
-
-      let timeLoc: WebGLUniformLocation | null = null;
-      let resLoc: WebGLUniformLocation | null = null;
-
-      if (gl) {
-        const compile = (type: number, src: string) => {
-          const s = gl.createShader(type);
-          if (!s) return null;
-          gl.shaderSource(s, src);
-          gl.compileShader(s);
-          if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-            gl.deleteShader(s);
-            return null;
-          }
-          return s;
-        };
-
-        const vs = compile(gl.VERTEX_SHADER, VERT_SRC);
-        const fs = compile(
-          gl.FRAGMENT_SHADER,
-          isMobile ? FRAG_SRC_MOBILE : FRAG_SRC_DESKTOP
-        );
-        const prog = gl.createProgram();
-        if (vs && fs && prog) {
-          gl.attachShader(prog, vs);
-          gl.attachShader(prog, fs);
-          gl.linkProgram(prog);
-          if (gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-            gl.useProgram(prog);
-            const buf = gl.createBuffer();
-            gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-            gl.bufferData(
-              gl.ARRAY_BUFFER,
-              new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
-              gl.STATIC_DRAW
-            );
-            const posLoc = gl.getAttribLocation(prog, "a_pos");
-            gl.enableVertexAttribArray(posLoc);
-            gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
-            timeLoc = gl.getUniformLocation(prog, "u_time");
-            resLoc = gl.getUniformLocation(prog, "u_res");
-          }
-        }
+    const resize = () => {
+      const rect = container.getBoundingClientRect();
+      cssW = Math.max(1, Math.round(rect.width));
+      cssH = Math.max(1, Math.round(rect.height));
+      isMobile = window.innerWidth < 768;
+      // Crisp native resolution without killing mobile GPU
+      const dpr = isMobile ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.5);
+      const cw = Math.max(1, Math.round(cssW * dpr));
+      const ch = Math.max(1, Math.round(cssH * dpr));
+      if (canvas.width !== cw || canvas.height !== ch) {
+        canvas.width = cw;
+        canvas.height = ch;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
+    };
+    resize();
 
-      let prevNow = performance.now();
-
-      const drawFrame = (now: number) => {
-        if (disposed) return;
-        rafId = requestAnimationFrame(drawFrame);
-        if (!isVisible || !isTabActive || now - lastDraw < minFrameMs) return;
-
-        const dt = Math.min(0.08, Math.max(0.001, (now - prevNow) * 0.001));
-        prevNow = now;
-        lastDraw = now;
-        const t = (now - startTime) * 0.001;
-
-        if (gl && timeLoc && resLoc) {
-          gl.clearColor(0, 0, 0, 0);
-          gl.clear(gl.COLOR_BUFFER_BIT);
-          gl.uniform1f(timeLoc, t);
-          gl.uniform2f(resLoc, glCanvas.width, glCanvas.height);
-          gl.drawArrays(gl.TRIANGLES, 0, 6);
-        }
-
-        if (sctx) {
-          sctx.clearRect(0, 0, cssW, cssH);
-          sctx.globalCompositeOperation = "lighter";
-
-          for (let i = 0; i < sparks.length; i++) {
-            const p = sparks[i];
-            p.life += dt;
-            if (p.life >= p.maxLife || p.y < -8) {
-              sparks[i] = spawnSpark(false);
-              continue;
-            }
-            p.x += (p.vx + Math.sin(t * 3.2 + p.phase) * 20) * dt;
-            p.y += p.vy * dt;
-
-            const norm = p.life / p.maxLife;
-            const fadeIn = Math.min(1, norm * 4.5);
-            const fadeOut = Math.max(0, 1 - Math.pow(norm, 1.55));
-            const flicker = 0.74 + 0.26 * Math.sin(t * 15 + p.phase * 4);
-            const alpha = fadeIn * fadeOut * flicker;
-            const r = p.size * (1 - norm * 0.42);
-
-            const grad = sctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3.8);
-            if (p.hue > 0.62) {
-              grad.addColorStop(0, `rgba(255, 240, 185, ${alpha})`);
-              grad.addColorStop(0.3, `rgba(255, 168, 45, ${alpha * 0.62})`);
-              grad.addColorStop(1, "rgba(255, 90, 12, 0)");
-            } else {
-              grad.addColorStop(0, `rgba(255, 195, 95, ${alpha})`);
-              grad.addColorStop(0.32, `rgba(245, 102, 18, ${alpha * 0.55})`);
-              grad.addColorStop(1, "rgba(180, 35, 5, 0)");
-            }
-            sctx.fillStyle = grad;
-            sctx.beginPath();
-            sctx.arc(p.x, p.y, r * 3.8, 0, Math.PI * 2);
-            sctx.fill();
-
-            sctx.fillStyle = `rgba(255, 248, 220, ${alpha * 0.9})`;
-            sctx.beginPath();
-            sctx.arc(p.x, p.y, Math.max(0.4, r * 0.55), 0, Math.PI * 2);
-            sctx.fill();
-          }
-          sctx.globalCompositeOperation = "source-over";
-        }
-      };
-
-      rafId = requestAnimationFrame(drawFrame);
-
-      cleanupListeners = () => {
-        observer?.disconnect();
-        document.removeEventListener("visibilitychange", onVisibility);
-        window.removeEventListener("resize", resize);
-      };
+    // Seed organic flame tongues spaced naturally across the full width
+    const makeTongues = (count: number, layer: 0 | 1 | 2): FlameTongue[] => {
+      const list: FlameTongue[] = [];
+      for (let i = 0; i < count; i++) {
+        const baseX = (i + 0.5) / count;
+        const jitter = (Math.random() - 0.5) * (0.7 / count);
+        const hBase = layer === 0 ? 0.55 : layer === 1 ? 0.48 : 0.34;
+        const hVar = layer === 0 ? 0.40 : layer === 1 ? 0.42 : 0.34;
+        list.push({
+          xFrac: Math.max(0.0, Math.min(1.0, baseX + jitter)),
+          width:
+            layer === 0
+              ? 24 + Math.random() * 24
+              : layer === 1
+              ? 16 + Math.random() * 18
+              : 9 + Math.random() * 11,
+          heightFrac: hBase + Math.random() * hVar,
+          speed: 2.2 + Math.random() * 2.8 + layer * 0.7,
+          phase: Math.random() * Math.PI * 2,
+          swayAmp: 6 + Math.random() * 12,
+          layer,
+        });
+      }
+      return list;
     };
 
-    const bootRaf = requestAnimationFrame(() => {
-      initTimer = setTimeout(bootEngine, 0);
+    const backCount = isMobile ? 18 : 42;
+    const midCount = isMobile ? 22 : 52;
+    const frontCount = isMobile ? 18 : 44;
+    const tongues: FlameTongue[] = [
+      ...makeTongues(backCount, 0),
+      ...makeTongues(midCount, 1),
+      ...makeTongues(frontCount, 2),
+    ];
+
+    // Irregular pulsing charcoal coal clusters along the bottom
+    const coalCount = isMobile ? 16 : 36;
+    const coals: CoalCluster[] = Array.from({ length: coalCount }, (_, i) => ({
+      xFrac: (i + 0.3 + Math.random() * 0.4) / coalCount,
+      wFrac: (0.04 + Math.random() * 0.045) * (isMobile ? 1.8 : 1.0),
+      intensity: 0.45 + Math.random() * 0.55,
+      phase: Math.random() * Math.PI * 2,
+    }));
+
+    const sparkCount = isMobile ? 20 : 40;
+    const spawnSpark = (randomY = false): EmberSpark => ({
+      x: Math.random() * cssW,
+      y: randomY ? Math.random() * cssH : cssH * (0.72 + Math.random() * 0.28),
+      vx: (Math.random() - 0.5) * 20,
+      vy: -(24 + Math.random() * 48),
+      size: 0.9 + Math.random() * 1.6,
+      life: randomY ? Math.random() * 1.8 : 0,
+      maxLife: 1.1 + Math.random() * 1.7,
+      phase: Math.random() * Math.PI * 2,
+      hot: Math.random() > 0.42,
     });
+    const sparks: EmberSpark[] = Array.from({ length: sparkCount }, () =>
+      spawnSpark(true)
+    );
+
+    // Draw one organic curling flame tongue with real Bezier taper & vertical blackbody gradient
+    const drawTongue = (f: FlameTongue, t: number) => {
+      const cx = f.xFrac * cssW;
+      const pulse =
+        0.74 +
+        0.26 *
+          Math.sin(t * f.speed + f.phase) *
+          (0.65 + 0.35 * Math.cos(t * f.speed * 1.73 + f.phase * 1.3));
+      const h = cssH * f.heightFrac * pulse;
+      if (h < 10) return;
+
+      const baseY = cssH + 6;
+      const tipY = baseY - h;
+      const sway1 = Math.sin(t * f.speed * 0.72 + f.phase) * f.swayAmp;
+      const sway2 = Math.cos(t * f.speed * 1.18 + f.phase * 2.1) * (f.swayAmp * 0.65);
+      const tipX = cx + sway1 + sway2 * 0.45;
+      const hw = f.width * (0.85 + 0.22 * pulse);
+
+      ctx.beginPath();
+      ctx.moveTo(cx - hw, baseY);
+      ctx.bezierCurveTo(
+        cx - hw * 0.92,
+        baseY - h * 0.38,
+        tipX - hw * 0.36 + sway2 * 0.35,
+        baseY - h * 0.74,
+        tipX,
+        tipY
+      );
+      ctx.bezierCurveTo(
+        tipX + hw * 0.36 + sway2 * 0.25,
+        baseY - h * 0.72,
+        cx + hw * 0.92,
+        baseY - h * 0.36,
+        cx + hw,
+        baseY
+      );
+      ctx.closePath();
+
+      const grad = ctx.createLinearGradient(cx, baseY, tipX, tipY);
+      if (f.layer === 0) {
+        grad.addColorStop(0.0, "rgba(185, 28, 4, 0.55)");
+        grad.addColorStop(0.42, "rgba(230, 72, 8, 0.38)");
+        grad.addColorStop(0.78, "rgba(210, 48, 6, 0.14)");
+        grad.addColorStop(1.0, "rgba(120, 14, 2, 0)");
+      } else if (f.layer === 1) {
+        grad.addColorStop(0.0, "rgba(245, 76, 8, 0.68)");
+        grad.addColorStop(0.36, "rgba(255, 136, 18, 0.54)");
+        grad.addColorStop(0.72, "rgba(255, 92, 12, 0.22)");
+        grad.addColorStop(1.0, "rgba(200, 32, 4, 0)");
+      } else {
+        grad.addColorStop(0.0, "rgba(255, 186, 62, 0.72)");
+        grad.addColorStop(0.32, "rgba(255, 224, 128, 0.58)");
+        grad.addColorStop(0.68, "rgba(255, 146, 26, 0.24)");
+        grad.addColorStop(1.0, "rgba(255, 74, 8, 0)");
+      }
+      ctx.fillStyle = grad;
+      ctx.fill();
+    };
+
+    const startTime = performance.now();
+    let prevNow = startTime;
+    let lastDraw = 0;
+    const minFrameMs = isMobile ? 28 : 16;
+
+    const render = (now: number, force = false) => {
+      const dt = Math.min(0.06, Math.max(0.001, (now - prevNow) * 0.001));
+      if (!force && now - lastDraw < minFrameMs) return;
+      prevNow = now;
+      lastDraw = now;
+      const t = (now - startTime) * 0.001;
+
+      ctx.clearRect(0, 0, cssW, cssH);
+      ctx.globalCompositeOperation = "lighter";
+
+      // 1. Irregular pulsing charcoal ember bed (no flat straight bar!)
+      for (let i = 0; i < coals.length; i++) {
+        const c = coals[i];
+        const pulse = 0.65 + 0.35 * Math.sin(t * 2.8 + c.phase);
+        const rx = cssW * c.wFrac;
+        const ry = 18 + pulse * 14;
+        const x = c.xFrac * cssW;
+        const y = cssH + 2;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, Math.max(rx, ry));
+        g.addColorStop(0, `rgba(255, 118, 22, ${0.42 * c.intensity * pulse})`);
+        g.addColorStop(0.45, `rgba(198, 42, 6, ${0.22 * c.intensity * pulse})`);
+        g.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2. Three depth-layered curling flame tongues
+      for (let i = 0; i < tongues.length; i++) {
+        drawTongue(tongues[i], t);
+      }
+
+      // 3. Rising glowing sparks & embers
+      for (let i = 0; i < sparks.length; i++) {
+        const p = sparks[i];
+        if (!force) p.life += dt;
+        if (p.life >= p.maxLife || p.y < -6) {
+          sparks[i] = spawnSpark(false);
+          continue;
+        }
+        if (!force) {
+          p.x += (p.vx + Math.sin(t * 3.4 + p.phase) * 20) * dt;
+          p.y += p.vy * dt;
+        }
+        const norm = p.life / p.maxLife;
+        const fadeIn = Math.min(1, norm * 4.5);
+        const fadeOut = Math.max(0, 1 - Math.pow(norm, 1.55));
+        const flicker = 0.72 + 0.28 * Math.sin(t * 16 + p.phase * 4);
+        const alpha = fadeIn * fadeOut * flicker;
+        const r = p.size * (1 - norm * 0.42);
+
+        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3.6);
+        if (p.hot) {
+          g.addColorStop(0, `rgba(255, 245, 200, ${alpha})`);
+          g.addColorStop(0.32, `rgba(255, 162, 42, ${alpha * 0.62})`);
+          g.addColorStop(1, "rgba(255, 76, 8, 0)");
+        } else {
+          g.addColorStop(0, `rgba(255, 188, 84, ${alpha})`);
+          g.addColorStop(0.38, `rgba(235, 86, 14, ${alpha * 0.50})`);
+          g.addColorStop(1, "rgba(160, 28, 4, 0)");
+        }
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r * 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.globalCompositeOperation = "source-over";
+    };
+
+    // Draw Frame 1 SYNCHRONOUSLY at 0ms so there is ZERO wait on refresh!
+    render(startTime, true);
+
+    const loop = (now: number) => {
+      if (disposed) return;
+      rafId = requestAnimationFrame(loop);
+      if (!isVisible || !isTabActive) return;
+      render(now, false);
+    };
+    rafId = requestAnimationFrame(loop);
+
+    const observer =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            (entries) => {
+              isVisible = entries[0]?.isIntersecting ?? true;
+            },
+            { threshold: 0.02 }
+          )
+        : null;
+    observer?.observe(container);
+
+    const onVisibility = () => {
+      isTabActive = document.visibilityState === "visible";
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("resize", resize);
 
     return () => {
       disposed = true;
-      cancelAnimationFrame(bootRaf);
-      if (initTimer) clearTimeout(initTimer);
       cancelAnimationFrame(rafId);
-      cleanupListeners?.();
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("resize", resize);
     };
   }, []);
 
@@ -448,41 +314,18 @@ export default function HeroFireBase() {
       aria-hidden="true"
       className="relative w-full h-28 sm:h-28 lg:h-[132px] bg-transparent overflow-hidden pointer-events-none select-none z-10"
     >
-      {/* Layer 1: Instant-on 0ms CSS glowing ember bed (zero GPU blur cost) */}
+      {/* Subtle deep-ember ambient backing (zero flat orange/yellow stripe!) */}
       <div
-        className="absolute inset-x-0 bottom-0 h-full opacity-95"
+        className="absolute inset-x-0 bottom-0 h-full opacity-70"
         style={{
           background:
-            "linear-gradient(to top, rgba(10,10,11,0.92) 0%, rgba(205,58,10,0.52) 22%, rgba(255,126,24,0.32) 48%, rgba(255,168,54,0.10) 74%, transparent 100%)",
+            "radial-gradient(ellipse 95% 58% at 50% 100%, rgba(210,58,8,0.28) 0%, rgba(120,22,4,0.12) 48%, transparent 82%)",
         }}
       />
 
-      {/* Layer 2: Wide zero-blur ambient optical heat bloom */}
-      <div
-        className="absolute inset-x-0 bottom-0 h-full mix-blend-screen opacity-80"
-        style={{
-          background:
-            "radial-gradient(ellipse 92% 76% at 50% 100%, rgba(255,122,22,0.50) 0%, rgba(215,58,10,0.24) 48%, transparent 82%)",
-        }}
-      />
-
-      {/* Layer 3: Multi-layer procedural WebGL fire (fast 3-octave shader on mobile, full 5-octave on desktop) */}
+      {/* Instant-0ms procedural multi-layer curling flame & spark canvas */}
       <canvas
-        ref={glCanvasRef}
-        className="absolute inset-0 w-full h-full mix-blend-screen"
-        style={{
-          transform: "translateZ(0)",
-          filter: "contrast(1.10) saturate(1.18)",
-          WebkitMaskImage:
-            "linear-gradient(to top, transparent 0%, #000 12%, #000 68%, transparent 100%)",
-          maskImage:
-            "linear-gradient(to top, transparent 0%, #000 12%, #000 68%, transparent 100%)",
-        }}
-      />
-
-      {/* Layer 4: Live rising glowing sparks & drifting embers */}
-      <canvas
-        ref={sparksCanvasRef}
+        ref={canvasRef}
         className="absolute inset-0 w-full h-full mix-blend-screen"
         style={{
           transform: "translateZ(0)",
@@ -493,12 +336,12 @@ export default function HeroFireBase() {
         }}
       />
 
-      {/* Layer 5: Seamless bottom melt into #0a0a0b (zero harsh cutoff edge) */}
+      {/* Seamless dark melt into #0a0a0b so there is ZERO harsh horizontal edge */}
       <div
-        className="absolute inset-x-0 bottom-0 h-10 sm:h-12 pointer-events-none"
+        className="absolute inset-x-0 bottom-0 h-8 sm:h-10 pointer-events-none"
         style={{
           background:
-            "linear-gradient(to top, #0a0a0b 0%, rgba(10,10,11,0.55) 36%, transparent 100%)",
+            "linear-gradient(to top, #0a0a0b 0%, rgba(10,10,11,0.52) 40%, transparent 100%)",
         }}
       />
     </div>

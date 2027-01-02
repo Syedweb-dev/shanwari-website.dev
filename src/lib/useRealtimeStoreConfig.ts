@@ -65,7 +65,7 @@ export function useRealtimeStoreConfig({
           setCategories(bundle.categories);
         }
         if (setProducts && bundle.products.length > 0) {
-          setProducts(bundle.products);
+          setProducts(bundle.products.filter((item) => item.is_available !== false));
         }
       } catch {
         // ignore transient network errors

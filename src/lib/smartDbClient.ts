@@ -119,10 +119,32 @@ export async function fetchBundledCatalog(options?: {
 }): Promise<PublicCatalogBundle | null> {
   if (!isSupabaseConfigured) return null;
 
-  if (!lastCatalogEtag && typeof localStorage !== "undefined") {
-    const meta = readPersistedEtagMeta();
-    if (meta.etag) lastCatalogEtag = meta.etag;
-    if (!lastCatalogFetchAt && meta.ts) lastCatalogFetchAt = meta.ts;
+  if (typeof localStorage !== "undefined") {
+    if (!lastCatalogBundle) {
+      try {
+        const rawSnap = localStorage.getItem("shinwari_catalog_cache_v1");
+        if (rawSnap) {
+          const parsed = JSON.parse(rawSnap) as Partial<PublicCatalogBundle>;
+          if (parsed && (parsed.settings || Array.isArray(parsed.products))) {
+            lastCatalogBundle = {
+              settings: parsed.settings ?? null,
+              sla: parsed.sla ?? null,
+              categories: Array.isArray(parsed.categories) ? parsed.categories : [],
+              products: Array.isArray(parsed.products) ? parsed.products : [],
+              server_ts: typeof parsed.server_ts === "number" ? parsed.server_ts : Math.floor(Date.now() / 1000),
+              source: "edge_304",
+            };
+          }
+        }
+      } catch {
+        // ignore corrupt snapshot
+      }
+    }
+    if (!lastCatalogEtag) {
+      const meta = readPersistedEtagMeta();
+      if (meta.etag) lastCatalogEtag = meta.etag;
+      if (!lastCatalogFetchAt && meta.ts) lastCatalogFetchAt = meta.ts;
+    }
   }
 
   const minInterval = options?.minIntervalMs ?? 15_000;
@@ -140,7 +162,7 @@ export async function fetchBundledCatalog(options?: {
     if (typeof window !== "undefined") {
       try {
         const headers: Record<string, string> = {};
-        if (lastCatalogEtag && !options?.forceEdgeCheck) {
+        if (lastCatalogEtag && lastCatalogBundle && !options?.forceEdgeCheck) {
           headers["If-None-Match"] = lastCatalogEtag;
         }
         const res = await fetch("/api/catalog", {
