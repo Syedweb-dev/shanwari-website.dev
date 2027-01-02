@@ -25,6 +25,11 @@ export default function RootLayout({
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://res.cloudinary.com" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://res.cloudinary.com" />
+        <link rel="preconnect" href="https://paupisuqegnbysxmuhgq.supabase.co" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://paupisuqegnbysxmuhgq.supabase.co" />
+        <link rel="preload" as="image" href="/images/bg-charcoal-stage.jpg" />
         <link
           rel="preload"
           as="style"

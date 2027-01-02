@@ -84,9 +84,34 @@ export class MicroBatcher<T> {
 /* 3. Smart Bundled Catalog Fetcher (ETag + Edge Gateway + RPC + Fallback)    */
 /*    Guarantees zero breakage while cutting DB calls by 75%–99%.             */
 /* -------------------------------------------------------------------------- */
+const ETAG_LS_KEY = "shinwari_catalog_etag_v1";
 let lastCatalogEtag: string | null = null;
 let lastCatalogBundle: PublicCatalogBundle | null = null;
 let lastCatalogFetchAt = 0;
+
+function readPersistedEtagMeta(): { etag: string | null; ts: number } {
+  if (typeof localStorage === "undefined") return { etag: null, ts: 0 };
+  try {
+    const raw = localStorage.getItem(ETAG_LS_KEY);
+    if (!raw) return { etag: null, ts: 0 };
+    const parsed = JSON.parse(raw) as { etag?: string; ts?: number };
+    return {
+      etag: typeof parsed.etag === "string" ? parsed.etag : null,
+      ts: typeof parsed.ts === "number" ? parsed.ts : 0,
+    };
+  } catch {
+    return { etag: null, ts: 0 };
+  }
+}
+
+function writePersistedEtagMeta(etag: string | null, ts: number): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(ETAG_LS_KEY, JSON.stringify({ etag, ts }));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 export async function fetchBundledCatalog(options?: {
   minIntervalMs?: number;
@@ -94,7 +119,13 @@ export async function fetchBundledCatalog(options?: {
 }): Promise<PublicCatalogBundle | null> {
   if (!isSupabaseConfigured) return null;
 
-  const minInterval = options?.minIntervalMs ?? 5_000;
+  if (!lastCatalogEtag && typeof localStorage !== "undefined") {
+    const meta = readPersistedEtagMeta();
+    if (meta.etag) lastCatalogEtag = meta.etag;
+    if (!lastCatalogFetchAt && meta.ts) lastCatalogFetchAt = meta.ts;
+  }
+
+  const minInterval = options?.minIntervalMs ?? 15_000;
   const now = Date.now();
   if (
     !options?.forceEdgeCheck &&
@@ -120,6 +151,7 @@ export async function fetchBundledCatalog(options?: {
 
         if (res.status === 304 && lastCatalogBundle) {
           lastCatalogFetchAt = Date.now();
+          writePersistedEtagMeta(lastCatalogEtag, lastCatalogFetchAt);
           return { ...lastCatalogBundle, source: "edge_304" };
         }
 
@@ -143,6 +175,7 @@ export async function fetchBundledCatalog(options?: {
           lastCatalogEtag = etag;
           lastCatalogBundle = bundle;
           lastCatalogFetchAt = Date.now();
+          writePersistedEtagMeta(etag, lastCatalogFetchAt);
           return bundle;
         }
       } catch {

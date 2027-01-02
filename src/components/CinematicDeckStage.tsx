@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { Product, SiteSettings, SlaSettings } from "@/lib/types";
 import { formatRs } from "@/lib/utils";
-import { handleSmartImageError } from "@/lib/loadBalancerEngine";
+import { handleSmartImageError, optimizeCdnImageUrl } from "@/lib/loadBalancerEngine";
 import HeroFireBase from "./HeroFireBase";
 import StatsStrip from "./StatsStrip";
 
@@ -570,10 +570,12 @@ export default function CinematicDeckStage({
   }, [heroImages]);
 
   const [slideIdx, setSlideIdx] = useState(0);
+  const [hasSlid, setHasSlid] = useState(false);
 
   useEffect(() => {
     if (slides.length <= 1) return;
     const t = setInterval(() => {
+      setHasSlid(true);
       setSlideIdx((prev) => (prev + 1) % slides.length);
     }, 5200);
     return () => clearInterval(t);
@@ -589,15 +591,15 @@ export default function CinematicDeckStage({
       {/* 1. Hero Section + Full Glowing Fire Base */}
       <section className="relative w-full bg-[#0a0a0b]">
         <div className="relative min-h-[84svh] sm:h-[92vh] sm:min-h-[620px] sm:max-h-[880px] w-full flex flex-col justify-center overflow-hidden">
-          <AnimatePresence mode="sync">
+          <AnimatePresence initial={false} mode="sync">
             <motion.img
               key={`${slides[slideIdx]}-${slideIdx}`}
-              src={slides[slideIdx]}
+              src={optimizeCdnImageUrl(slides[slideIdx], 1280)}
               alt={hotelName}
-              initial={{ opacity: 0, scale: 1.05 }}
-              animate={{ opacity: 0.78, scale: 1 }}
+              initial={hasSlid ? { opacity: 0, scale: 1.04 } : false}
+              animate={{ opacity: 0.82, scale: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 1.1, ease: "easeInOut" }}
+              transition={{ duration: hasSlid ? 0.95 : 0, ease: "easeInOut" }}
               loading="eager"
               decoding="async"
               fetchPriority={slideIdx === 0 ? "high" : "auto"}
@@ -644,7 +646,7 @@ export default function CinematicDeckStage({
                   <button
                     key={i}
                     type="button"
-                    onClick={() => setSlideIdx(i)}
+                    onClick={() => { setHasSlid(true); setSlideIdx(i); }}
                     aria-label={`Slide ${i + 1}`}
                     className={`h-1.5 rounded-full transition-all ${
                       i === slideIdx
