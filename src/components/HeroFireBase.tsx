@@ -11,11 +11,9 @@ const VERT_SRC = `
   }
 `;
 
-// v139 Photorealistic Balanced Charcoal Fire (same lush procedural FBM look on Mobile + Laptop)
-// - 4-octave rotated domain-warped FBM: compiles fast (~25ms), smooth 60fps on mobile & desktop
-// - True aspect ratio scaling: crisp organic curling flames on narrow phones AND wide laptops
-// - Balanced amber-orange-crimson-gold blackbody curve (NOT too yellow, NOT too red)
-// - Real dark gaps between flame tongues (NO flat horizontal bar, NO plastic triangles)
+// Exact photorealistic multi-layer domain-warped charcoal fire shader (v133 look, tuned height for v140)
+// Combines: back volumetric ember sheet, mid turbulent flames, front incandescent tongues,
+// glowing coal bed, subtle smoke haze, and photographic blackbody bloom.
 const FRAG_SRC = `
   precision mediump float;
   varying vec2 v_uv;
@@ -42,91 +40,96 @@ const FRAG_SRC = `
   const mat2 ROT = mat2(0.80, 0.60, -0.60, 0.80);
   float fbm(vec2 p) {
     float v = 0.0;
-    float a = 0.52;
-    for (int i = 0; i < 4; i++) {
+    float a = 0.5;
+    for (int i = 0; i < 5; i++) {
       v += a * noise(p);
-      p = ROT * p * 2.03 + vec2(1.7, 9.2);
+      p = ROT * p * 2.04 + vec2(1.7, 9.2);
       a *= 0.5;
     }
     return v;
   }
 
-  // Balanced photographic charcoal fire palette (rich mixture of crimson, deep orange & warm gold)
-  vec3 fireColor(float t) {
+  vec3 blackbody(float t) {
     t = clamp(t, 0.0, 1.0);
-    vec3 c0 = vec3(0.05, 0.005, 0.002); // dark soot
-    vec3 c1 = vec3(0.46, 0.045, 0.008); // deep burnt crimson
-    vec3 c2 = vec3(0.92, 0.24,  0.018); // rich fiery orange
-    vec3 c3 = vec3(1.00, 0.52,  0.075); // warm amber
-    vec3 c4 = vec3(1.00, 0.78,  0.30);  // soft golden core (never harsh yellow-white)
+    vec3 c0 = vec3(0.06, 0.006, 0.002);
+    vec3 c1 = vec3(0.55, 0.05, 0.005);
+    vec3 c2 = vec3(0.95, 0.24, 0.015);
+    vec3 c3 = vec3(1.00, 0.58, 0.07);
+    vec3 c4 = vec3(1.00, 0.86, 0.42);
+    vec3 c5 = vec3(1.00, 0.97, 0.84);
 
-    vec3 col = mix(c0, c1, smoothstep(0.00, 0.24, t));
-    col = mix(col, c2, smoothstep(0.20, 0.48, t));
-    col = mix(col, c3, smoothstep(0.46, 0.76, t));
-    col = mix(col, c4, smoothstep(0.74, 1.00, t));
+    vec3 col = mix(c0, c1, smoothstep(0.00, 0.22, t));
+    col = mix(col, c2, smoothstep(0.20, 0.45, t));
+    col = mix(col, c3, smoothstep(0.42, 0.68, t));
+    col = mix(col, c4, smoothstep(0.65, 0.88, t));
+    col = mix(col, c5, smoothstep(0.85, 1.00, t));
     return col;
   }
 
-  // Single organic domain-warped flame sheet with natural dark gaps between tongues
-  float flameSheet(vec2 uv, float aspect, float t, float freqX, float freqY, float speed, float seed) {
-    vec2 p = vec2(uv.x * aspect * freqX + seed * 4.7, uv.y * freqY - t * speed);
-    // Rising convective curl warp
-    vec2 warp = vec2(
-      fbm(p * 1.1 + vec2(0.0, -t * 0.35 + seed)) - 0.5,
-      fbm(p * 1.2 + vec2(3.7, -t * 0.28 - seed)) - 0.5
-    );
-    float n = fbm(p + warp * vec2(1.35, 0.85));
+  float flameLayer(vec2 uv, float aspect, float t, float scaleX, float scaleY, float speed, float seed, float heightBias, float sharpness) {
+    vec2 p = vec2(uv.x * aspect * scaleX + seed * 7.3, uv.y * scaleY - t * speed);
 
-    // Irregular height envelope across width creates real tongues & dark valleys
-    float peakWave = 0.62
-      + 0.24 * sin(uv.x * aspect * 2.1 + t * 0.85 + seed)
-      + 0.14 * cos(uv.x * aspect * 4.7 - t * 1.35 + seed * 2.3);
-    float heightMask = 1.0 - smoothstep(0.02, peakWave, uv.y);
+    vec2 warp1 = vec2(
+      fbm(p * 1.15 + vec2(0.0, -t * 0.45 + seed)),
+      fbm(p * 1.25 + vec2(5.2, -t * 0.35 - seed))
+    ) - 0.5;
 
-    // Stronger noise breakup higher up so flame tips curl & separate organically
-    float turbulence = mix(0.55, 1.15, uv.y);
-    float shape = heightMask * 1.05 + (n - 0.50) * turbulence * 1.12;
-    return smoothstep(0.20, 0.86, shape);
+    vec2 p2 = p + warp1 * vec2(1.45, 0.95);
+    float n = fbm(p2 * vec2(1.8, 1.35) + vec2(0.0, -t * speed * 0.55));
+    float detail = fbm(p2 * vec2(3.6, 2.8) + vec2(warp1.x * 2.2, -t * speed * 0.9));
+
+    float vertical = 1.0 - pow(clamp(uv.y, 0.0, 1.0), heightBias);
+    float wave = 0.86 + 0.14 * sin(uv.x * aspect * 2.4 + t * 1.9 + seed * 3.1)
+                      + 0.10 * sin(uv.x * aspect * 5.7 - t * 2.7 + seed * 1.7);
+
+    float raw = vertical * wave * 1.28 + (n * 0.68 + detail * 0.32 - 0.48) * (0.65 + 0.65 * uv.y);
+    float shaped = smoothstep(0.18, 0.98, raw);
+    return pow(clamp(shaped, 0.0, 1.0), sharpness);
   }
 
   void main() {
     vec2 uv = v_uv;
-    float aspect = u_res.x / max(u_res.y, 1.0);
+    // Allow natural narrow aspect on mobile (min 1.8) so flames look crisp & tall on phones too
+    float aspect = clamp(u_res.x / max(u_res.y, 1.0), 1.8, 15.0);
     float t = u_time;
 
-    // Seamless vertical melt at bottom and top
-    float bottomFade = smoothstep(0.0, 0.13, uv.y);
-    float topFade = 1.0 - smoothstep(0.68, 1.0, uv.y);
+    float bottomSoft = smoothstep(0.0, 0.035, uv.y);
+    float topFade = 1.0 - smoothstep(0.72, 1.0, uv.y);
 
-    // 2 overlapping organic flame sheets for volumetric depth & translucency
-    float back  = flameSheet(uv, aspect, t, 1.15, 2.0, 1.15, 1.3);
-    float front = flameSheet(uv, aspect, t, 1.95, 2.7, 1.85, 5.7);
+    float backFlame  = flameLayer(uv, aspect, t, 1.05, 1.75, 1.15, 1.0, 0.78, 1.45);
+    float midFlame   = flameLayer(uv, aspect, t, 1.55, 2.25, 1.65, 3.7, 0.95, 1.70);
+    float frontFlame = flameLayer(uv, aspect, t, 2.35, 2.95, 2.25, 8.2, 1.22, 2.15);
 
-    // Irregular live charcoal ember bed along base
-    float coalN = fbm(vec2(uv.x * aspect * 3.8, t * 0.22));
-    float coal = pow(1.0 - uv.y, 5.5) * smoothstep(0.28, 0.82, coalN) * 0.95;
+    float coalNoise = fbm(vec2(uv.x * aspect * 5.2, t * 0.28));
+    float coalPulse = 0.78 + 0.22 * sin(t * 3.4 + uv.x * aspect * 6.5 + coalNoise * 4.0);
+    float coalBed = pow(1.0 - clamp(uv.y, 0.0, 1.0), 6.5) * (0.55 + 0.75 * coalNoise) * coalPulse;
 
-    // Depth-weighted photographic heat
-    float energy = clamp(back * 0.58 + front * 0.82 + coal * 0.68, 0.0, 1.15);
+    float combined = backFlame * 0.50 + midFlame * 0.78 + frontFlame * 0.95;
+    float heat = clamp(combined * 0.78 + coalBed * 0.65, 0.0, 1.2);
 
-    vec3 colBack  = fireColor(back * 0.62) * back * 0.92;
-    vec3 colFront = fireColor(front * 0.88 + 0.06) * front * 1.18;
-    vec3 colCoal  = mix(vec3(0.45, 0.05, 0.008), vec3(1.0, 0.42, 0.06), coalN) * coal * 1.10;
+    vec3 colBack  = blackbody(backFlame * 0.52) * backFlame * 0.85;
+    vec3 colMid   = blackbody(midFlame * 0.78 + 0.08) * midFlame * 1.10;
+    vec3 colFront = blackbody(frontFlame * 1.02 + 0.14) * frontFlame * 1.32;
+    vec3 colCoal  = mix(vec3(0.45, 0.04, 0.005), vec3(1.0, 0.42, 0.06), smoothstep(0.25, 0.85, coalNoise)) * coalBed * 1.25;
 
-    // Soft photographic optical bloom scatter around warm tongues
-    float bloom = pow(clamp(back * 0.55 + front * 0.45, 0.0, 1.0), 1.4) * (1.0 - uv.y * 0.65);
-    vec3 bloomCol = vec3(1.0, 0.36, 0.05) * bloom * 0.32;
+    float bloomMask = pow(clamp(backFlame * 0.6 + midFlame * 0.5 + (1.0 - uv.y) * 0.42, 0.0, 1.0), 1.6);
+    vec3 bloomCol = vec3(1.0, 0.36, 0.05) * bloomMask * 0.34;
+    float coreBloom = pow(1.0 - uv.y, 3.2) * (0.5 + 0.5 * midFlame);
+    bloomCol += vec3(1.0, 0.64, 0.16) * coreBloom * 0.22;
 
-    // Gentle Reinhard filmic roll-off so highlights stay rich and NEVER clip flat yellow
-    vec3 finalCol = colBack + colFront + colCoal + bloomCol;
-    finalCol = finalCol / (1.0 + finalCol * 0.48);
+    float smokeNoise = fbm(vec2(uv.x * aspect * 1.8 + sin(t * 0.3 + uv.y * 3.0) * 0.25, uv.y * 2.4 - t * 0.65));
+    float smokeMask = smoothstep(0.32, 0.88, uv.y) * (1.0 - smoothstep(0.84, 1.0, uv.y)) * smoothstep(0.42, 0.78, smokeNoise) * 0.22;
 
-    float alpha = clamp((energy * 0.96 + bloom * 0.28 + coal * 0.45) * bottomFade * topFade, 0.0, 0.96);
-    gl_FragColor = vec4(finalCol * alpha, alpha);
+    vec3 fireCol = colBack + colMid + colFront + colCoal + bloomCol;
+    fireCol = fireCol / (1.0 + fireCol * 0.42);
+    fireCol = mix(fireCol, vec3(0.08, 0.05, 0.04), smokeMask);
+
+    float alpha = clamp((heat * 0.92 + bloomMask * 0.35 + coalBed * 0.75 + smokeMask * 0.65) * bottomSoft * topFade, 0.0, 0.96);
+    gl_FragColor = vec4(fireCol * alpha, alpha);
   }
 `;
 
-interface EmberSpark {
+interface EmberParticle {
   x: number;
   y: number;
   vx: number;
@@ -135,7 +138,7 @@ interface EmberSpark {
   life: number;
   maxLife: number;
   phase: number;
-  hot: boolean;
+  hue: number;
 }
 
 export default function HeroFireBase() {
@@ -150,6 +153,7 @@ export default function HeroFireBase() {
     if (!container || !glCanvas || !sparksCanvas) return;
 
     const isMobile = window.innerWidth < 768;
+
     const gl = glCanvas.getContext("webgl", {
       alpha: true,
       premultipliedAlpha: true,
@@ -159,12 +163,17 @@ export default function HeroFireBase() {
       powerPreference: "low-power",
       preserveDrawingBuffer: false,
     });
+
     const sctx = sparksCanvas.getContext("2d");
 
-    let disposed = false;
     let rafId = 0;
+    let disposed = false;
     let isVisible = true;
     let isTabActive = document.visibilityState === "visible";
+    const startTime = performance.now();
+    const minFrameMs = isMobile ? 38 : 24;
+    let lastDraw = 0;
+
     let cssW = 1;
     let cssH = 1;
 
@@ -173,14 +182,10 @@ export default function HeroFireBase() {
       cssW = Math.max(1, Math.round(rect.width));
       cssH = Math.max(1, Math.round(rect.height));
 
-      // Crisp smooth resolution on both mobile (0.75x) and desktop (1.0x)
-      const glScale = isMobile ? 0.75 : 1.0;
-      const gw = Math.max(1, Math.round(cssW * glScale));
-      const gh = Math.max(1, Math.round(cssH * glScale));
-      if (gl && (glCanvas.width !== gw || glCanvas.height !== gh)) {
-        glCanvas.width = gw;
-        glCanvas.height = gh;
-        gl.viewport(0, 0, gw, gh);
+      if (gl && (glCanvas.width !== cssW || glCanvas.height !== cssH)) {
+        glCanvas.width = cssW;
+        glCanvas.height = cssH;
+        gl.viewport(0, 0, cssW, cssH);
       }
 
       const dpr = Math.min(window.devicePixelRatio || 1, 1.0);
@@ -193,6 +198,39 @@ export default function HeroFireBase() {
       }
     };
     resize();
+
+    const SPARK_COUNT = isMobile ? 28 : 48;
+    const spawnSpark = (randomY = false): EmberParticle => ({
+      x: Math.random() * cssW,
+      y: randomY ? Math.random() * cssH : cssH + Math.random() * 14,
+      vx: (Math.random() - 0.5) * 18,
+      vy: -(24 + Math.random() * 48),
+      size: 0.9 + Math.random() * 1.9,
+      life: randomY ? Math.random() * 2.2 : 0,
+      maxLife: 1.4 + Math.random() * 2.1,
+      phase: Math.random() * Math.PI * 2,
+      hue: Math.random(),
+    });
+    const sparks: EmberParticle[] = Array.from({ length: SPARK_COUNT }, () =>
+      spawnSpark(true)
+    );
+
+    const observer =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            (entries) => {
+              isVisible = entries[0]?.isIntersecting ?? true;
+            },
+            { threshold: 0.02 }
+          )
+        : null;
+    observer?.observe(container);
+
+    const onVisibility = () => {
+      isTabActive = document.visibilityState === "visible";
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("resize", resize);
 
     let timeLoc: WebGLUniformLocation | null = null;
     let resLoc: WebGLUniformLocation | null = null;
@@ -209,6 +247,7 @@ export default function HeroFireBase() {
         }
         return s;
       };
+
       const vs = compile(gl.VERTEX_SHADER, VERT_SRC);
       const fs = compile(gl.FRAGMENT_SHADER, FRAG_SRC);
       const prog = gl.createProgram();
@@ -234,49 +273,12 @@ export default function HeroFireBase() {
       }
     }
 
-    const SPARK_COUNT = isMobile ? 22 : 42;
-    const spawnSpark = (randomY = false): EmberSpark => ({
-      x: Math.random() * cssW,
-      y: randomY ? Math.random() * cssH : cssH * (0.7 + Math.random() * 0.3),
-      vx: (Math.random() - 0.5) * 18,
-      vy: -(22 + Math.random() * 44),
-      size: 0.8 + Math.random() * 1.5,
-      life: randomY ? Math.random() * 2.0 : 0,
-      maxLife: 1.3 + Math.random() * 1.9,
-      phase: Math.random() * Math.PI * 2,
-      hot: Math.random() > 0.45,
-    });
-    const sparks: EmberSpark[] = Array.from({ length: SPARK_COUNT }, () =>
-      spawnSpark(true)
-    );
+    let prevNow = performance.now();
 
-    const observer =
-      typeof IntersectionObserver !== "undefined"
-        ? new IntersectionObserver(
-            (entries) => {
-              isVisible = entries[0]?.isIntersecting ?? true;
-            },
-            { threshold: 0.02 }
-          )
-        : null;
-    observer?.observe(container);
+    const drawFrame = (now: number, force = false) => {
+      if (!force && (!isVisible || !isTabActive || now - lastDraw < minFrameMs)) return;
 
-    const onVisibility = () => {
-      isTabActive = document.visibilityState === "visible";
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("resize", resize);
-
-    const startTime = performance.now();
-    let prevNow = startTime;
-    let lastDraw = 0;
-    const minFrameMs = isMobile ? 33 : 20;
-
-    const draw = (now: number, force = false) => {
-      if (!force && (!isVisible || !isTabActive || now - lastDraw < minFrameMs)) {
-        return;
-      }
-      const dt = Math.min(0.06, Math.max(0.001, (now - prevNow) * 0.001));
+      const dt = Math.min(0.08, Math.max(0.001, (now - prevNow) * 0.001));
       prevNow = now;
       lastDraw = now;
       const t = (now - startTime) * 0.001;
@@ -292,36 +294,46 @@ export default function HeroFireBase() {
       if (sctx) {
         sctx.clearRect(0, 0, cssW, cssH);
         sctx.globalCompositeOperation = "lighter";
+
         for (let i = 0; i < sparks.length; i++) {
           const p = sparks[i];
           if (!force) p.life += dt;
-          if (p.life >= p.maxLife || p.y < -6) {
+          if (p.life >= p.maxLife || p.y < -8) {
             sparks[i] = spawnSpark(false);
             continue;
           }
+
           if (!force) {
-            p.x += (p.vx + Math.sin(t * 3.1 + p.phase) * 18) * dt;
+            p.x += (p.vx + Math.sin(t * 3.2 + p.phase) * 22) * dt;
             p.y += p.vy * dt;
           }
+
           const norm = p.life / p.maxLife;
-          const alpha =
-            Math.min(1, norm * 4.5) *
-            Math.max(0, 1 - Math.pow(norm, 1.5)) *
-            (0.74 + 0.26 * Math.sin(t * 15 + p.phase * 4));
-          const r = p.size * (1 - norm * 0.42);
-          const g = sctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3.8);
-          if (p.hot) {
-            g.addColorStop(0, `rgba(255, 228, 158, ${alpha})`);
-            g.addColorStop(0.32, `rgba(255, 142, 34, ${alpha * 0.58})`);
-            g.addColorStop(1, "rgba(220, 62, 10, 0)");
+          const fadeIn = Math.min(1, norm * 4.5);
+          const fadeOut = Math.max(0, 1 - Math.pow(norm, 1.55));
+          const flicker = 0.72 + 0.28 * Math.sin(t * 16 + p.phase * 4);
+          const alpha = fadeIn * fadeOut * flicker;
+          const r = p.size * (1 - norm * 0.45);
+
+          const grad = sctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 4.2);
+          if (p.hue > 0.65) {
+            grad.addColorStop(0, `rgba(255, 240, 185, ${alpha})`);
+            grad.addColorStop(0.28, `rgba(255, 168, 45, ${alpha * 0.62})`);
+            grad.addColorStop(1, "rgba(255, 90, 12, 0)");
           } else {
-            g.addColorStop(0, `rgba(255, 168, 72, ${alpha})`);
-            g.addColorStop(0.38, `rgba(220, 72, 14, ${alpha * 0.48})`);
-            g.addColorStop(1, "rgba(150, 26, 4, 0)");
+            grad.addColorStop(0, `rgba(255, 195, 95, ${alpha})`);
+            grad.addColorStop(0.32, `rgba(245, 102, 18, ${alpha * 0.55})`);
+            grad.addColorStop(1, "rgba(180, 35, 5, 0)");
           }
-          sctx.fillStyle = g;
+
+          sctx.fillStyle = grad;
           sctx.beginPath();
-          sctx.arc(p.x, p.y, r * 3.8, 0, Math.PI * 2);
+          sctx.arc(p.x, p.y, r * 4.2, 0, Math.PI * 2);
+          sctx.fill();
+
+          sctx.fillStyle = `rgba(255, 248, 220, ${alpha * 0.9})`;
+          sctx.beginPath();
+          sctx.arc(p.x, p.y, Math.max(0.4, r * 0.55), 0, Math.PI * 2);
           sctx.fill();
         }
         sctx.globalCompositeOperation = "source-over";
@@ -329,12 +341,12 @@ export default function HeroFireBase() {
     };
 
     // Draw Frame 1 immediately
-    draw(startTime, true);
+    drawFrame(startTime, true);
 
     const loop = (now: number) => {
       if (disposed) return;
       rafId = requestAnimationFrame(loop);
-      draw(now, false);
+      drawFrame(now, false);
     };
     rafId = requestAnimationFrame(loop);
 
@@ -351,60 +363,54 @@ export default function HeroFireBase() {
     <div
       ref={containerRef}
       aria-hidden="true"
-      className="relative w-full h-28 sm:h-28 lg:h-[132px] bg-transparent overflow-hidden pointer-events-none select-none z-10"
+      className="relative w-full h-32 sm:h-40 lg:h-44 bg-transparent overflow-hidden pointer-events-none select-none z-10"
     >
-      {/* Layer 1: Subtle warm deep-amber ambient halo (zero flat stripe!) */}
+      {/* Layer 1: Dark charcoal grounding shadow so flames pop naturally */}
       <div
-        className="absolute inset-x-0 bottom-0 h-full opacity-55"
+        className="absolute inset-x-0 bottom-0 h-14"
         style={{
           background:
-            "radial-gradient(ellipse 92% 62% at 50% 100%, rgba(225,88,16,0.38) 0%, rgba(155,34,6,0.18) 46%, transparent 82%)",
+            "linear-gradient(to top, rgba(12,6,3,0.90) 0%, rgba(12,6,3,0.42) 55%, transparent 100%)",
         }}
       />
 
-      {/* Layer 2: Photorealistic domain-warped procedural FBM WebGL fire */}
+      {/* Layer 2: Wide ambient optical heat bloom bleeding softly into the hero image */}
+      <div
+        className="absolute inset-x-0 bottom-0 h-full mix-blend-screen opacity-75"
+        style={{
+          background:
+            "radial-gradient(ellipse 85% 65% at 50% 100%, rgba(255,118,22,0.46) 0%, rgba(210,58,10,0.22) 48%, transparent 80%)",
+          filter: "blur(18px)",
+        }}
+      />
+
+      {/* Layer 3: Multi-layer domain-warped WebGL volumetric fire */}
       <canvas
         ref={glCanvasRef}
         className="absolute inset-0 w-full h-full mix-blend-screen"
         style={{
           transform: "translateZ(0)",
-          filter: "contrast(1.08) saturate(1.12)",
-          WebkitMaskImage:
-            "linear-gradient(to top, transparent 0%, #000 12%, #000 68%, transparent 100%)",
-          maskImage:
-            "linear-gradient(to top, transparent 0%, #000 12%, #000 68%, transparent 100%)",
+          filter: "contrast(1.06) saturate(1.12)",
+          WebkitMaskImage: "linear-gradient(to top, #000 55%, transparent 100%)",
+          maskImage: "linear-gradient(to top, #000 55%, transparent 100%)",
         }}
       />
 
-      {/* Layer 3: Soft photographic optical bloom rising from flame core (zero CSS blur lag) */}
+      {/* Layer 4: Secondary soft optical bloom glow over the flame core */}
       <div
-        className="absolute inset-x-0 bottom-0 h-20 sm:h-24 mix-blend-screen opacity-45"
+        className="absolute inset-x-0 -bottom-2 h-16 sm:h-20 mix-blend-screen opacity-60"
         style={{
           background:
-            "radial-gradient(ellipse 80% 70% at 50% 100%, rgba(255,124,28,0.42) 0%, rgba(205,58,10,0.16) 52%, transparent 85%)",
+            "linear-gradient(to top, rgba(255,148,42,0.52) 0%, rgba(235,76,12,0.24) 48%, transparent 100%)",
+          filter: "blur(14px)",
         }}
       />
 
-      {/* Layer 4: Live rising glowing sparks & drifting embers */}
+      {/* Layer 5: Live rising glowing sparks & drifting embers */}
       <canvas
         ref={sparksCanvasRef}
         className="absolute inset-0 w-full h-full mix-blend-screen"
-        style={{
-          transform: "translateZ(0)",
-          WebkitMaskImage:
-            "linear-gradient(to top, transparent 0%, #000 10%, #000 84%, transparent 100%)",
-          maskImage:
-            "linear-gradient(to top, transparent 0%, #000 10%, #000 84%, transparent 100%)",
-        }}
-      />
-
-      {/* Layer 5: Seamless dark melt into #0a0a0b */}
-      <div
-        className="absolute inset-x-0 bottom-0 h-9 sm:h-11 pointer-events-none"
-        style={{
-          background:
-            "linear-gradient(to top, #0a0a0b 0%, rgba(10,10,11,0.52) 38%, transparent 100%)",
-        }}
+        style={{ transform: "translateZ(0)" }}
       />
     </div>
   );
