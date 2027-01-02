@@ -100,8 +100,8 @@ const FRAG_SRC = `
     float t = u_time;
 
     // Subtle organic edge softening at bottom
-    float bottomSoft = smoothstep(0.0, 0.035, uv.y);
-    float topFade = 1.0 - smoothstep(0.72, 1.0, uv.y);
+    float bottomSoft = smoothstep(0.0, 0.22, uv.y);
+    float topFade = 1.0 - smoothstep(0.45, 1.0, uv.y);
 
     // 3 Depth-Layered Flame Sheets
     float backFlame  = flameLayer(uv, aspect, t, 1.05, 1.75, 1.15, 1.0, 0.78, 1.45);
@@ -206,7 +206,7 @@ export default function HeroFireBase() {
         gl.viewport(0, 0, cssW, cssH);
       }
 
-      const dpr = window.innerWidth < 768 ? 0.65 : Math.min(window.devicePixelRatio || 1, 1.0);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.0);
       const sw = Math.max(1, Math.round(cssW * dpr));
       const sh = Math.max(1, Math.round(cssH * dpr));
       if (sparksCanvas.width !== sw || sparksCanvas.height !== sh) {
@@ -218,7 +218,7 @@ export default function HeroFireBase() {
     resize();
 
     // Seed rising sparks/embers
-    const SPARK_COUNT = isMobile ? 26 : 48;
+    const SPARK_COUNT = isMobile ? 22 : 42;
     const spawnSpark = (randomY = false): EmberParticle => ({
       x: Math.random() * cssW,
       y: randomY ? Math.random() * cssH : cssH + Math.random() * 14,
@@ -379,55 +379,60 @@ export default function HeroFireBase() {
     <div
       ref={containerRef}
       aria-hidden="true"
-      className="relative w-full h-36 sm:h-48 lg:h-56 bg-transparent overflow-hidden pointer-events-none select-none z-20"
+      className="relative w-full h-10 sm:h-12 lg:h-14 bg-transparent overflow-hidden pointer-events-none select-none z-10"
     >
-      {/* Layer 1: Dark charcoal grounding shadow so flames pop naturally */}
+      {/* Layer 1: Instant-on 0ms CSS glowing ember bed (visible before WebGL initializes) */}
       <div
-        className="absolute inset-x-0 bottom-0 h-14"
+        className="absolute inset-x-0 bottom-0 h-full opacity-90"
         style={{
           background:
-            "linear-gradient(to top, rgba(12,6,3,0.90) 0%, rgba(12,6,3,0.42) 55%, transparent 100%)",
+            "linear-gradient(to top, rgba(10,10,11,0.92) 0%, rgba(215,68,12,0.46) 28%, rgba(255,138,32,0.26) 54%, transparent 100%)",
         }}
       />
 
-      {/* Layer 2: Wide ambient optical heat bloom bleeding softly into the hero image */}
-      <div
-        className="absolute inset-x-0 bottom-0 h-full mix-blend-screen opacity-75"
-        style={{
-          background:
-            "radial-gradient(ellipse 85% 65% at 50% 100%, rgba(255,118,22,0.46) 0%, rgba(210,58,10,0.22) 48%, transparent 80%)",
-          filter: "blur(18px)",
-        }}
-      />
-
-      {/* Layer 3: Multi-layer domain-warped WebGL volumetric fire */}
+      {/* Layer 2: Multi-layer domain-warped WebGL volumetric fire */}
       <canvas
         ref={glCanvasRef}
         className="absolute inset-0 w-full h-full mix-blend-screen"
         style={{
           transform: "translateZ(0)",
-          filter: "contrast(1.06) saturate(1.12)",
-          WebkitMaskImage: "linear-gradient(to top, #000 55%, transparent 100%)",
-          maskImage: "linear-gradient(to top, #000 55%, transparent 100%)",
+          filter: "contrast(1.08) saturate(1.14)",
+          WebkitMaskImage:
+            "linear-gradient(to top, transparent 0%, #000 22%, #000 68%, transparent 100%)",
+          maskImage:
+            "linear-gradient(to top, transparent 0%, #000 22%, #000 68%, transparent 100%)",
         }}
       />
 
-      {/* Layer 4: Secondary soft optical bloom glow over the flame core */}
+      {/* Layer 3: Soft amber optical rim glow */}
       <div
-        className="hidden sm:block absolute inset-x-0 -bottom-2 h-16 sm:h-20 mix-blend-screen opacity-60"
+        className="absolute inset-x-0 bottom-0 h-full mix-blend-screen opacity-55"
         style={{
           background:
-            "linear-gradient(to top, rgba(255,148,42,0.52) 0%, rgba(235,76,12,0.24) 48%, transparent 100%)",
-          filter: "blur(14px)",
-          animationDuration: "3.4s",
+            "radial-gradient(ellipse 90% 80% at 50% 100%, rgba(255,118,22,0.42) 0%, rgba(210,58,10,0.16) 52%, transparent 85%)",
         }}
       />
 
-      {/* Layer 5: Live rising glowing sparks & drifting embers */}
+      {/* Layer 4: Live rising glowing sparks & drifting embers */}
       <canvas
         ref={sparksCanvasRef}
         className="absolute inset-0 w-full h-full mix-blend-screen"
-        style={{ transform: "translateZ(0)" }}
+        style={{
+          transform: "translateZ(0)",
+          WebkitMaskImage:
+            "linear-gradient(to top, transparent 0%, #000 18%, #000 78%, transparent 100%)",
+          maskImage:
+            "linear-gradient(to top, transparent 0%, #000 18%, #000 78%, transparent 100%)",
+        }}
+      />
+
+      {/* Layer 5: Seamless bottom fade into #0a0a0b so there is ZERO harsh cutoff */}
+      <div
+        className="absolute inset-x-0 bottom-0 h-full pointer-events-none"
+        style={{
+          background:
+            "linear-gradient(to top, #0a0a0b 0%, rgba(10,10,11,0.55) 28%, transparent 100%)",
+        }}
       />
     </div>
   );

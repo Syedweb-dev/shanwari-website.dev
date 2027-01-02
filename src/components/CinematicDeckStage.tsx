@@ -588,7 +588,7 @@ export default function CinematicDeckStage({
     <>
       {/* 1. Hero Section + Full Glowing Fire Base */}
       <section className="relative w-full bg-[#0a0a0b]">
-        <div className="relative min-h-[78svh] sm:h-[90vh] sm:min-h-[580px] sm:max-h-[820px] w-full flex flex-col justify-between overflow-hidden">
+        <div className="relative min-h-[84svh] sm:h-[92vh] sm:min-h-[620px] sm:max-h-[880px] w-full flex flex-col justify-center overflow-hidden">
           <AnimatePresence mode="sync">
             <motion.img
               key={`${slides[slideIdx]}-${slideIdx}`}
@@ -601,13 +601,13 @@ export default function CinematicDeckStage({
               loading="eager"
               decoding="async"
               fetchPriority={slideIdx === 0 ? "high" : "auto"}
-              className="absolute inset-0 h-full w-full object-cover"
+              className="absolute inset-0 h-full w-full object-cover object-center"
             />
           </AnimatePresence>
 
           <div className="absolute inset-0 bg-gradient-to-b from-[#0a0a0b]/70 via-[#0a0a0b]/25 to-[#0a0a0b]/72" />
 
-          <div className="relative z-20 flex-1 flex flex-col items-center justify-start sm:justify-center mx-auto max-w-4xl px-4 sm:px-6 pt-24 sm:pt-24 pb-10 sm:pb-6 text-center">
+          <div className="relative z-20 flex flex-col items-center justify-center mx-auto max-w-4xl px-4 sm:px-6 pt-20 sm:pt-24 pb-14 sm:pb-16 text-center">
             <span className="inline-flex w-fit max-w-[92vw] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0d0d0f]/80 border border-white/25 px-3.5 py-1.5 text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.13em] sm:tracking-[0.2em] text-white backdrop-blur-md shadow-lg">
               <Flame className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
               <span>{promisedMinutes}m Guarantee · Live Charcoal</span>
@@ -657,7 +657,7 @@ export default function CinematicDeckStage({
             )}
           </div>
 
-          <div className="relative z-10 w-full -mt-20 sm:-mt-28 lg:-mt-32">
+          <div className="absolute inset-x-0 bottom-0 z-10 w-full pointer-events-none">
             <HeroFireBase />
           </div>
         </div>
