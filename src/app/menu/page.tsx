@@ -316,14 +316,18 @@ export default function FullMenuPage() {
       {isDark && (
         <>
           <img
-            src="/images/bg-marquee-menu.jpg"
+            src="/images/bg-marquee-deals.jpg"
             alt=""
             aria-hidden="true"
-            className="pointer-events-none fixed inset-0 h-full w-full object-cover opacity-[0.18]"
+            className="pointer-events-none fixed inset-0 h-full w-full object-cover opacity-[0.58] sm:opacity-[0.65] brightness-110"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none fixed inset-0 bg-gradient-to-b from-[#0a0a0b]/80 via-[#0a0a0b]/85 to-[#0a0a0b]"
+            className="pointer-events-none fixed inset-0 bg-gradient-to-b from-[#0a0a0b]/60 via-[#0a0a0b]/36 to-[#0a0a0b]/70"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,214,150,0.08)_0%,transparent_65%)]"
           />
         </>
       )}
@@ -597,7 +601,7 @@ export default function FullMenuPage() {
                       </p>
                     )}
 
-                    <div className="pt-3 flex items-center justify-center gap-2.5">
+                    <div className="pt-3 flex items-center justify-center gap-4">
                       <button
                         type="button"
                         onClick={(e) => {
@@ -606,7 +610,7 @@ export default function FullMenuPage() {
                         }}
                         className="inline-flex items-center gap-1.5 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 px-5 py-2.5 text-xs font-extrabold shadow-lg transition hover:scale-105 active:scale-95"
                       >
-                        <span>Order Now</span>
+                        <span>Book Now</span>
                         <ArrowRight className="h-3.5 w-3.5" />
                       </button>
                       <button
@@ -615,10 +619,10 @@ export default function FullMenuPage() {
                           e.stopPropagation();
                           openDetails(item);
                         }}
-                        className={`inline-flex items-center rounded-full px-4 py-2.5 text-xs font-bold border transition ${
+                        className={`text-xs font-semibold underline underline-offset-4 transition ${
                           isDark
-                            ? "border-white/25 text-zinc-100 hover:bg-white/10"
-                            : "border-zinc-300 text-zinc-800 hover:bg-zinc-100"
+                            ? "text-white/90 hover:text-white decoration-white/60 hover:decoration-white"
+                            : "text-zinc-800 hover:text-zinc-950 decoration-zinc-500"
                         }`}
                       >
                         View Details

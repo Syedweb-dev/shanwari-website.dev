@@ -7,7 +7,6 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Flame,
   Search,
   Sparkles,
@@ -365,32 +364,29 @@ function ProductMarqueeSection({
             </div>
           )}
 
-          {/* Details smoothly reveal ONLY while paused/hovered/held */}
-          <div
-            className={`w-full overflow-hidden transition-all duration-300 ease-out ${
-              isActive ? "max-h-24 opacity-100 mt-2.5" : "max-h-0 opacity-0 mt-0"
-            }`}
-          >
-            <p className="text-xs text-zinc-200 leading-relaxed line-clamp-2 px-1 drop-shadow">
-              {item.desc}
-            </p>
-            <div className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-300">
-              <Clock className="h-3 w-3" />
-              <span>Ready in ~{item.prepMinutes} min</span>
-            </div>
+          <div className="mt-4 flex items-center justify-center gap-4">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (item.product) onOrder(item.product);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 px-5 py-2.5 text-xs sm:text-sm font-extrabold tracking-tight shadow-[0_10px_28px_rgba(0,0,0,0.62)] transition-transform duration-200 hover:scale-105 active:scale-95"
+            >
+              <span>Book Now</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (item.product) onOrder(item.product);
+              }}
+              className="text-xs sm:text-[13px] font-semibold text-white/90 hover:text-white underline underline-offset-4 decoration-white/60 hover:decoration-white transition drop-shadow"
+            >
+              View Details
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              if (item.product) onOrder(item.product);
-            }}
-            className="mt-4 inline-flex items-center gap-2 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 px-6 py-2.5 text-xs sm:text-sm font-extrabold tracking-tight shadow-[0_10px_28px_rgba(0,0,0,0.65)] transition-transform duration-200 hover:scale-105 active:scale-95"
-          >
-            <span>Order Now</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
         </div>
       </div>
     );
@@ -401,22 +397,22 @@ function ProductMarqueeSection({
       id={id}
       className="relative w-full overflow-hidden bg-[#0a0a0b] border-t border-white/[0.08] py-16 sm:py-24"
     >
-      {/* Rich Custom-Generated Ambient Background Image */}
+      {/* Bright Clear Ambient Background Image with Soft Warm Lighting */}
       <img
         src={bgImage}
         alt=""
         aria-hidden="true"
         loading="lazy"
         decoding="async"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.50] sm:opacity-[0.56] scale-[1.02]"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.78] sm:opacity-[0.86] scale-[1.02] brightness-110 contrast-105"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0a0a0b]/85 via-[#0a0a0b]/42 to-[#0a0a0b]/88"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0a0a0b]/58 via-[#0a0a0b]/22 to-[#0a0a0b]/60"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,rgba(10,10,11,0.72)_85%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,214,150,0.06)_0%,rgba(10,10,11,0.45)_88%)]"
       />
 
       {/* Big Centered Heading + Live Search Bar + Arrow Controls */}
@@ -678,7 +674,7 @@ export default function CinematicDeckStage({
         id="menu"
         stepNumber="01"
         heading="Full Kitchen Menu"
-        subtitle="Hover or hold any dish to pause & view details — drag or use arrows to glide."
+        subtitle="Drag or use arrows to browse — tap Book Now or View Details on any dish."
         bgImage="/images/bg-marquee-menu.jpg"
         searchPlaceholder="Search karahi, tikka, korma..."
         products={menuProducts}
