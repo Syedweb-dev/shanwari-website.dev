@@ -216,6 +216,18 @@ export default function HomePage() {
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [viewAllMenu, setViewAllMenu] = useState(false);
+  const [belowFoldReady, setBelowFoldReady] = useState(false);
+
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | null = null;
+    const raf = requestAnimationFrame(() => {
+      t = setTimeout(() => setBelowFoldReady(true), 180);
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      if (t) clearTimeout(t);
+    };
+  }, []);
 
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [selectedDeal, setSelectedDeal] = useState<Product | null>(null);
@@ -308,7 +320,10 @@ export default function HomePage() {
       }
     };
 
-    loadData();
+    const fetchTimer = setTimeout(() => {
+      loadData();
+    }, 80);
+    return () => clearTimeout(fetchTimer);
   }, []);
 
   const triggerKitchenDispatch = (product: Product) => {
@@ -647,7 +662,7 @@ export default function HomePage() {
         onOpenDealsDrawer={() => setDealsDrawerOpen(true)}
       />
 
-      <DeliveryGuaranteeShowcase sla={sla} theme={theme} />
+      {belowFoldReady && <DeliveryGuaranteeShowcase sla={sla} theme={theme} />}
 
       {/* Section 4: The Shinwari Fire — Open Full-Bleed Editorial Band (Zero Boxes) */}
       <div className="shinwari-band-about w-full">

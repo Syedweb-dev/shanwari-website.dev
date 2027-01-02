@@ -571,6 +571,18 @@ export default function CinematicDeckStage({
 
   const [slideIdx, setSlideIdx] = useState(0);
   const [hasSlid, setHasSlid] = useState(false);
+  const [marqueesReady, setMarqueesReady] = useState(false);
+
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | null = null;
+    const raf = requestAnimationFrame(() => {
+      t = setTimeout(() => setMarqueesReady(true), 120);
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      if (t) clearTimeout(t);
+    };
+  }, []);
 
   useEffect(() => {
     if (slides.length <= 1) return;
@@ -671,6 +683,7 @@ export default function CinematicDeckStage({
         )}
       </section>
 
+      {marqueesReady ? (<>
       {/* 2. Section 01: Full Kitchen Menu */}
       <ProductMarqueeSection
         id="menu"
@@ -738,6 +751,7 @@ export default function CinematicDeckStage({
         entranceVariant="zoom"
         onOrder={onOrder}
       />
+      </>) : null}
     </>
   );
 }
